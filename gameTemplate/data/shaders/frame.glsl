@@ -19,7 +19,9 @@ vec4 sampleTexture( uint texIndex, vec2 uv )
     uint slot = texIndex & ~LINEAR_FILTER_BIT;
     uint samplerIndex = texIndex >> 31;
 
-    return texture( sampler2D( textures[nonuniformEXT(slot)], samplers[nonuniformEXT(samplerIndex)] ), uv );
+    // The combined sampler is marked non-uniform too: a 2D batch mixes
+    // textures and filters, and the sample instruction reads this value
+    return texture( nonuniformEXT( sampler2D( textures[nonuniformEXT(slot)], samplers[nonuniformEXT(samplerIndex)] ) ), uv );
 }
 
 // Set once per frame. The scripts' CVisual additive color multiplies every

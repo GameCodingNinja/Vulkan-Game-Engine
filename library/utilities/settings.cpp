@@ -9,6 +9,8 @@
 
 // Game lib dependencies
 #include <utilities/xmlparsehelper.h>
+#include <utilities/exceptionhandling.h>
+#include <utilities/genfunc.h>
 #include <utilities/savefile.h>
 
 // Standard lib dependencies
@@ -128,7 +130,15 @@ void CSettings::loadFromXML( const std::string & filePath )
             // Multisample anti-aliasing: 1 (off), 2, 4, or 8
             const XMLNode antiAliasingNode = deviceNode.getChildNode("antiAliasing");
             if( !antiAliasingNode.isEmpty() && antiAliasingNode.isAttributeSet("msaa") )
-                m_msaaSamples = std::atoi(antiAliasingNode.getAttribute("msaa"));
+            {
+                const std::string msaa( antiAliasingNode.getAttribute("msaa") );
+
+                if( (msaa != "1") && (msaa != "2") && (msaa != "4") && (msaa != "8") )
+                    throw NExcept::CCriticalException( "Settings Error!",
+                        NGenFunc::FormatString( "<antiAliasing msaa> must be 1, 2, 4, or 8, not (%s).", msaa.c_str() ) );
+
+                m_msaaSamples = std::stoi( msaa );
+            }
         }
 
         const XMLNode soundNode = mainNode.getChildNode("sound");

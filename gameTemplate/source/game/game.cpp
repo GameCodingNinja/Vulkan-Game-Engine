@@ -181,6 +181,13 @@ void CGame::PollEvents()
             break;
         }
     }
+
+    // A drag resize sends many sizes; only the last one matters
+    if( m_pendingResize.has_value() )
+    {
+        CDevice::Instance().HandleResolutionChange( m_pendingResize->w, m_pendingResize->h );
+        m_pendingResize.reset();
+    }
 }   // PollEvents
 
 
@@ -192,11 +199,11 @@ bool CGame::HandleEvent( const CEvent & rEvent )
     if( rEvent.type == EVENT_QUIT )
         return true;
 
-    // Handle resolution change between frames, not during rendering
+    // Keep the newest size; PollEvents() handles it once after the events,
+    // between frames, since recreating the swapchain waits for the GPU
     if( rEvent.type == EVENT_WINDOW_RESIZE )
     {
-        CDevice::Instance().HandleResolutionChange(
-            rEvent.resize.width, rEvent.resize.height );
+        m_pendingResize = CSize<int>( rEvent.resize.width, rEvent.resize.height );
     }
     else if( rEvent.type == EVENT_WINDOW_FOCUS_LOST )
     {

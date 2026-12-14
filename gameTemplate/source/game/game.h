@@ -9,10 +9,12 @@
 
 // Game lib dependencies
 #include <system/event.h>
+#include <common/size.h>
 
 // Standard lib dependencies
 #include <string>
 #include <memory>
+#include <optional>
 
 // Forward declaration(s)
 class IWindow;
@@ -79,6 +81,9 @@ private:
 
     // flag to indicate the game is running
     bool m_gameRunning;
+
+    // The newest window size the frame's events sent, if any
+    std::optional<CSize<int>> m_pendingResize;
 
     // scoped pointer Game State
     std::unique_ptr<iGameState> spGameState;

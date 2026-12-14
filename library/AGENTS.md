@@ -64,7 +64,7 @@ deliberately differs from them.
   below.
 - `physics/` contains Box2D 2D physics: worlds, the world manager, and the
   sprites' physics component. See Physics below.
-- `system/` contains platform windows, framebuffers, devices, and events.
+- `system/` contains platform windows, devices, gamepads, and events.
 - `sound/` contains the custom audio engine, codecs, and platform backends.
 - `script/` contains the AngelScript manager and the script bindings.
 - `utilities/` contains settings, timing, threading, XML, and helper code.
@@ -703,12 +703,19 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   `CVulkanRender::setDisplaySize()` between frames. `beginFrame()` also
   recreates the swapchain after an out of date or suboptimal result, and
   returns no command buffer while the window has no area (minimized), so
-  the frame is skipped.
+  the frame is skipped. While minimized it recreates nothing until the
+  surface reports area again, and sleeps 10 ms a frame, since no present
+  paces the loop. A replaced swapchain's render-done semaphores are
+  retired, not destroyed: device idle doesn't cover a present's wait, so
+  they're freed `MAX_FRAMES_IN_FLIGHT` + 1 frames later.
 - Memory comes from Vulkan Memory Allocator 3.5.0, its single header kept
   unmodified in `../vma/include` (`VMA_IMPLEMENTATION` is in
   `vulkandevice.cpp`). The device's GPU must also have the descriptor
   indexing a bindless texture array needs (partially bound, update after
-  bind, nonuniform sampled image indexing).
+  bind, update unused while pending, nonuniform sampled image indexing).
+  The load thread writes new slots while frames in flight use others.
+  `sampleTexture()` marks the image, the sampler, and the combined sampler
+  `nonuniformEXT`, since a 2D batch mixes textures and filters.
 - One queue serves the frames and the load thread's uploads, so every
   submit, present, and `waitIdle()` holds `CVulkanDevice`'s queue mutex.
   `immediateSubmit()` records, submits, and waits for one-time commands
@@ -778,7 +785,9 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   depth; 2D masks use the stencil.
 - 3D meshes have device-local vertex and index buffers.
   `CObjectVisualData3D::createFromData()` uploads its mesh or quad with
-  `createMesh()` (any thread; the load thread does) and keeps the index;
+  `createMesh()` (any thread; the load thread does) and keeps the index.
+  It uploads once per group and VBO name (mesh file or quad UVs), so the
+  group's objects that share a mesh share its buffers;
   `CObjectDataMgr::FreeGroup()` frees the group's meshes with
   `deleteMeshGroup()`, which waits for the GPU. Mesh vertices are `CVertex`
   as loaded.
@@ -792,8 +801,8 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   clipped, culls back faces (counter-clockwise with Y up is front), and
   tests and writes depth (nearer wins). 3D pipelines have no stencil
   variants.
-- `settings.cfg` `<antiAliasing msaa>` (1, 2, 4, or 8; 1 is off) sets the
-  sample count, lowered to what the GPU supports for color, depth, and
+- `settings.cfg` `<antiAliasing msaa>` (1, 2, 4, or 8; 1 is off; another
+  value throws at startup) sets the sample count, lowered to what the GPU supports for color, depth, and
   stencil (`CVulkanDevice::getSampleCount()`). With more than one sample,
   frames draw into a multisampled color image that's resolved into the
   swapchain image, the depth/stencil is multisampled too, and every
@@ -808,6 +817,9 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 - Windows are resizable on X11, Wayland, and Windows.
 - Window implementations push `EVENT_WINDOW_RESIZE`, but resize work is
   deferred to `CDevice::HandleResolutionChange()` from the game's event loop.
+  `CGame::PollEvents()` keeps the newest size the frame's events sent and
+  calls it once after them, so a drag resize recreates the swapchain once
+  a frame.
   Never resize the framebuffer, recreate the swapchain, or rebuild projection
   state while rendering.
 - Each window tracks the size it last reported and pushes

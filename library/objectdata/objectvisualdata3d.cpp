@@ -149,11 +149,14 @@ void CObjectVisualData3D::createFromData( const std::string & group, CSize<int> 
             rSize = m_textureVec.back()->getSize();
     }
 
+    // The VBO's name in CVertBufMgr, which also names the GPU copy
+    std::string vboName;
+
     if( m_genType == NDefs::EGT_QUAD )
     {
         uint indexData[] = {0, 1, 2, 0, 2, 3};
 
-        std::string vboName = NGenFunc::FormatString("quad_%g_%g_%g_%g", m_uv.x1, m_uv.y1, m_uv.x2, m_uv.y2);
+        vboName = NGenFunc::FormatString("quad_%g_%g_%g_%g", m_uv.x1, m_uv.y1, m_uv.x2, m_uv.y2);
 
         m_pVBO = CVertBufMgr::Instance().createQuadVBO( group, vboName, m_uv );
         m_pIBO = CVertBufMgr::Instance().createIBO( group, "quad_0123", indexData, sizeof(indexData) );
@@ -179,6 +182,7 @@ void CObjectVisualData3D::createFromData( const std::string & group, CSize<int> 
         CObjMeshLoader meshLoader;
         meshLoader.load( m_meshFile );
 
+        vboName = m_meshFile;
         m_vertexCount = static_cast<int>(meshLoader.m_vertices.size());
         m_indexCount = static_cast<int>(meshLoader.m_indices.size());
 
@@ -190,9 +194,10 @@ void CObjectVisualData3D::createFromData( const std::string & group, CSize<int> 
             meshLoader.m_indices.data(), sizeof(uint) * m_indexCount );
     }
 
-    // The GPU copy, freed with the group by CObjectDataMgr::FreeGroup()
+    // The GPU copy, shared by the group's objects with this VBO and freed
+    // with the group by CObjectDataMgr::FreeGroup()
     if( m_indexCount > 0 )
-        m_meshIndex = CVulkanRender::Instance().createMesh( group, m_pVBO, m_vertexCount, m_pIBO, m_indexCount );
+        m_meshIndex = CVulkanRender::Instance().createMesh( group, vboName, m_pVBO, m_vertexCount, m_pIBO, m_indexCount );
 }
 
 

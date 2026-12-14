@@ -19,7 +19,9 @@
 
 // Standard lib dependencies
 #include <algorithm>
+#include <chrono>
 #include <cstring>
+#include <thread>
 
 #ifndef NDEBUG
 namespace
@@ -54,6 +56,7 @@ CVulkanDevice::CVulkanDevice() :
     m_msaaImage(VK_NULL_HANDLE),
     m_msaaAllocation(VK_NULL_HANDLE),
     m_msaaView(VK_NULL_HANDLE),
+    m_frameCount(0),
     m_swapchainDirty(false),
     m_frameIndex(0),
     m_imageIndex(0)
@@ -105,6 +108,12 @@ void CVulkanDevice::destroy()
         vkDeviceWaitIdle( m_device );
 
         destroySwapchainImages();
+
+        // Presents are done once the device is idle at shutdown
+        for( auto & retired : m_retiredSemaphoreVec )
+            vkDestroySemaphore( m_device, retired.semaphore, nullptr );
+
+        m_retiredSemaphoreVec.clear();
 
         if( m_swapchain != VK_NULL_HANDLE )
         {
@@ -309,6 +318,7 @@ void CVulkanDevice::selectPhysicalDevice()
             (features13.dynamicRendering == VK_TRUE) && (features13.synchronization2 == VK_TRUE) &&
             (features12.descriptorBindingPartiallyBound == VK_TRUE) &&
             (features12.descriptorBindingSampledImageUpdateAfterBind == VK_TRUE) &&
+            (features12.descriptorBindingUpdateUnusedWhilePending == VK_TRUE) &&
             (features12.shaderSampledImageArrayNonUniformIndexing == VK_TRUE);
 
         if( suitable &&
@@ -356,6 +366,7 @@ void CVulkanDevice::createLogicalDevice()
     features12.pNext = &features13;
     features12.descriptorBindingPartiallyBound = VK_TRUE;
     features12.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
+    features12.descriptorBindingUpdateUnusedWhilePending = VK_TRUE;
     features12.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
 
     const char * pSwapchainExt = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
@@ -656,8 +667,9 @@ void CVulkanDevice::createAttachment( VkFormat format, VkImageUsageFlags usage, 
 
 
 //
-//  DESC: Free the swapchain images' views and semaphores. The GPU must be
-//        idle.
+//  DESC: Free the swapchain images' views, retire their render-done
+//        semaphores, and free the depth/stencil and MSAA images. The GPU
+//        must be idle.
 //
 void CVulkanDevice::destroySwapchainImages()
 {
@@ -665,7 +677,7 @@ void CVulkanDevice::destroySwapchainImages()
         vkDestroyImageView( m_device, view, nullptr );
 
     for( auto semaphore : m_renderDoneSemaphoreVec )
-        vkDestroySemaphore( m_device, semaphore, nullptr );
+        m_retiredSemaphoreVec.push_back( { semaphore, m_frameCount } );
 
     m_swapchainViewVec.clear();
     m_renderDoneSemaphoreVec.clear();
@@ -696,6 +708,22 @@ void CVulkanDevice::destroySwapchainImages()
         m_msaaImage = VK_NULL_HANDLE;
         m_msaaAllocation = VK_NULL_HANDLE;
     }
+}
+
+
+//
+//  DESC: Does the window have area to make a swapchain for? A minimized
+//        window reports a 0x0 extent on Windows and X11; Wayland leaves the
+//        size to the client.
+//  RET: bool - true when a swapchain can be made
+//
+bool CVulkanDevice::surfaceHasArea() const
+{
+    VkSurfaceCapabilitiesKHR caps;
+    check( vkGetPhysicalDeviceSurfaceCapabilitiesKHR( m_physicalDevice, m_surface, &caps ),
+        "vkGetPhysicalDeviceSurfaceCapabilitiesKHR" );
+
+    return (caps.currentExtent.width != 0) && (caps.currentExtent.height != 0);
 }
 
 
@@ -737,15 +765,30 @@ VkCommandBuffer CVulkanDevice::beginFrame()
     // Report what the load thread's uploads or the last frame found
     checkValidation();
 
-    // A minimized window may have area again
-    if( (m_swapchain == VK_NULL_HANDLE) || m_swapchainDirty )
+    // A minimized window may have area again. Asking is cheap; recreating
+    // waits for the GPU, so it waits until there's area.
+    if( m_swapchainDirty || ((m_swapchain == VK_NULL_HANDLE) && surfaceHasArea()) )
         recreateSwapchain( m_size );
+
+    // With nothing to present, nothing paces the game loop
+    if( m_swapchain == VK_NULL_HANDLE )
+        std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
 
     if( m_swapchain != VK_NULL_HANDLE )
     {
         SFrame & frame = m_frameAry[m_frameIndex];
 
         check( vkWaitForFences( m_device, 1, &frame.inFlightFence, VK_TRUE, UINT64_MAX ), "vkWaitForFences" );
+
+        // A replaced swapchain's last presents were queued before the frames
+        // since, so their waits are done by now
+        std::erase_if( m_retiredSemaphoreVec, [this]( const SRetiredSemaphore & retired )
+        {
+            const bool done = (m_frameCount >= retired.frameCount + MAX_FRAMES_IN_FLIGHT + 1);
+            if( done )
+                vkDestroySemaphore( m_device, retired.semaphore, nullptr );
+            return done;
+        } );
 
         const VkResult acquireResult = vkAcquireNextImageKHR(
             m_device, m_swapchain, UINT64_MAX, frame.imageAcquiredSemaphore, VK_NULL_HANDLE, &m_imageIndex );
@@ -936,6 +979,7 @@ void CVulkanDevice::endFrame()
         check( presentResult, "vkQueuePresentKHR" );
 
     m_frameIndex = (m_frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
+    ++m_frameCount;
 
     checkValidation();
 }

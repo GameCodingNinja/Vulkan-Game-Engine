@@ -74,10 +74,11 @@ public:
     // Free a texture's GPU copy and its slot
     void deleteTexture( CTexture & texture );
 
-    // Upload a 3D mesh's CVertex vertices and indexes to the GPU. Any thread
-    // may call it. Returns the mesh's index, which is never 0.
-    uint32_t createMesh( const std::string & group, const float * pVBO, int vertexCount,
-                         const uint * pIBO, int indexCount );
+    // Upload a 3D mesh's CVertex vertices and indexes to the GPU, once per
+    // group and name (its mesh file or quad VBO name). Any thread may call
+    // it. Returns the mesh's index, which is never 0.
+    uint32_t createMesh( const std::string & group, const std::string & name,
+                         const float * pVBO, int vertexCount, const uint * pIBO, int indexCount );
 
     // Free a group's meshes
     void deleteMeshGroup( const std::string & group );
@@ -219,6 +220,9 @@ private:
         VmaAllocation indexAllocation = VK_NULL_HANDLE;
     };
 
+    // Copy a mesh to new device-local buffers
+    void uploadMesh( SMesh & mesh, const float * pVBO, int vertexCount, const uint * pIBO, int indexCount );
+
     // A host-visible buffer a frame in flight writes
     struct SFrameBuffer
     {
@@ -262,12 +266,13 @@ private:
     std::vector<STextureSlot> m_textureSlotVec;
     std::vector<uint32_t> m_freeSlotVec;
 
-    // The meshes, by index, and each group's indexes. Index 0 is never
-    // used. Guarded by m_meshMutex, since the load thread creates meshes.
+    // The meshes, by index, and each group's indexes by mesh name. Index 0
+    // is never used. Guarded by m_meshMutex, since the load thread creates
+    // meshes.
     std::mutex m_meshMutex;
     std::vector<SMesh> m_meshVec;
     std::vector<uint32_t> m_freeMeshVec;
-    std::map<std::string, std::vector<uint32_t>> m_meshGroupMap;
+    std::map<std::string, std::map<std::string, uint32_t>> m_meshGroupMap;
 
     SFrameData m_frameDataAry[CVulkanDevice::MAX_FRAMES_IN_FLIGHT];
 

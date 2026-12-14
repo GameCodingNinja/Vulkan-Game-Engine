@@ -2,9 +2,9 @@
 //
 //  FILE:  texture.h
 //  DESC:  Class for holding texture data.
-//         Non-owning wrapper around stb image memory, and the slot
-//         of its GPU copy in CVulkanRender's texture array.
-//         Pixel memory is freed by CTextureMgr::deleteTextureGroup().
+//         The size, the slot of its GPU copy in CVulkanRender's
+//         texture array, and the stb pixels only while they upload.
+//         CTextureMgr::load() frees the pixels after the upload.
 //
 
 #ifndef __texture_h__

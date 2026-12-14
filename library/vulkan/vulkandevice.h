@@ -110,8 +110,12 @@ private:
     // Create the swapchain, or none while the window has no area
     void createSwapchain();
 
-    // Free the swapchain images' views and semaphores, and the depth/stencil image
+    // Free the swapchain images' views, retire their semaphores, and free
+    // the depth/stencil and MSAA images
     void destroySwapchainImages();
+
+    // Does the window have area to make a swapchain for?
+    bool surfaceHasArea() const;
 
     // Pick a depth/stencil format the GPU can attach
     void selectDepthStencilFormat();
@@ -188,6 +192,19 @@ private:
 
     // One per swapchain image, since an image's present may still wait on it
     std::vector<VkSemaphore> m_renderDoneSemaphoreVec;
+
+    // A replaced swapchain's render-done semaphores. Device idle doesn't
+    // cover a present's wait, so they're freed some frames later instead
+    // of when the swapchain is.
+    struct SRetiredSemaphore
+    {
+        VkSemaphore semaphore;
+        uint64_t frameCount;
+    };
+    std::vector<SRetiredSemaphore> m_retiredSemaphoreVec;
+
+    // Frames submitted
+    uint64_t m_frameCount;
 
     // The swapchain needs recreating before the next frame
     bool m_swapchainDirty;

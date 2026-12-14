@@ -150,7 +150,8 @@ void CVulkanRender::createDescriptors()
     CVulkanDevice::check( vkCreateSampler( device, &samplerInfo, nullptr, &m_samplerAry[1] ), "vkCreateSampler" );
 
     // Set 0. Texture slots the frame doesn't use may be empty, and the load
-    // thread may fill slots while frames that use others run.
+    // thread may fill slots while frames in flight that use others run
+    // (update unused while pending), even after the set is bound.
     VkDescriptorSetLayoutBinding textureBindingAry[2] = {};
     textureBindingAry[0].binding = 0;
     textureBindingAry[0].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
@@ -163,7 +164,8 @@ void CVulkanRender::createDescriptors()
     textureBindingAry[1].pImmutableSamplers = m_samplerAry;
 
     const VkDescriptorBindingFlags textureBindingFlagsAry[2] = {
-        VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT, 0 };
+        VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT |
+        VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT, 0 };
 
     VkDescriptorSetLayoutBindingFlagsCreateInfo bindingFlagsInfo = {};
     bindingFlagsInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
@@ -836,18 +838,15 @@ void CVulkanRender::deleteTexture( CTexture & texture )
 
 
 //
-//  DESC: Upload a 3D mesh's vertices and indexes to device-local buffers.
+//  DESC: Copy a mesh's vertices and indexes to new device-local buffers.
 //        Any thread may call it.
-//  PARAM: const std::string & group - the object data group; its meshes
-//         are freed together
+//  PARAM: SMesh & mesh - gets the buffers
 //  PARAM: const float * pVBO - CVertex vertices
 //  PARAM: int vertexCount - the vertex count
 //  PARAM: const uint * pIBO - the indexes
 //  PARAM: int indexCount - the index count
-//  RET: uint32_t - the mesh's index, never 0
 //
-uint32_t CVulkanRender::createMesh( const std::string & group, const float * pVBO, int vertexCount,
-                                    const uint * pIBO, int indexCount )
+void CVulkanRender::uploadMesh( SMesh & mesh, const float * pVBO, int vertexCount, const uint * pIBO, int indexCount )
 {
     VmaAllocator allocator = CVulkanDevice::Instance().getAllocator();
 
@@ -872,8 +871,6 @@ uint32_t CVulkanRender::createMesh( const std::string & group, const float * pVB
 
     std::memcpy( stagingInfo.pMappedData, pVBO, vertexBytes );
     std::memcpy( static_cast<char *>(stagingInfo.pMappedData) + vertexBytes, pIBO, indexBytes );
-
-    SMesh mesh;
 
     VmaAllocationCreateInfo meshAllocInfo = {};
     meshAllocInfo.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
@@ -907,23 +904,61 @@ uint32_t CVulkanRender::createMesh( const std::string & group, const float * pVB
     } );
 
     vmaDestroyBuffer( allocator, stagingBuffer, stagingAllocation );
+}
 
-    std::lock_guard<std::mutex> lock( m_meshMutex );
 
+//
+//  DESC: Upload a 3D mesh to the GPU, once per group and name. Objects
+//        that share a mesh file or quad share its buffers. Any thread may
+//        call it.
+//  PARAM: const std::string & group - the object data group; its meshes
+//         are freed together
+//  PARAM: const std::string & name - the mesh file or quad VBO name
+//  PARAM: const float * pVBO - CVertex vertices
+//  PARAM: int vertexCount - the vertex count
+//  PARAM: const uint * pIBO - the indexes
+//  PARAM: int indexCount - the index count
+//  RET: uint32_t - the mesh's index, never 0
+//
+uint32_t CVulkanRender::createMesh( const std::string & group, const std::string & name,
+                                    const float * pVBO, int vertexCount, const uint * pIBO, int indexCount )
+{
     uint32_t index(0);
-    if( !m_freeMeshVec.empty() )
+
     {
-        index = m_freeMeshVec.back();
-        m_freeMeshVec.pop_back();
-        m_meshVec[index] = mesh;
-    }
-    else
-    {
-        index = static_cast<uint32_t>(m_meshVec.size());
-        m_meshVec.push_back( mesh );
+        std::lock_guard<std::mutex> lock( m_meshMutex );
+
+        auto groupIter = m_meshGroupMap.find( group );
+        if( groupIter != m_meshGroupMap.end() )
+        {
+            auto meshIter = groupIter->second.find( name );
+            if( meshIter != groupIter->second.end() )
+                index = meshIter->second;
+        }
     }
 
-    m_meshGroupMap[group].push_back( index );
+    // Uploaded outside the lock, since it waits for the GPU
+    if( index == 0 )
+    {
+        SMesh mesh;
+        uploadMesh( mesh, pVBO, vertexCount, pIBO, indexCount );
+
+        std::lock_guard<std::mutex> lock( m_meshMutex );
+
+        if( !m_freeMeshVec.empty() )
+        {
+            index = m_freeMeshVec.back();
+            m_freeMeshVec.pop_back();
+            m_meshVec[index] = mesh;
+        }
+        else
+        {
+            index = static_cast<uint32_t>(m_meshVec.size());
+            m_meshVec.push_back( mesh );
+        }
+
+        m_meshGroupMap[group][name] = index;
+    }
 
     return index;
 }
@@ -947,7 +982,7 @@ void CVulkanRender::deleteMeshGroup( const std::string & group )
 
             VmaAllocator allocator = CVulkanDevice::Instance().getAllocator();
 
-            for( uint32_t index : iter->second )
+            for( const auto & [name, index] : iter->second )
             {
                 SMesh & mesh = m_meshVec[index];
                 vmaDestroyBuffer( allocator, mesh.vertexBuffer, mesh.vertexAllocation );
@@ -1110,9 +1145,11 @@ void CVulkanRender::render3D( const CMatrix & mvpMatrix, const CMatrix & worldMa
         const std::vector<CLight> & lightVec =
             ((pLights != nullptr) && !pLights->empty()) ? *pLights : m_defaultLightVec;
 
-        // The camera's world position is the view matrix's inverse translation
+        // The camera's world position is the view matrix's inverse
+        // translation. The full 4x4 invert(): inverse() builds the
+        // translation from the uninverted rotation.
         CMatrix eyeMatrix( camera.getMatrix() );
-        eyeMatrix.inverse();
+        eyeMatrix.invert();
         const float * pEye = eyeMatrix();
 
         const CColor<float> & color = visualComponent.getColor();
