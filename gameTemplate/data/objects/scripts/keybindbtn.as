@@ -1,0 +1,128 @@
+//
+//  FILE NAME:  keybindbtn.as
+//
+
+//
+//  Handle init
+//
+void KeyBindBtn_init( uiControl & control )
+{
+    array<uiControl @> deviceAry = {
+        control.findControl("keyboard"),
+        control.findControl("mouse"),
+        control.findControl("gamepad")};
+
+    bool btnDisabled = true;
+
+    for( uint i = 0; i < deviceAry.length(); ++i )
+    {
+        bool configurable = false;
+        string actionStr = ActionMgr.getDeviceActionStr( i, control.getName(), configurable );
+
+        if( actionStr.isEmpty() )
+            deviceAry[i].createFontString( "NA" );
+        else
+            deviceAry[i].createFontString( actionStr );
+
+        if( !configurable )
+            deviceAry[i].changeState( NControlState::DISABLE );
+        else
+            btnDisabled = false;
+    }
+
+    // If all devices are not configuable, disable the button
+    if( btnDisabled )
+        control.changeState( NControlState::DISABLE );
+}
+
+//
+//  Handle execute event
+//
+void KeyBindBtn_execute( uiControl & control )
+{
+    // Disable all action checking so that most buttons can be key mapped
+    // without being acted on
+    ActionMgr.enableAction(false);
+}
+
+//
+//  Handle event. While actions are off, the menu manager sends the
+//  selected control the next key, mouse button, or gamepad button
+//  release, with its code.
+//
+void KeyBindBtn_event( uiControl & control, uint type, int code )
+{
+    if( !ActionMgr.isAction() && control.isSelected() )
+    {
+        if( type == NEvents::EVENT_KEY_UP )
+            KeyBindBtn_bindButtonPress( control, type, NDeviceId::KEYBOARD, code );
+
+        else if( type == NEvents::EVENT_MOUSE_BUTTON_UP )
+            KeyBindBtn_bindButtonPress( control, type, NDeviceId::MOUSE, code );
+
+        else if( type == NEvents::EVENT_GAMEPAD_BUTTON_UP )
+            KeyBindBtn_bindButtonPress( control, type, NDeviceId::GAMEPAD, code );
+    }
+}
+
+//
+//  Bind button press to action
+//
+void KeyBindBtn_bindButtonPress( uiControl & control, uint type, int deviceId, int code )
+{
+    string labelStr = "keyboard";
+    if( deviceId == NDeviceId::MOUSE )
+        labelStr = "mouse";
+    else if( deviceId == NDeviceId::GAMEPAD )
+        labelStr = "gamepad";
+
+    // Escape cancels the key mapping. Vulkan's KEYCODE_RETURN was Escape's code.
+    if( (deviceId != NDeviceId::KEYBOARD) || (code != NKeyCodes::KEYCODE_ESCAPE) )
+    {
+        // Reset the action
+        bool configurable = false;
+        string componetIdStr = ActionMgr.resetAction( deviceId, control.getName(), code, configurable );
+
+        // Empty for a key this engine has no name for
+        if( configurable && !componetIdStr.isEmpty() )
+        {
+            // Reset the string Id
+            control.findControl( labelStr ).createFontString( componetIdStr );
+
+            // Save the key binding changes to file
+            ActionMgr.saveToFile();
+        }
+    }
+
+    // Re-enable action checking
+    ActionMgr.enableAction();
+
+    // Dispatch a message to clear the selected control and put it back into active state
+    DispatchEvent( NMenuEvent::REACTIVATE );
+}
+
+//
+//  Handle resettings of key bind buttons
+//
+void KeyBindBtn_reset( uiControl & control )
+{
+    // Reset the key bindings for all controls and save
+    ActionMgr.resetKeyBindingsToDefault();
+
+    // Since the above reset all the keybinding to the default value,
+    // Need to do the below to reload the data into the scroll box
+
+    // Get the scroll box control and the number of controls it contains
+    uiControl @scrollBoxCtrl = MenuMgr.getMenu( "key_bindings_menu" ).getControl( "key_binding_scroll_box" );
+    uint size = scrollBoxCtrl.size();
+
+    for( uint i = 0; i < size; ++i )
+    {
+        uiControl @scrollCtrl = scrollBoxCtrl.getScrollBoxControl(i);
+        if( scrollCtrl.getFaction() == "key_binding_btn" )
+            KeyBindBtn_init( scrollCtrl );
+    }
+
+    // Dispatch the message to reactivate the menu
+    DispatchEvent( NMenuEvent::REACTIVATE );
+}

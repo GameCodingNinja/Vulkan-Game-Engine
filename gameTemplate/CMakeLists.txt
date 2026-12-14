@@ -1,0 +1,79 @@
+# To build a release version on Linux, from within the gameTemplate folder
+# mkdir release
+# cd release
+# cmake -DCMAKE_BUILD_TYPE=Release ..
+# make
+
+# To build a debug version on Linux, from within the gameTemplate folder
+# mkdir build
+# cd build
+# cmake -DCMAKE_BUILD_TYPE=Debug ..
+# make
+
+cmake_minimum_required(VERSION 3.25)
+
+project(gametemplate)
+
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# The version number.
+set(gametemplate_VERSION_MAJOR 1)
+set(gametemplate_VERSION_MINOR 0)
+
+if(MSVC)
+    # MSVC doesn't advertise C++26 to CMake yet; use C++23 + /std:c++latest
+    set(CMAKE_CXX_STANDARD 23)
+    add_compile_options(/std:c++latest)
+else()
+    set(CMAKE_CXX_STANDARD 26)
+endif()
+
+if(UNIX)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -no-pie -Wall -pthread")
+
+    # Find packages
+    find_package(PkgConfig REQUIRED)
+    find_package(X11 REQUIRED)
+    pkg_search_module(WAYLAND_CLIENT REQUIRED wayland-client)
+    pkg_search_module(ALSA REQUIRED alsa)
+endif()
+
+# List all the include directories
+include_directories(
+    $<$<BOOL:${X11_INCLUDE_DIR}>:${X11_INCLUDE_DIR}>
+    $<$<BOOL:${WAYLAND_CLIENT_INCLUDE_DIRS}>:${WAYLAND_CLIENT_INCLUDE_DIRS}>
+    $<$<BOOL:${ALSA_INCLUDE_DIRS}>:${ALSA_INCLUDE_DIRS}>
+    ../
+    ../library )
+
+# AngelScript runtime, built by upstream's own CMake file. Set as a cache
+# variable because its option() call predates policy CMP0077.
+set(AS_DISABLE_INSTALL ON CACHE BOOL "Disable installation of AngelScript" FORCE)
+add_subdirectory( ../angelscript/angelscript/projects/cmake ${CMAKE_CURRENT_BINARY_DIR}/angelscript )
+
+# AngelScript add-ons used by the engine's script bindings
+set(ANGELSCRIPT_ADDON_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../angelscript/add_on)
+add_library(
+    angelscript_addons STATIC
+    ${ANGELSCRIPT_ADDON_DIR}/scriptstdstring/scriptstdstring.cpp
+    ${ANGELSCRIPT_ADDON_DIR}/scriptstdstring/scriptstdstring_utils.cpp
+    ${ANGELSCRIPT_ADDON_DIR}/scriptarray/scriptarray.cpp )
+target_include_directories(angelscript_addons PUBLIC ${ANGELSCRIPT_ADDON_DIR})
+target_link_libraries(angelscript_addons PUBLIC angelscript)
+
+# AngelScript's docs require -fno-strict-aliasing on GCC and Clang because it
+# type-puns pointers; upstream's CMake file doesn't add it. Also silence the
+# -Wall warnings in the unmodified third-party source (GCC/Clang only).
+if(NOT MSVC)
+    set(ANGELSCRIPT_COMPILE_OPTIONS -fno-strict-aliasing -Wno-unused-but-set-variable -Wno-maybe-uninitialized)
+    target_compile_options(angelscript PRIVATE ${ANGELSCRIPT_COMPILE_OPTIONS})
+    target_compile_options(angelscript_addons PRIVATE ${ANGELSCRIPT_COMPILE_OPTIONS})
+endif()
+
+# Box2D 2D physics, built by upstream's own CMake file. As a subproject it
+# builds only the static library: its samples, tests, and benchmarks are off.
+add_subdirectory( ../box2d ${CMAKE_CURRENT_BINARY_DIR}/box2d )
+
+# List the directories in the order they are to be built
+add_subdirectory( ../library ${CMAKE_CURRENT_BINARY_DIR}/library )
+add_subdirectory( source )

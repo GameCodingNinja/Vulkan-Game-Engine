@@ -1,0 +1,56 @@
+
+//
+//  FILE:  scriptmenumanager.cpp
+//  DESC:  CMenuMgr AngelScript registration as the MenuMgr global, with
+//         the Vulkan engine's names. Only the calls menu scripts use:
+//         the game's C++ loads, updates, and draws the menus. Register
+//         CMenu first.
+//
+
+// Physical component dependency
+#include <script/scriptmenumanager.h>
+
+// Game lib dependencies
+#include <gui/menumanager.h>
+#include <script/scriptmanager.h>
+#include <script/scriptglobals.h>
+
+// AngelScript lib dependencies
+#include <angelscript.h>
+#include <autowrapper/aswrappedcall.h>
+
+namespace NScriptMenuManager
+{
+    //
+    //  DESC: Register the class with AngelScript
+    //
+    void Register()
+    {
+        using namespace NScriptGlobals; // Used for Throw
+
+        asIScriptEngine * pEngine = CScriptMgr::Instance().getEnginePtr();
+
+        // Register type
+        Throw( pEngine->RegisterObjectType( "CMenuMgr", 0, asOBJ_REF|asOBJ_NOCOUNT) );
+
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void activateMenu(string &in, string &in)", WRAP_MFN(CMenuMgr, activateMenu),     asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void activateTree(string &in)",             WRAP_MFN(CMenuMgr, activateTree),     asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void deactivateTree(string &in)",           WRAP_MFN(CMenuMgr, deactivateTree),   asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void transitionMenu(string &in)",           WRAP_MFN(CMenuMgr, transitionMenu),   asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void clearActiveTrees()",                   WRAP_MFN(CMenuMgr, clearActiveTrees), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "CMenu & getMenu(string &in)",               WRAP_MFN(CMenuMgr, getMenu),          asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "CMenu & getActiveMenu()",                   WRAP_MFN(CMenuMgr, getActiveMenu),    asCALL_GENERIC) );
+
+        // There are no interface trees, so a showing menu is always a menu tree's
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "bool isActive()",                           WRAP_MFN(CMenuMgr, isActive),         asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "bool isMenuActive()",                       WRAP_MFN(CMenuMgr, isActive),         asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "bool isMenuItemActive()",                   WRAP_MFN(CMenuMgr, isMenuItemActive), asCALL_GENERIC) );
+
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void resetTransform()",                     WRAP_MFN(CMenuMgr, resetTransform),   asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void resetDynamicOffset()",                 WRAP_MFN(CMenuMgr, resetDynamicOffset), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void allow(bool allow = true)",             WRAP_MFN(CMenuMgr, allow),            asCALL_GENERIC) );
+
+        // Set this object registration as a global property to simulate a singleton
+        Throw( pEngine->RegisterGlobalProperty("CMenuMgr MenuMgr", &CMenuMgr::Instance()) );
+    }
+}

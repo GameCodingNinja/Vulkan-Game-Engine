@@ -1,0 +1,53 @@
+<objectDataList2D>
+
+  <!-- DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT -->
+  <default  name="">
+    <visual>
+      <texture file=""/>
+      <mesh genType="quad">
+        <quad uv.x1="0" uv.y1="0" uv.x2="1" uv.y2="1"/>
+        <scaledFrame thicknessWidth="" thicknessHeight="" centerQuad=""/>
+      </mesh>
+      <color r="1" g="1" b="1" a="1"/>
+      <shader name="default"/>
+    </visual>
+    <!-- Physics: the default is no body. An object becomes a physics object with
+         <physics world="(group)"> and <body type="static|kinematic|dynamic">. -->
+    <physics world="">
+      <!-- type: static, kinematic or dynamic. Damping is 0 or more. -->
+      <body linearDamping="0" angularDamping="0" fixedRotation="false"/>
+      <!-- Each <fixture> updates the default's fixture in the same place -->
+      <fixtureList>
+        <!-- shape: circle (needs radius, in pixels), polygon, edge or chain.
+             A sensor reports contacts but doesn't react to them. -->
+        <fixture radius="0" chainLoop="false" friction="0.2" density="0.2" restitution="0.2" sensor="false">
+          <!-- Bits are decimal or 0x hex -->
+          <collisionFilter categoryBits="0x1" maskBits="0xFFFFFFFF" groupIndex="0"/>
+          <!-- Verts are art pixels from the top left. A polygon takes 3 to 8, an edge 2,
+               and a chain 2 or more (3 or more for a loop). Kept out of the default,
+               because every object's fixture would inherit them.
+          <vertList>
+            <vert x="0" y="0"/>
+          </vertList> -->
+          <!-- Adjusts each side of a polygon without verts, which is built from the
+               object's size. A positive value grows that side. -->
+          <sizeMod top="0" bottom="0" left="0" right="0"/>
+        </fixture>
+      </fixtureList>
+    </physics>
+    <scale x="1" y="1" z="1"/>
+    <size width="0" height="0"/>
+  </default>
+  <!-- DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT -->
+  
+  <objectList>
+
+    <object name="background">
+      <visual>
+          <texture file="data/textures/run/title_background-1600x900.jpg"/>
+      </visual>
+    </object>
+
+  </objectList>
+
+</objectDataList2D>

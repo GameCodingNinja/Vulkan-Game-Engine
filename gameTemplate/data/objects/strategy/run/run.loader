@@ -1,0 +1,13 @@
+<loader>
+
+    <!-- Loaded on the load thread, so neither strategy activates here.
+         CRunState::Init() activates them on the main thread. -->
+
+    <!-- 2D: the backgrounds need no template; the loader names their object data -->
+    <strategy name="_run_" defaultGroup="(run)">
+
+        <node name="background" />
+
+    </strategy>
+
+</loader>

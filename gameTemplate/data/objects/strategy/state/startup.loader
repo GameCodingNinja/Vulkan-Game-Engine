@@ -1,0 +1,13 @@
+<loader>
+
+    <!-- Loaded on the main thread before the first frame, so it can activate -->
+    <strategy name="_startup_" defaultGroup="(startup)" activate="true">
+
+        <!-- No template: a single sprite from the logo's object data -->
+        <node name="logo"/>
+
+        <node name="loading_bar" instance="loading_bar"/>
+
+    </strategy>
+
+</loader>

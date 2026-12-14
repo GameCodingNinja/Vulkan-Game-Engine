@@ -1,0 +1,171 @@
+
+//
+//  FILE:  scriptmanager.h
+//  DESC:  Class to manage AngelScripts. Every call runs on
+//         the main thread.
+//
+
+#ifndef __script_manager_h__
+#define __script_manager_h__
+
+// Physical component dependency
+#include <managers/managerbase.h>
+
+// Game lib dependencies
+#include <script/scriptparam.h>
+
+// Standard lib dependencies
+#include <string>
+#include <vector>
+#include <map>
+#include <span>
+
+// Forward declaration(s)
+class asIScriptEngine;
+class asIScriptContext;
+class asIScriptModule;
+class asIScriptFunction;
+class asITypeInfo;
+struct asSMessageInfo;
+
+class CScriptMgr : public CManagerBase
+{
+public:
+
+    // Get the instance of the singleton class
+    static CScriptMgr & Instance()
+    {
+        static CScriptMgr scriptManager;
+        return scriptManager;
+    }
+
+    // Create the script engine
+    void init();
+
+    // Release all contexts and shut down the script engine
+    void cleanup();
+
+    // Get the pointer to the script engine
+    asIScriptEngine * getEnginePtr();
+
+    // Load all of the scripts of a specific group
+    void loadGroup( const std::string & group );
+
+    // Load all of the scripts of each group in the list
+    void loadGroupLst( const std::vector<std::string> & groupVec );
+
+    // Free all of the scripts of a specific data group
+    void freeGroup( const std::string & group );
+
+    // Delete all the contexts
+    void clear();
+
+    // Get the script engine contex from a managed pool
+    // NOTE: The receiver of this pointer is the owner if it's still
+    //       holding on to it when the game terminates
+    asIScriptContext * getContext();
+
+    // Update the active scripts
+    bool update();
+    void update( std::vector<asIScriptContext *> & pContextVec, const bool forcedUpdate = false );
+
+    // Add the script context back to the managed pool
+    void recycleContext( asIScriptContext * pContext );
+
+    // Get pointer to function
+    asIScriptFunction * getPtrToFunc( const std::string & group, const std::string & name );
+
+    // Get pointer to type declaration
+    asITypeInfo * getPtrToTypeInfo( const std::string & typeDecl );
+
+    // Prepare the script function to run
+    void prepare(
+        const std::string & group,
+        const std::string & funcName,
+        const std::vector<CScriptParam> & paramVec = std::vector<CScriptParam>() );
+
+    void prepare(
+        const std::string & group,
+        const std::string & funcName,
+        std::vector<asIScriptContext *> & pContextVec,
+        const std::vector<CScriptParam> & paramVec = std::vector<CScriptParam>() );
+
+    void prepare(
+        const std::string & group,
+        const std::string & funcName,
+        asIScriptContext * pContext,
+        const std::vector<CScriptParam> & paramVec = std::vector<CScriptParam>() );
+
+    // Prepare a function resolved at load, without a name lookup
+    void prepare(
+        asIScriptFunction * pScriptFunc,
+        std::vector<asIScriptContext *> & pContextVec,
+        std::span<const CScriptParam> params = {} );
+
+    void prepare(
+        asIScriptFunction * pScriptFunc,
+        asIScriptContext * pContext,
+        std::span<const CScriptParam> params = {} );
+
+    // Run a function to its end now on a pooled context, such as a callback
+    // from C++ while another script may be running. Throws if the script
+    // fails or suspends.
+    void call( asIScriptFunction * pScriptFunc, std::span<const CScriptParam> params = {} );
+
+    // Prepare the spawn script function to run
+    void prepareSpawn( const std::string & funcName, const std::string & group = "" );
+
+    // Set the max pool percentage
+    void setMaxPoolPercentage( float poolPercentage );
+
+private:
+
+    // Constructor
+    CScriptMgr();
+
+    // Destructor
+    virtual ~CScriptMgr();
+
+    // Add the script to the module
+    void addScript( asIScriptModule * pScriptModule, const std::string & filePath );
+
+    // Build all the scripts added to the module
+    void buildScript( asIScriptModule * pScriptModule, const std::string & group );
+
+    // Call back to display AngelScript messages
+    void messageCallback( const asSMessageInfo & msg );
+
+    // Call back to turn a C++ exception thrown inside a script into a script exception
+    void translateException( asIScriptContext * pContext );
+
+    // Execute the script
+    void executeScript( asIScriptContext * pContext );
+
+private:
+
+    // AngelScript script engine. Owned between init() and cleanup().
+    asIScriptEngine * m_pEngine = nullptr;
+
+    // Function pointers by group and name
+    std::map< const std::string, std::map< const std::string, asIScriptFunction * > > m_scriptFunctMapMap;
+
+    // Holds the pointer to type declaration
+    std::map<const std::string, asITypeInfo *> m_pTypeDeclMap;
+
+    // Holds the pool of script contexts
+    std::vector<asIScriptContext *> m_pContextPoolVec;
+
+    // Holds active contexts that are executing scripts
+    std::vector<asIScriptContext *> m_pActiveContextVec;
+
+    // Compiler messages for the error of the build in progress
+    std::string m_buildMsgStr;
+
+    // Active context counter
+    int m_activeContextCounter = 0;
+
+    // Maximum pool percentage
+    float m_maxPoolPercentage = 0.25f;
+};
+
+#endif

@@ -1,0 +1,169 @@
+
+//
+//  FILE:  settings.h
+//  DESC:  game settings class
+//
+
+#pragma once
+
+// Standard lib dependencies
+#include <string>
+
+// Game lib dependencies
+#include <utilities/xmlParser.h>
+#include <common/size.h>
+#include <common/defs.h>
+
+class CSettings
+{
+public:
+
+    // Get the instance of the singleton class
+    static CSettings & Instance()
+    {
+        static CSettings settings;
+        return settings;
+    }
+
+    // The smallest window width or height a save file can set
+    static constexpr int MIN_WINDOW_SIZE = 320;
+
+    // Save the player's choices (resolution, full screen, and dead zone) to the save file
+    void saveSettings();
+
+    // Load settings data from xml file, then the player's choices from the
+    // save file
+    void loadFromXML( const std::string & filePath );
+
+    // Get game window size
+    const CSize<float> & getSize() const;
+    const CSize<float> & getSizeHalf() const;
+    const CSize<float> & getDefaultSize() const;
+    const CSize<float> & getDefaultSizeHalf() const;
+    void setSize( const CSize<float> & size );
+
+    // Get the view angle
+    float getViewAngle() const;
+
+    // Get the minimum z distance
+    float getMinZdist() const;
+
+    // Get the maximum z distance
+    float getMaxZdist() const;
+
+    // Get the projection type
+    NDefs::EProjectionType getProjectionType() const;
+
+    // Height and width screen ratio for orthographic objects
+    const CSize<float> & getOrthoAspectRatio() const;
+
+    // Height and width screen ratio for perspective projection
+    const CSize<float> & getScreenAspectRatio() const;
+
+    // Get the screen ratio (ortho aspect ratio)
+    const CSize<float> & getScreenRatio() const;
+
+    // Get ratios
+    float getDeviceRatio() const;
+
+    // Get the native aspect ratio (fixed at startup, never changes)
+    float getNativeAspectRatio() const;
+
+    // Get/Set VSync
+    bool getVSync() const;
+    void setVSync( bool value );
+
+    // Get/Set full screen
+    bool getFullScreen() const;
+    void setFullScreen( bool value );
+
+    // Get/Set the windowed size the player picked. getSize() is the current window size.
+    const CSize<float> & getResolution() const;
+    void setResolution( const CSize<float> & size );
+
+    // Get/Set the gamepad stick dead zone, as a percentage
+    int getGamePadStickDeadZone() const;
+    void setGamePadStickDeadZone( int value );
+
+    // Get the sound device settings
+    int getFrequency() const;
+    int getSoundChannels() const;
+    int getChunkSize() const;
+
+    // Get the number of mixer channels for each sound type
+    int getMusicChannelCount() const;
+    int getAmbientChannelCount() const;
+    int getDialogChannelCount() const;
+    int getEffectChannelCount() const;
+
+    // Calculate the ratio
+    void calcRatio();
+
+private:
+
+    // Constructor
+    CSettings();
+
+    // Destructor
+    virtual ~CSettings();
+
+    // Load the player's choices from the save file
+    void loadFromSaveFile();
+
+private:
+
+    // with and height of game window
+    CSize<float> m_size;
+    CSize<float> m_size_half;
+    CSize<float> m_default_size;
+    CSize<float> m_default_size_half;
+
+    // Height and width screen ratio for perspective projection
+    CSize<float> m_screenAspectRatio;
+
+    // Pre-calculated aspect ratios for orthographic projection
+    CSize<float> m_orthoAspectRatio;
+
+    // Ratio for devices (mice) to correctly calculate movement
+    // between the default height and actual height
+    float m_deviceRatio;
+
+    // Native aspect ratio (w/h) from startup resolution — never changes
+    float m_nativeAspectRatio;
+
+    // The windowed size the player picked
+    CSize<float> m_resolution;
+
+    // Full screen flag loaded from file
+    bool m_fullScreen;
+
+    // VSync flag
+    bool m_vSync;
+
+    // Gamepad stick dead zone, as a percentage
+    int m_gamePadStickDeadZone;
+
+    // view angle
+    float m_viewAngle;
+
+    // minimum Z distance
+    float m_minZdist;
+
+    // maximum Z distance
+    float m_maxZdist;
+
+    // The projection type
+    NDefs::EProjectionType m_projectionType;
+
+    // Sound device settings
+    int m_frequency;
+    int m_soundChannels;
+    int m_chunkSize;
+
+    // Mixer channels for each sound type
+    int m_musicChannels;
+    int m_ambientChannels;
+    int m_dialogChannels;
+    int m_effectChannels;
+
+};

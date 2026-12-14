@@ -1,0 +1,7 @@
+<soundList>
+
+    <soundFiles>
+        <load id="LOOP_Synthetic_Humanity" file="data/sound/music/LOOP_Synthetic_Humanity.ogg" stream="true" defaultVolume="0.3" type="music" playOnLoad="true" loop="true"/>
+    </soundFiles>
+
+</soundList>

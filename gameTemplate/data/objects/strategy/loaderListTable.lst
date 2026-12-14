@@ -1,0 +1,8 @@
+<listTable>
+
+    <!-- A load group maps to the .loader files that create its instances -->
+    <groupList groupName="-run-">
+        <file path="data/objects/strategy/run/run.loader"/>
+    </groupList>
+
+</listTable>
