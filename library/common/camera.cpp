@@ -9,7 +9,7 @@
 // Game lib dependencies
 #include <utilities/settings.h>
 #include <utilities/xmlParser.h>
-#include <softwareRender/softwareRender.h>
+#include <vulkan/vulkanrender.h>
 #include <utilities/exceptionhandling.h>
 #include <utilities/genfunc.h>
 
@@ -261,8 +261,8 @@ CPoint<float> CCamera::toOrthoCoord( const CPoint<float> & position ) const
 {
     CPoint<float> pos;
 
-    const CSize<float> & halfDisplay = CSoftwareRender::Instance().getHalfDisplay();
-    const CSize<float> & displayOffset = CSoftwareRender::Instance().getDisplayOffset();
+    const CSize<float> & halfDisplay = CVulkanRender::Instance().getHalfDisplay();
+    const CSize<float> & displayOffset = CVulkanRender::Instance().getDisplayOffset();
 
     pos.x = ((position.x - displayOffset.w - halfDisplay.w) / halfDisplay.w) * (m_projWidth / 2.f) / m_scale.x;
     pos.y = ((halfDisplay.h + displayOffset.h - position.y) / halfDisplay.h) * (m_projHeight / 2.f) / m_scale.y;
@@ -278,8 +278,8 @@ CPoint<float> CCamera::toScreenCoord( const CPoint<float> & position ) const
 {
     CPoint<float> pos;
 
-    const CSize<float> & halfDisplay = CSoftwareRender::Instance().getHalfDisplay();
-    const CSize<float> & displayOffset = CSoftwareRender::Instance().getDisplayOffset();
+    const CSize<float> & halfDisplay = CVulkanRender::Instance().getHalfDisplay();
+    const CSize<float> & displayOffset = CVulkanRender::Instance().getDisplayOffset();
 
     pos.x = ((position.x * m_scale.x) / (m_projWidth / 2.f)) * halfDisplay.w + halfDisplay.w + displayOffset.w;
     pos.y = -((position.y * m_scale.y) / (m_projHeight / 2.f)) * halfDisplay.h + halfDisplay.h + displayOffset.h;

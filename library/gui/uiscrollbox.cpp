@@ -15,7 +15,7 @@
 #include <objectdata/objectdatamanager.h>
 #include <objectdata/objectdata2d.h>
 #include <objectdata/objectvisualdata2d.h>
-#include <softwareRender/softwareRender.h>
+#include <vulkan/vulkanrender.h>
 #include <common/camera.h>
 #include <common/matrix.h>
 #include <system/event.h>
@@ -443,12 +443,12 @@ void CUIScrollBox::render( const CCamera & camera )
     CRect<int> clipRect;
     if( getMaskClipRect( camera, clipRect ) )
     {
-        CSoftwareRender::Instance().setClipRect( clipRect );
+        CVulkanRender::Instance().setClipRect( clipRect );
 
         for( int i = m_visStartPos; i < m_visEndPos; ++i )
             m_scrollControlVec[i]->render( camera );
 
-        CSoftwareRender::Instance().clearClipRect();
+        CVulkanRender::Instance().clearClipRect();
     }
     else
     {

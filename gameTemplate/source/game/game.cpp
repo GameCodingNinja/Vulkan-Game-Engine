@@ -24,11 +24,10 @@
 #include <utilities/threadpool.h>
 #include <system/device.h>
 #include <system/iwindow.h>
-#include <system/iframebuffer.h>
 #include <system/eventqueue.h>
 #include <system/gamepadmanager.h>
 #include <vulkan/vulkandevice.h>
-#include <softwareRender/softwareRender.h>
+#include <vulkan/vulkanrender.h>
 #include <managers/cameramanager.h>
 #include <managers/shadermanager.h>
 #include <managers/actionmanager.h>
@@ -48,7 +47,6 @@
 //
 CGame::CGame()
     : m_pWindow(nullptr),
-      m_pFrameBuffer(nullptr),
       m_gameRunning(false)
 {
 }   // constructor
@@ -78,7 +76,9 @@ CGame::~CGame()
     // Close the gamepads
     CGamepadMgr::Instance().cleanup();
 
-    // Free Vulkan while the window it presents to still exists
+    // Free Vulkan while the window it presents to still exists. The
+    // renderer's textures and buffers go before the device.
+    CVulkanRender::Instance().destroy();
     CVulkanDevice::Instance().destroy();
 
 }	// destructer
@@ -122,7 +122,6 @@ void CGame::Create()
 
     // Get local copy of the window handle
     m_pWindow = CDevice::Instance().GetNativeWindow();
-    m_pFrameBuffer = CDevice::Instance().GetFrameBuffer();
 
     // Game start init
     Init();
@@ -138,9 +137,9 @@ void CGame::Init()
     // Show the window
     CDevice::Instance().ShowWindow( true );
 
-    // Display a black screen. Flip() presents through Vulkan.
-    m_pFrameBuffer->Clear();
-    m_pFrameBuffer->Flip();
+    // Display a black screen
+    CVulkanRender::Instance().beginFrame();
+    CVulkanRender::Instance().endFrame();
 
     // Create the startup state
     spGameState.reset( new CStartUpState );
@@ -211,9 +210,6 @@ bool CGame::HandleEvent( const CEvent & rEvent )
     {
         CDevice::Instance().HandleResolutionChange(
             rEvent.resize.width, rEvent.resize.height );
-
-        // Update the local framebuffer pointer
-        m_pFrameBuffer = CDevice::Instance().GetFrameBuffer();
     }
     else if( rEvent.type == EVENT_WINDOW_FOCUS_LOST )
     {
@@ -316,22 +312,13 @@ void CGame::Transform()
 //
 void CGame::render()
 {
-    // Update the software renderer's pixel pointer for the current back buffer
-    CSoftwareRender::Instance().setSurface( m_pFrameBuffer );
-
-    m_pFrameBuffer->Clear();
-
-    // Clear the stencil rect 2D masks
-    CSoftwareRender::Instance().clearStencilBuffer();
+    CVulkanRender::Instance().beginFrame();
 
     // Render game content
     spGameState->render();
 
-    // Multiply the frame by the additive color the fade scripts set
-    CSoftwareRender::Instance().applyAdditiveColor();
-
-    // Present the frame through Vulkan
-    m_pFrameBuffer->Flip();
+    // Record, submit, and present the frame
+    CVulkanRender::Instance().endFrame();
 
 }   // Render
 

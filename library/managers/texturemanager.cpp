@@ -10,6 +10,7 @@
 // Game lib dependencies
 #include <utilities/exceptionhandling.h>
 #include <utilities/genfunc.h>
+#include <vulkan/vulkanrender.h>
 
 // stb_image — header-only image decoder (public domain)
 #define STB_IMAGE_IMPLEMENTATION
@@ -80,6 +81,10 @@ const CTexture & CTextureMgr::load( const std::string & group, const std::string
 
         texture.m_pData = pData;
 
+        // Upload it to the GPU's texture array. The software renderer still
+        // reads the pixels for 3D until the Vulkan renderer draws 3D.
+        CVulkanRender::Instance().createTexture( texture );
+
         // Insert the new texture info
         mapIter = mapMapIter->second.insert( std::make_pair(filePath, texture) ).first;
     }
@@ -100,8 +105,12 @@ void CTextureMgr::deleteTextureGroup( const std::string & group )
     {
         // Free all the texture data in this group
         for( auto & mapIter : mapMapIter->second )
+        {
+            CVulkanRender::Instance().deleteTexture( mapIter.second );
+
             if( mapIter.second.m_pData != nullptr )
                 stbi_image_free( mapIter.second.m_pData );
+        }
 
         // Erase this group
         m_textureMapMap.erase( mapMapIter );

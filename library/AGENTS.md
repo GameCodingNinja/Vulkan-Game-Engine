@@ -28,8 +28,8 @@ project that uses it. Follow them before any other guidance.
 This directory is the shared C++26 engine library for the game template in
 `../gameTemplate/`. It renders with Vulkan 1.3 and no other graphics API. The
 move from the software rasterizer follows `../gameTemplate/vulkan_plan.md`:
-until it's done, the software rasterizer still draws each frame and Vulkan
-presents it (see Vulkan below).
+2D draws on the GPU; 3D still goes to the software rasterizer, whose frame
+nothing shows, until the Vulkan renderer draws 3D (see Vulkan below).
 
 Every rule in this file also applies to any project that uses this library,
 including work done only in that project's own files.
@@ -51,10 +51,11 @@ deliberately differs from them.
 ## Architecture
 
 - `2d/` and `3d/` contain visual components for the rendering pipelines.
-- `vulkan/` contains the Vulkan device: instance, GPU, queue, swapchain, and
-  frames in flight. See Vulkan below.
-- `softwareRender/` contains the software rasterizer and its hot pixel loops,
-  until the Vulkan renderer replaces it.
+- `vulkan/` contains the Vulkan device (instance, GPU, queue, memory,
+  swapchain, frames in flight) and the renderer (pipelines, textures, 2D
+  draws). See Vulkan below.
+- `softwareRender/` contains the software rasterizer and its hot pixel loops.
+  Only 3D still uses it, until the Vulkan renderer draws 3D.
 - `common/` contains shared math, geometry, camera, lighting, and render types.
 - `sprite/`, `node/`, and `objectdata/` implement scene composition and reusable
   object creation data.
@@ -218,7 +219,8 @@ deliberately differs from them.
   action names resolved to `CActionMgr` IDs at load. Call its `handleEvent()`
   after `CActionMgr::handleEvent()`. Scroll repeat runs in `update()` from
   the frame time. Only the top menu of a tree, and menus still visible, are
-  updated and transformed; the trees render in one 2D batch.
+  updated and transformed. `CVulkanRender` batches their draws with the
+  rest of the frame's 2D.
 - Load errors throw `NExcept::CCriticalException` naming the menu, file, and
   control: unknown types, actions, or states; duplicate names; missing root,
   default, `to_menu`, or `to_tree` targets; bad slider ranges, travel, or
@@ -330,10 +332,9 @@ deliberately differs from them.
   name at once;
   the head keeps a pointer to its map key, so there's no name scan. Only
   heads can be destroyed; a child throws.
-- `CStrategy::render(camera)` wraps an orthographic camera's draws in
-  `begin2DBatch()`/`end2DBatch()` (500 sprites: 0.37 ms batched against
-  21 ms unbatched) and culls heads by position and radius per the camera's
-  cull type, with one loop per type.
+- `CStrategy::render(camera)` culls heads by position and radius per the
+  camera's cull type, with one loop per type. `CVulkanRender` batches the
+  frame's 2D draws.
 - `CStrategyMgr : CManagerBase` (`strategy/strategymanager.h`) owns the
   strategies by name; `addStrategy` loads the list table's files for that
   name, or makes an empty strategy. It runs the active ones in activation
@@ -557,33 +558,26 @@ These rules apply to all rasterizer and hot pixel-processing loops:
 
 ## 2D Rendering
 
-- Keep render paths free of per-draw options. A draw that needs something
-  different gets its own fragment shader (registered by the game in
-  `CShaderMgr`) or its own templated span loop, never a flag the common path
-  checks. GUI art uses `tintAlphaBlend`; solid fills use `solidAlphaBlend`.
+- 2D draws on the GPU through `CVulkanRender` (see Vulkan). Keep render
+  paths free of per-draw options: a draw that needs something different
+  gets its own pipeline, never a flag the common path checks. GUI art uses
+  `tintAlphaBlend`; solid fills use `solidAlphaBlend`.
 - `CTextureMgr` loads textures with stb_image (`utilities/stb_image.h`), built
   for JPEG (baseline and progressive), PNG, TGA, HDR (converted to 8-bit),
   and BMP. Another format needs its `STBI_ONLY_*` define in
   `texturemanager.cpp`.
-- A null texture is a solid draw: `render2D()` samples a 1×1 white texel.
+- A null texture is a solid draw: it samples the white texture in slot 0.
 - Object data `<stencil mode="write|test_equal|test_not_equal" ref="1"/>`
-  selects the stencil state; it replaces the Vulkan stencil pipeline IDs. A
-  solid write fills spans; a textured write marks texels with nonzero alpha.
-  Stencil writes do not draw color. `RenderTriStrip2d` is templated on the
-  stencil op so unmasked draws keep the plain loop. `CGame::render()` calls
-  `clearStencilBuffer()`, which clears only the rect masks wrote.
-- `CSoftwareRender` keeps Vulkan's global additive color: scripts set it
-  through `CVisual` (`scriptvisual.cpp`, registered after `CColor`), and
-  `CGame::render()` calls `applyAdditiveColor()` after the state's draws,
-  which multiplies the finished frame by it (threaded, SSE) unless it's
-  white. Screen fades use it instead of a per-draw color.
-- `setClipRect()` (window pixels, x2/y2 exclusive) clips 2D draws until
-  `clearClipRect()`; it is the fast path for rectangular masks.
-- Wrap groups of 2D draws in `begin2DBatch()`/`end2DBatch()` so they cost one
-  strip dispatch. Draw order is kept within each strip.
-- 2D screen positions and pixel UVs are snapped to 1/256. UV is a plane per
-  triangle, sampled at each span's first pixel center (nudged 1/1024 inward),
-  so 1:1 art lands on exact texels.
+  selects the stencil state; it replaces the Vulkan stencil pipeline IDs.
+  The GPU path doesn't draw stencil modes yet (see Vulkan).
+- Scripts set the global additive color through `CVisual`
+  (`scriptvisual.cpp`, registered after `CColor`); screen fades use it
+  instead of a per-draw color.
+- `CVulkanRender::setClipRect()` (window pixels, x2/y2 exclusive) clips 2D
+  draws until `clearClipRect()`; it is the fast path for rectangular masks.
+- `CSoftwareRender`'s 2D path (`render2D()`, batching, clip rects, stencil,
+  `applyAdditiveColor()`) has no callers left; it goes with the rest of
+  the software renderer.
 - `CCamera::toOrthoCoord()` and `toScreenCoord()` convert between window
   pixels and orthographic coordinates through the aspect-locked display rect.
 - Text: `CFontMgr` loads the fonts in `font.lst` (BMFont `.fnt` + `.png`).
@@ -697,21 +691,70 @@ These rules apply to all rasterizer and hot pixel-processing loops:
 - The swapchain is `B8G8R8A8_UNORM`. `settings.cfg` `<backbuffer VSync>`
   picks the present mode as the reference engine does: FIFO when on;
   immediate, then FIFO relaxed, then FIFO when off.
-- Until the Vulkan renderer replaces it, the software rasterizer draws into
-  `CVulkanFrameBuffer` (`system/vulkanframebuffer.h`), a CPU pixel buffer
-  `CDevice` owns. Its `Flip()` calls `CVulkanDevice::present()`, which copies
-  the frame through the frame's staging buffer into the swapchain image and
-  clears any part the frame doesn't cover.
-- `CDevice::HandleResolutionChange()` calls `recreateSwapchain()` between
-  frames. `present()` also recreates it after an out of date or suboptimal
-  result, and skips frames while the window has no area (minimized).
+- A frame is `CVulkanRender::beginFrame()`, the state's `render()`, and
+  `CVulkanRender::endFrame()`, which calls `CVulkanDevice::beginFrame()`
+  (wait for the frame's fence, acquire an image, begin dynamic rendering
+  cleared to black), records the frame's draws, and calls `endFrame()`
+  (submit and present). The CPU work happens before the acquire.
+- `CDevice::HandleResolutionChange()` calls `recreateSwapchain()` and
+  `CVulkanRender::setDisplaySize()` between frames. `beginFrame()` also
+  recreates the swapchain after an out of date or suboptimal result, and
+  returns no command buffer while the window has no area (minimized), so
+  the frame is skipped.
+- Memory comes from Vulkan Memory Allocator 3.5.0, its single header kept
+  unmodified in `../vma/include` (`VMA_IMPLEMENTATION` is in
+  `vulkandevice.cpp`). The device's GPU must also have the descriptor
+  indexing a bindless texture array needs (partially bound, update after
+  bind, nonuniform sampled image indexing).
+- One queue serves the frames and the load thread's uploads, so every
+  submit, present, and `waitIdle()` holds `CVulkanDevice`'s queue mutex.
+  `immediateSubmit()` records, submits, and waits for one-time commands
+  from any thread, one call at a time.
 - Debug builds turn on `VK_LAYER_KHRONOS_validation` when it's installed.
   Its errors can't throw through the driver, so the callback records the
-  first one and `present()` and `create()` throw it as
-  `NExcept::CCriticalException`. A failed Vulkan call throws too.
-- `CGame::~CGame()` calls `CVulkanDevice::destroy()` while the window still
-  exists. Don't free Vulkan from `~CDevice()`: the `CVulkanDevice` static is
-  built after `CDevice`'s, so it's destroyed first.
+  first one and `create()`, `beginFrame()`, and `endFrame()` throw it on the
+  main thread as `NExcept::CCriticalException`. A failed Vulkan call throws
+  too.
+- `CGame::~CGame()` calls `CVulkanRender::destroy()` (textures and buffers)
+  and then `CVulkanDevice::destroy()` while the window still exists. Don't
+  free Vulkan from `~CDevice()`: the Vulkan statics are built after
+  `CDevice`'s, so they're destroyed first.
+- `CVulkanRender` (`vulkan/vulkanrender.h`) draws 2D. `render2D()`
+  transforms a draw's vertices to clip space on the CPU, as the software
+  renderer did, and appends them to the frame's vertex and index lists; a
+  draw with the last one's pipeline and clip rect extends it, so a frame
+  costs one GPU draw per run of the same pipeline and clip rect.
+  `endFrame()` copies the lists into the frame in flight's host visible
+  buffers, which grow as needed. There's no begin/end batch call.
+- Textures live in one bindless array of `MAX_TEXTURES` (4096) combined
+  image samplers; each vertex carries its texture's slot (`CTexture::m_index`),
+  so a texture change doesn't split a draw. Slot 0 is a 1×1 white texture,
+  which untextured (solid) draws sample. `CTextureMgr::load()` uploads each
+  texture with `createTexture()`, which any thread may call (the load thread
+  does); the slot table and descriptor writes are under a mutex, and update
+  after bind lets the load thread fill slots while frames run.
+  `deleteTexture()` waits for the GPU. Textures are `B8G8R8A8_UNORM` with
+  no mipmaps, sampled nearest with clamped edges, so 1:1 art stays exact.
+  The CPU pixels stay for the software 3D path.
+- Object data's `<shader name>` picks the 2D pipeline (`EPipeline2D`,
+  `vulkan/vulkandefs.h`): `default` draws the texel with no blending;
+  `alphaBlend` blends the texel by its alpha; `tintAlphaBlend` and
+  `solidAlphaBlend` multiply the texel by the color and blend. Other names
+  throw at load. The three pipelines share `sprite2d.vert` and
+  `sprite2d.frag`; the fragment shader's `TINT` specialization constant and
+  the blend state differ.
+- The aspect-locked 2D display rect (`getHalfDisplay()`,
+  `getDisplayOffset()`) is the 2D viewport. `setClipRect()` (window pixels,
+  x2/y2 exclusive) becomes the scissor until `clearClipRect()`.
+- The scripts' `CVisual` additive color is pushed once per frame as a push
+  constant; every fragment shader multiplies its color by it. Blending is
+  linear, so that equals multiplying the finished frame.
+- Object data `<stencil>` modes don't draw yet: a textured or rotated scroll
+  box mask draws as a sprite and doesn't clip. The template's masks are
+  untextured, unrotated quads, which clip with the scissor.
+- 3D still goes to `CSoftwareRender::render3D()`, into `CVulkanFrameBuffer`
+  (`system/vulkanframebuffer.h`), a CPU frame `CDevice` owns that nothing
+  shows. The template draws no 3D.
 - `../gameTemplate/CMakeLists.txt` compiles each `data/shaders/*.vert`,
   `*.frag`, and `*.comp` to `name.stage.spv` beside it with `glslc`, and
   rebuilds one only when it or a file it includes changes. The `.spv` files

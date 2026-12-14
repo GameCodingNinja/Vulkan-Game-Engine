@@ -38,26 +38,30 @@ layer.
   texture array). This removes the reference's per-object UBO vectors,
   descriptor pools per pipeline, and secondary command buffers per group,
   which were the bulk of its `device.cpp`.
-- **Frames in flight:** two, each with a command buffer, fences and
-  semaphores, and a per-frame linear upload buffer for dynamic vertices
-  (2D batches, font strings).
-- **2D batching:** `begin2DBatch()`/`end2DBatch()` collect quads into the
-  per-frame vertex buffer and record as few draws as possible, keeping draw
-  order. A pipeline, scissor, or stencil change splits the batch.
+- **Frames in flight:** two, each with a command buffer, fence and
+  semaphores, and its own vertex and index buffers for the frame's 2D
+  draws (sprites and font strings).
+- **2D batching:** `render2D()` transforms each draw's vertices on the
+  CPU, as the software renderer does, and appends them to the frame's
+  lists in draw order. Each vertex carries its texture's slot, so only a
+  pipeline or scissor change splits the batch. A whole frame batches, so
+  `begin2DBatch()`/`end2DBatch()` go away.
 - **Pipelines** are built in code from a small fixed set, replacing both
-  `pipeline.cfg` and the "own shader per draw" rule: 2D textured
-  (`tintAlphaBlend`), 2D solid (`solidAlphaBlend`), 2D font, each with
-  stencil write, test equal, and test not equal variants; 3D mesh with
-  Gouraud and Phong variants. Object data `<stencil>` maps to the variant;
-  no new XML.
+  `pipeline.cfg` and the "own shader per draw" rule. Object data's
+  `<shader name>` picks the 2D pipeline: `default` (no blending),
+  `alphaBlend`, and `tintAlphaBlend`/`solidAlphaBlend` (texel times color);
+  other names throw. Phase 3 adds stencil write, test equal, and test not
+  equal variants, picked by object data `<stencil>`; Phase 4 adds the 3D
+  mesh with Gouraud and Phong variants. No new XML.
 - **Clip rect** becomes `vkCmdSetScissor`. **Stencil masks** use a
   depth/stencil attachment cleared once per frame; `clearStencilBuffer()`
   becomes a no-op or a scoped clear.
-- **Additive color** lives in a per-frame uniform buffer with the camera
-  matrices and lights, bound once per frame; every fragment shader
-  multiplies its output by it. Blending is linear, so this matches
-  multiplying the finished frame, with no extra pass and nothing added
-  per draw. `CVisual` scripts don't change.
+- **Additive color** is set once per frame, nothing per draw, and every
+  fragment shader multiplies its output by it. Blending is linear, so
+  this matches multiplying the finished frame, with no extra pass.
+  Phase 2 pushes it as a push constant once per frame; Phase 4 moves it
+  into the per-frame uniform buffer with the camera and lights.
+  `CVisual` scripts don't change.
 - **Display rect:** the aspect-locked 2D rect becomes the viewport for 2D
   draws; 3D uses the full swapchain. `getHalfDisplay()`/`getDisplayOffset()`
   stay, so `camera.cpp` and GUI hit tests don't change.
@@ -68,13 +72,14 @@ layer.
 - **Y up** stays. Projection matrices flip Y for Vulkan's clip space in
   one place, so data and math stay as they are.
 - **Textures:** stb_image decoding stays. `CTextureMgr` uploads to a
-  `VkImage` with mipmaps and puts it in the bindless array. Load-thread
-  uploads use their own command pool and a transfer submit guarded by a
-  queue mutex, so the startup loading bar keeps working. Load counting
-  doesn't change.
-- **Vertex data:** `CVertBufMgr` creates device-local buffers for static
-  meshes and quads; the shared font IBO becomes one device buffer that
-  grows (re-fetched before each draw, as now).
+  `VkImage` in the bindless array, sampled nearest with no mipmaps so 1:1
+  2D art matches the software renderer exactly; Phase 4 adds mipmaps and
+  linear filtering for 3D. Load-thread uploads use their own command pool
+  and a submit guarded by a queue mutex, so the startup loading bar keeps
+  working. Load counting doesn't change.
+- **Vertex data:** 2D needs no GPU copies of `CVertBufMgr`'s quads or the
+  font IBO, since `render2D()` reads them on the CPU. Phase 4 gives 3D
+  meshes device-local buffers.
 - **Shaders:** GLSL in `gameTemplate/data/shaders/`, compiled to SPIR-V
   by CMake with `glslc` at build time into `data/shaders/`; the `.spv`
   files are committed too.
@@ -86,9 +91,10 @@ layer.
 - **Memory:** Vulkan Memory Allocator (VMA), the single MIT header kept
   unmodified in `../vma/` like `box2d/` and `angelscript/`. Group
   loading and freeing sit on top of it.
-- **Shutdown:** `vkDeviceWaitIdle()` then free in reverse order; a
-  per-frame deferred delete queue frees GPU objects of freed groups once
-  the GPU is done with them (as the reference's `AddToDeleteQueue`).
+- **Shutdown:** `vkDeviceWaitIdle()` then free in reverse order. Freeing
+  a texture waits for the GPU; groups are freed rarely, so a deferred
+  delete queue (as the reference's `AddToDeleteQueue`) waits until one
+  needs it.
 - **Validation layers** on in Debug builds, with errors raised as
   `NExcept::CCriticalException`.
 
@@ -117,25 +123,29 @@ describe.
 - Test: the game runs and presents through Vulkan, resizes, toggles full
   screen, minimizes, and closes clean with zero validation errors.
 
-### Phase 2: Textures, buffers, and 2D sprites
+### Phase 2: Textures, 2D sprites, fonts, clip rects, and fades
 
-- Depth/stencil image (recreated with the swapchain), swapchain image
-  views and dynamic rendering into them.
+- Swapchain image views and dynamic rendering into them.
 - VMA added to the repo, staging uploads, textures in the bindless array,
   thread-safe uploads from the load thread.
-- `CVertBufMgr` on GPU buffers; 2D textured and solid pipelines; 2D
-  batching; display rect viewport.
-- `CVisualComponent2d` renders through `CVulkanRender`.
-- Test: startup logo and loading bar, run state backgrounds, load count
-  still matches `LOAD_FILE_COUNT`.
+- `CVulkanRender`: the three 2D pipelines, per-frame batching, the
+  display rect viewport.
+- `CVisualComponent2d` renders through `CVulkanRender`. Fonts go through
+  it too, so text moves to the GPU here instead of Phase 3.
+- Scissor clip rects (the key bindings scroll box) and the additive color
+  (the state fades), so the template keeps working.
+- 3D isn't shown from here until Phase 4; the template draws none.
+- Test: startup logo, loading bar, and fades, run state backgrounds,
+  menus and the key bindings scroll box, load count still matches
+  `LOAD_FILE_COUNT`, validation clean, Windows build under Proton.
 
-### Phase 3: Fonts, GUI, clip rects, stencil, additive color
+### Phase 3: Stencil masks
 
-- Font pipeline and shared font IBO; `CVisualComponentFont`.
-- Scissor clip rects and stencil variants for scroll boxes.
-- Additive color for the state fades.
-- Test: all menus (pause, settings, key bindings, confirmation), scroll
-  box clipping, fade in and out, text.
+- Depth/stencil image (recreated with the swapchain) and the stencil
+  write, test equal, and test not equal pipelines, picked by object data
+  `<stencil>`, for textured or rotated masks.
+- Test: a scroll box with a textured mask, made for the test, clips its
+  rows; all menus still draw as before.
 
 ### Phase 4: 3D meshes and lighting
 

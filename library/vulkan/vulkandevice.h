@@ -1,8 +1,8 @@
 
 //
 //  FILE:  vulkandevice.h
-//  DESC:  The Vulkan instance, device, queue, swapchain, and frames in
-//         flight
+//  DESC:  The Vulkan instance, device, queue, memory allocator, swapchain,
+//         and frames in flight
 //
 
 #ifndef __vulkandevice_h__
@@ -10,6 +10,7 @@
 
 // Physical component dependency
 #include <vulkan/vulkan.h>
+#include <vk_mem_alloc.h>
 
 // Game lib dependencies
 #include <common/size.h>
@@ -19,6 +20,7 @@
 #include <string>
 #include <vector>
 #include <mutex>
+#include <functional>
 
 // Forward declaration(s)
 class IWindow;
@@ -27,6 +29,12 @@ class CVulkanDevice
 {
 public:
 
+    // Frames the CPU can record while the GPU draws earlier ones
+    static constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
+
+    // The swapchain's format
+    static constexpr VkFormat SWAPCHAIN_FORMAT = VK_FORMAT_B8G8R8A8_UNORM;
+
     // Get the instance
     static CVulkanDevice & Instance()
     {
@@ -34,7 +42,7 @@ public:
         return vulkanDevice;
     }
 
-    // Create the instance, device, and swapchain for the window
+    // Create the instance, device, allocator, and swapchain for the window
     void create( IWindow & window, const CSize<int> & size );
 
     // Wait for the GPU and free everything create() made
@@ -43,11 +51,31 @@ public:
     // Recreate the swapchain for a new window size
     void recreateSwapchain( const CSize<int> & size );
 
-    // Copy a frame of XRGB pixels to the next swapchain image and present it
-    void present( const uint32_t * pPixels, int width, int height );
+    // Wait for the next frame in flight, acquire a swapchain image, and
+    // begin rendering to it, cleared to black. Null when there's no image
+    // to draw, such as while minimized; then skip endFrame().
+    VkCommandBuffer beginFrame();
+
+    // End rendering, submit the frame, and present it
+    void endFrame();
+
+    // Record commands on a one-time command buffer, submit them, and wait
+    // for them. Any thread may call it.
+    void immediateSubmit( const std::function<void(VkCommandBuffer)> & record );
 
     // Wait until the GPU is idle
     void waitIdle();
+
+    // Get the frame in flight being recorded
+    uint32_t getFrameIndex() const;
+
+    // Get the device, GPU, and allocator
+    VkDevice getDevice() const;
+    VkPhysicalDevice getPhysicalDevice() const;
+    VmaAllocator getAllocator() const;
+
+    // Throw on a failed Vulkan call
+    static void check( VkResult result, const char * pCall );
 
 private:
 
@@ -66,26 +94,20 @@ private:
     // Create the logical device and get its queue
     void createLogicalDevice();
 
-    // Create the command pool and the frames in flight
+    // Create the memory allocator
+    void createAllocator();
+
+    // Create the command pools, the frames in flight, and the upload fence
     void createFrames();
 
     // Create the swapchain, or none while the window has no area
     void createSwapchain();
 
-    // Free the swapchain and its semaphores
-    void destroySwapchain();
-
-    // Make the frame's staging buffer hold at least this many bytes
-    void growStagingBuffer( uint32_t frameIndex, VkDeviceSize size );
+    // Free the swapchain images' views and semaphores
+    void destroySwapchainImages();
 
     // Throw the first validation error the debug callback recorded
     void checkValidation();
-
-    // Find a memory type with these properties
-    uint32_t findMemoryType( uint32_t typeBits, VkMemoryPropertyFlags flags ) const;
-
-    // Throw on a failed Vulkan call
-    static void check( VkResult result, const char * pCall );
 
     // Validation messages
     static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
@@ -96,21 +118,12 @@ private:
 
 private:
 
-    // Frames the CPU can record while the GPU draws earlier ones
-    static constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
-
     // What each frame in flight owns
     struct SFrame
     {
         VkCommandBuffer cmdBuf = VK_NULL_HANDLE;
         VkFence inFlightFence = VK_NULL_HANDLE;
         VkSemaphore imageAcquiredSemaphore = VK_NULL_HANDLE;
-
-        // Host visible buffer the CPU frame is copied through
-        VkBuffer stagingBuffer = VK_NULL_HANDLE;
-        VkDeviceMemory stagingMemory = VK_NULL_HANDLE;
-        VkDeviceSize stagingSize = 0;
-        void * pStagingData = nullptr;
     };
 
     VkInstance m_instance;
@@ -120,17 +133,28 @@ private:
     VkDevice m_device;
     VkQueue m_queue;
     uint32_t m_queueFamilyIndex;
+    VmaAllocator m_allocator;
     VkCommandPool m_commandPool;
+
+    // The queue is shared by the frames and the load thread's uploads
+    std::mutex m_queueMutex;
+
+    // immediateSubmit()'s pool, command buffer, and fence, used under m_uploadMutex
+    std::mutex m_uploadMutex;
+    VkCommandPool m_uploadCommandPool;
+    VkCommandBuffer m_uploadCmdBuf;
+    VkFence m_uploadFence;
 
     // The swapchain. Null while the window has no area, such as minimized.
     VkSwapchainKHR m_swapchain;
     VkExtent2D m_swapchainExtent;
     std::vector<VkImage> m_swapchainImageVec;
+    std::vector<VkImageView> m_swapchainViewVec;
 
     // One per swapchain image, since an image's present may still wait on it
     std::vector<VkSemaphore> m_renderDoneSemaphoreVec;
 
-    // The swapchain needs recreating before the next present
+    // The swapchain needs recreating before the next frame
     bool m_swapchainDirty;
 
     // The window size the swapchain is made for
@@ -138,6 +162,9 @@ private:
 
     SFrame m_frameAry[MAX_FRAMES_IN_FLIGHT];
     uint32_t m_frameIndex;
+
+    // The swapchain image the frame being recorded draws to
+    uint32_t m_imageIndex;
 
     // The first validation error, thrown from the main thread
     std::mutex m_validationMutex;

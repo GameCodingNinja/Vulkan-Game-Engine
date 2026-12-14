@@ -77,10 +77,11 @@
 ## In progress
 
 - **Vulkan renderer:** replacing the software rasterizer, in the phases of
-  `vulkan_plan.md`. Phase 1 is done: Vulkan 1.3 starts on the engine's own
-  X11, Wayland, and Windows windows and presents each frame the software
-  rasterizer draws, with swapchain recreation on resize, minimize, and full
-  screen, and the present mode from the VSync setting.
+  `vulkan_plan.md`. Phases 1 and 2 are done: Vulkan 1.3 runs on the
+  engine's own X11, Wayland, and Windows windows, and all 2D (sprites,
+  text, menus, clip rects, and fades) draws on the GPU, with textures in a
+  bindless array uploaded from the load thread. Stencil masks (phase 3)
+  and 3D (phase 4) are next.
 
 ## Deferred until needed
 

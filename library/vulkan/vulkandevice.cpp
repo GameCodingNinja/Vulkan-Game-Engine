@@ -1,9 +1,12 @@
 
 //
 //  FILE:  vulkandevice.cpp
-//  DESC:  The Vulkan instance, device, queue, swapchain, and frames in
-//         flight
+//  DESC:  The Vulkan instance, device, queue, memory allocator, swapchain,
+//         and frames in flight
 //
+
+// The one translation unit that compiles VMA
+#define VMA_IMPLEMENTATION
 
 // Physical component dependency
 #include <vulkan/vulkandevice.h>
@@ -36,11 +39,16 @@ CVulkanDevice::CVulkanDevice() :
     m_device(VK_NULL_HANDLE),
     m_queue(VK_NULL_HANDLE),
     m_queueFamilyIndex(0),
+    m_allocator(VK_NULL_HANDLE),
     m_commandPool(VK_NULL_HANDLE),
+    m_uploadCommandPool(VK_NULL_HANDLE),
+    m_uploadCmdBuf(VK_NULL_HANDLE),
+    m_uploadFence(VK_NULL_HANDLE),
     m_swapchain(VK_NULL_HANDLE),
     m_swapchainExtent{0, 0},
     m_swapchainDirty(false),
-    m_frameIndex(0)
+    m_frameIndex(0),
+    m_imageIndex(0)
 {
 }
 
@@ -55,7 +63,7 @@ CVulkanDevice::~CVulkanDevice()
 
 
 //
-//  DESC: Create the instance, device, and swapchain for the window
+//  DESC: Create the instance, device, allocator, and swapchain for the window
 //  PARAM: IWindow & window - the window to present to
 //  PARAM: const CSize<int> & size - the window's size
 //
@@ -67,6 +75,7 @@ void CVulkanDevice::create( IWindow & window, const CSize<int> & size )
     m_surface = window.CreateVulkanSurface( m_instance );
     selectPhysicalDevice();
     createLogicalDevice();
+    createAllocator();
     createFrames();
     createSwapchain();
 
@@ -76,7 +85,8 @@ void CVulkanDevice::create( IWindow & window, const CSize<int> & size )
 
 //
 //  DESC: Wait for the GPU and free everything create() made. Safe to call
-//        after a partial create() and more than once.
+//        after a partial create() and more than once. Free the resources
+//        made with the allocator first.
 //
 void CVulkanDevice::destroy()
 {
@@ -84,16 +94,16 @@ void CVulkanDevice::destroy()
     {
         vkDeviceWaitIdle( m_device );
 
-        destroySwapchain();
+        destroySwapchainImages();
+
+        if( m_swapchain != VK_NULL_HANDLE )
+        {
+            vkDestroySwapchainKHR( m_device, m_swapchain, nullptr );
+            m_swapchain = VK_NULL_HANDLE;
+        }
 
         for( auto & frame : m_frameAry )
         {
-            if( frame.stagingBuffer != VK_NULL_HANDLE )
-                vkDestroyBuffer( m_device, frame.stagingBuffer, nullptr );
-
-            if( frame.stagingMemory != VK_NULL_HANDLE )
-                vkFreeMemory( m_device, frame.stagingMemory, nullptr );
-
             if( frame.imageAcquiredSemaphore != VK_NULL_HANDLE )
                 vkDestroySemaphore( m_device, frame.imageAcquiredSemaphore, nullptr );
 
@@ -103,11 +113,30 @@ void CVulkanDevice::destroy()
             frame = SFrame();
         }
 
-        // Freeing the pool frees its command buffers
+        if( m_uploadFence != VK_NULL_HANDLE )
+        {
+            vkDestroyFence( m_device, m_uploadFence, nullptr );
+            m_uploadFence = VK_NULL_HANDLE;
+        }
+
+        // Freeing a pool frees its command buffers
+        if( m_uploadCommandPool != VK_NULL_HANDLE )
+        {
+            vkDestroyCommandPool( m_device, m_uploadCommandPool, nullptr );
+            m_uploadCommandPool = VK_NULL_HANDLE;
+            m_uploadCmdBuf = VK_NULL_HANDLE;
+        }
+
         if( m_commandPool != VK_NULL_HANDLE )
         {
             vkDestroyCommandPool( m_device, m_commandPool, nullptr );
             m_commandPool = VK_NULL_HANDLE;
+        }
+
+        if( m_allocator != VK_NULL_HANDLE )
+        {
+            vmaDestroyAllocator( m_allocator );
+            m_allocator = VK_NULL_HANDLE;
         }
 
         vkDestroyDevice( m_device, nullptr );
@@ -215,9 +244,10 @@ void CVulkanDevice::createInstance( const char * pSurfaceExtension )
 
 
 //
-//  DESC: Pick a Vulkan 1.3 GPU with dynamic rendering and synchronization2
-//        and a queue family that both draws and presents to the surface.
-//        A discrete GPU wins over the others.
+//  DESC: Pick a Vulkan 1.3 GPU with dynamic rendering, synchronization2,
+//        and the descriptor indexing a bindless texture array needs, and a
+//        queue family that both draws and presents to the surface. A
+//        discrete GPU wins over the others.
 //
 void CVulkanDevice::selectPhysicalDevice()
 {
@@ -233,9 +263,12 @@ void CVulkanDevice::selectPhysicalDevice()
 
         VkPhysicalDeviceVulkan13Features features13 = {};
         features13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+        VkPhysicalDeviceVulkan12Features features12 = {};
+        features12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+        features12.pNext = &features13;
         VkPhysicalDeviceFeatures2 features = {};
         features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-        features.pNext = &features13;
+        features.pNext = &features12;
         vkGetPhysicalDeviceFeatures2( physicalDevice, &features );
 
         uint32_t extCount(0);
@@ -263,7 +296,10 @@ void CVulkanDevice::selectPhysicalDevice()
 
         const bool suitable =
             (props.apiVersion >= VK_API_VERSION_1_3) && hasSwapchain && (family >= 0) &&
-            (features13.dynamicRendering == VK_TRUE) && (features13.synchronization2 == VK_TRUE);
+            (features13.dynamicRendering == VK_TRUE) && (features13.synchronization2 == VK_TRUE) &&
+            (features12.descriptorBindingPartiallyBound == VK_TRUE) &&
+            (features12.descriptorBindingSampledImageUpdateAfterBind == VK_TRUE) &&
+            (features12.shaderSampledImageArrayNonUniformIndexing == VK_TRUE);
 
         if( suitable &&
             ((m_physicalDevice == VK_NULL_HANDLE) || (props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)) )
@@ -275,7 +311,7 @@ void CVulkanDevice::selectPhysicalDevice()
 
     if( m_physicalDevice == VK_NULL_HANDLE )
         throw NExcept::CCriticalException( "Vulkan Error!",
-            "No graphics card supports Vulkan 1.3 with presenting to this window." );
+            "No graphics card supports Vulkan 1.3, bindless textures, and presenting to this window." );
 
     VkPhysicalDeviceProperties props;
     vkGetPhysicalDeviceProperties( m_physicalDevice, &props );
@@ -302,11 +338,18 @@ void CVulkanDevice::createLogicalDevice()
     features13.dynamicRendering = VK_TRUE;
     features13.synchronization2 = VK_TRUE;
 
+    VkPhysicalDeviceVulkan12Features features12 = {};
+    features12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+    features12.pNext = &features13;
+    features12.descriptorBindingPartiallyBound = VK_TRUE;
+    features12.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
+    features12.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
+
     const char * pSwapchainExt = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
 
     VkDeviceCreateInfo createInfo = {};
     createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-    createInfo.pNext = &features13;
+    createInfo.pNext = &features12;
     createInfo.queueCreateInfoCount = 1;
     createInfo.pQueueCreateInfos = &queueInfo;
     createInfo.enabledExtensionCount = 1;
@@ -319,8 +362,24 @@ void CVulkanDevice::createLogicalDevice()
 
 
 //
-//  DESC: Create the command pool and each frame's command buffer, fence,
-//        and semaphore. Fences start signaled so the first wait passes.
+//  DESC: Create the memory allocator. VMA calls Vulkan through the loader.
+//
+void CVulkanDevice::createAllocator()
+{
+    VmaAllocatorCreateInfo createInfo = {};
+    createInfo.vulkanApiVersion = VK_API_VERSION_1_3;
+    createInfo.instance = m_instance;
+    createInfo.physicalDevice = m_physicalDevice;
+    createInfo.device = m_device;
+
+    check( vmaCreateAllocator( &createInfo, &m_allocator ), "vmaCreateAllocator" );
+}
+
+
+//
+//  DESC: Create the command pools, each frame's command buffer, fence, and
+//        semaphore, and immediateSubmit()'s command buffer and fence. Frame
+//        fences start signaled so the first wait passes.
 //
 void CVulkanDevice::createFrames()
 {
@@ -330,14 +389,22 @@ void CVulkanDevice::createFrames()
     poolInfo.queueFamilyIndex = m_queueFamilyIndex;
     check( vkCreateCommandPool( m_device, &poolInfo, nullptr, &m_commandPool ), "vkCreateCommandPool" );
 
+    // Used by one thread at a time under m_uploadMutex, and reset whole
+    poolInfo.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+    check( vkCreateCommandPool( m_device, &poolInfo, nullptr, &m_uploadCommandPool ), "vkCreateCommandPool" );
+
     VkCommandBufferAllocateInfo allocInfo = {};
     allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    allocInfo.commandPool = m_commandPool;
+    allocInfo.commandPool = m_uploadCommandPool;
     allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     allocInfo.commandBufferCount = 1;
+    check( vkAllocateCommandBuffers( m_device, &allocInfo, &m_uploadCmdBuf ), "vkAllocateCommandBuffers" );
 
     VkFenceCreateInfo fenceInfo = {};
     fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    check( vkCreateFence( m_device, &fenceInfo, nullptr, &m_uploadFence ), "vkCreateFence" );
+
+    allocInfo.commandPool = m_commandPool;
     fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 
     VkSemaphoreCreateInfo semaphoreInfo = {};
@@ -353,8 +420,9 @@ void CVulkanDevice::createFrames()
 
 
 //
-//  DESC: Create the swapchain for m_size. A window with no area, such as a
-//        minimized one, gets none until a later present finds it has area.
+//  DESC: Create the swapchain for m_size, handing over any old one. A window
+//        with no area, such as a minimized one, gets none until a later
+//        frame finds it has area.
 //
 void CVulkanDevice::createSwapchain()
 {
@@ -374,7 +442,6 @@ void CVulkanDevice::createSwapchain()
 
     if( (extent.width > 0) && (extent.height > 0) )
     {
-        // The software frame is XRGB, the same bytes as B8G8R8A8
         uint32_t formatCount(0);
         vkGetPhysicalDeviceSurfaceFormatsKHR( m_physicalDevice, m_surface, &formatCount, nullptr );
         std::vector<VkSurfaceFormatKHR> formatVec( formatCount );
@@ -382,15 +449,11 @@ void CVulkanDevice::createSwapchain()
 
         const bool hasFormat = std::any_of( formatVec.begin(), formatVec.end(),
             []( const VkSurfaceFormatKHR & format )
-            { return (format.format == VK_FORMAT_B8G8R8A8_UNORM) && (format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR); } );
+            { return (format.format == SWAPCHAIN_FORMAT) && (format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR); } );
 
         if( !hasFormat )
             throw NExcept::CCriticalException( "Vulkan Error!",
                 "The window doesn't support the B8G8R8A8_UNORM swapchain format." );
-
-        if( (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0 )
-            throw NExcept::CCriticalException( "Vulkan Error!",
-                "The window's swapchain images can't be copied to." );
 
         // Present mode from the VSync setting, as in the reference engine.
         // FIFO is always supported.
@@ -426,11 +489,11 @@ void CVulkanDevice::createSwapchain()
         createInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
         createInfo.surface = m_surface;
         createInfo.minImageCount = imageCount;
-        createInfo.imageFormat = VK_FORMAT_B8G8R8A8_UNORM;
+        createInfo.imageFormat = SWAPCHAIN_FORMAT;
         createInfo.imageColorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
         createInfo.imageExtent = extent;
         createInfo.imageArrayLayers = 1;
-        createInfo.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        createInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
         createInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
         createInfo.preTransform = caps.currentTransform;
         createInfo.compositeAlpha = compositeAlpha;
@@ -453,29 +516,40 @@ void CVulkanDevice::createSwapchain()
         VkSemaphoreCreateInfo semaphoreInfo = {};
         semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
 
+        VkImageViewCreateInfo viewInfo = {};
+        viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        viewInfo.format = SWAPCHAIN_FORMAT;
+        viewInfo.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+
+        m_swapchainViewVec.resize( swapImageCount, VK_NULL_HANDLE );
         m_renderDoneSemaphoreVec.resize( swapImageCount, VK_NULL_HANDLE );
-        for( auto & semaphore : m_renderDoneSemaphoreVec )
-            check( vkCreateSemaphore( m_device, &semaphoreInfo, nullptr, &semaphore ), "vkCreateSemaphore" );
+
+        for( uint32_t i = 0; i < swapImageCount; ++i )
+        {
+            viewInfo.image = m_swapchainImageVec[i];
+            check( vkCreateImageView( m_device, &viewInfo, nullptr, &m_swapchainViewVec[i] ), "vkCreateImageView" );
+            check( vkCreateSemaphore( m_device, &semaphoreInfo, nullptr, &m_renderDoneSemaphoreVec[i] ), "vkCreateSemaphore" );
+        }
     }
 }
 
 
 //
-//  DESC: Free the swapchain and its semaphores. The GPU must be idle.
+//  DESC: Free the swapchain images' views and semaphores. The GPU must be
+//        idle.
 //
-void CVulkanDevice::destroySwapchain()
+void CVulkanDevice::destroySwapchainImages()
 {
+    for( auto view : m_swapchainViewVec )
+        vkDestroyImageView( m_device, view, nullptr );
+
     for( auto semaphore : m_renderDoneSemaphoreVec )
         vkDestroySemaphore( m_device, semaphore, nullptr );
 
+    m_swapchainViewVec.clear();
     m_renderDoneSemaphoreVec.clear();
     m_swapchainImageVec.clear();
-
-    if( m_swapchain != VK_NULL_HANDLE )
-    {
-        vkDestroySwapchainKHR( m_device, m_swapchain, nullptr );
-        m_swapchain = VK_NULL_HANDLE;
-    }
 }
 
 
@@ -488,16 +562,11 @@ void CVulkanDevice::recreateSwapchain( const CSize<int> & size )
 {
     m_size = size;
 
-    vkDeviceWaitIdle( m_device );
+    // Locked, since the load thread may be submitting an upload
+    waitIdle();
 
-    // Keep the old swapchain for createSwapchain() to hand over, but free
-    // its semaphores, which belong to its images
-    for( auto semaphore : m_renderDoneSemaphoreVec )
-        vkDestroySemaphore( m_device, semaphore, nullptr );
-
-    m_renderDoneSemaphoreVec.clear();
-    m_swapchainImageVec.clear();
-
+    // Keep the old swapchain for createSwapchain() to hand over
+    destroySwapchainImages();
     createSwapchain();
 
     // No area: free the old swapchain createSwapchain() didn't replace
@@ -510,56 +579,18 @@ void CVulkanDevice::recreateSwapchain( const CSize<int> & size )
 
 
 //
-//  DESC: Make the frame's staging buffer hold at least this many bytes.
-//        The frame's fence has been waited on, so the GPU is done with it.
+//  DESC: Wait for the next frame in flight, acquire a swapchain image, and
+//        begin rendering to it, cleared to black
+//  RET: VkCommandBuffer - the frame's command buffer, or null when there's
+//       no image to draw; then skip endFrame()
 //
-void CVulkanDevice::growStagingBuffer( uint32_t frameIndex, VkDeviceSize size )
+VkCommandBuffer CVulkanDevice::beginFrame()
 {
-    SFrame & frame = m_frameAry[frameIndex];
+    VkCommandBuffer cmdBuf = VK_NULL_HANDLE;
 
-    if( frame.stagingSize < size )
-    {
-        if( frame.stagingBuffer != VK_NULL_HANDLE )
-            vkDestroyBuffer( m_device, frame.stagingBuffer, nullptr );
+    // Report what the load thread's uploads or the last frame found
+    checkValidation();
 
-        if( frame.stagingMemory != VK_NULL_HANDLE )
-            vkFreeMemory( m_device, frame.stagingMemory, nullptr );
-
-        frame = SFrame{ frame.cmdBuf, frame.inFlightFence, frame.imageAcquiredSemaphore };
-
-        VkBufferCreateInfo bufferInfo = {};
-        bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-        bufferInfo.size = size;
-        bufferInfo.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-        bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        check( vkCreateBuffer( m_device, &bufferInfo, nullptr, &frame.stagingBuffer ), "vkCreateBuffer" );
-
-        VkMemoryRequirements memReq;
-        vkGetBufferMemoryRequirements( m_device, frame.stagingBuffer, &memReq );
-
-        VkMemoryAllocateInfo allocInfo = {};
-        allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-        allocInfo.allocationSize = memReq.size;
-        allocInfo.memoryTypeIndex = findMemoryType( memReq.memoryTypeBits,
-            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT );
-        check( vkAllocateMemory( m_device, &allocInfo, nullptr, &frame.stagingMemory ), "vkAllocateMemory" );
-        check( vkBindBufferMemory( m_device, frame.stagingBuffer, frame.stagingMemory, 0 ), "vkBindBufferMemory" );
-        check( vkMapMemory( m_device, frame.stagingMemory, 0, size, 0, &frame.pStagingData ), "vkMapMemory" );
-
-        frame.stagingSize = size;
-    }
-}
-
-
-//
-//  DESC: Copy a frame of XRGB pixels to the next swapchain image and
-//        present it. Any part of the image the frame doesn't cover, as
-//        while a window resizes, is cleared to black.
-//  PARAM: const uint32_t * pPixels - the frame, width * height pixels
-//  PARAM: int width, height - the frame's size
-//
-void CVulkanDevice::present( const uint32_t * pPixels, int width, int height )
-{
     // A minimized window may have area again
     if( (m_swapchain == VK_NULL_HANDLE) || m_swapchainDirty )
         recreateSwapchain( m_size );
@@ -570,9 +601,8 @@ void CVulkanDevice::present( const uint32_t * pPixels, int width, int height )
 
         check( vkWaitForFences( m_device, 1, &frame.inFlightFence, VK_TRUE, UINT64_MAX ), "vkWaitForFences" );
 
-        uint32_t imageIndex(0);
         const VkResult acquireResult = vkAcquireNextImageKHR(
-            m_device, m_swapchain, UINT64_MAX, frame.imageAcquiredSemaphore, VK_NULL_HANDLE, &imageIndex );
+            m_device, m_swapchain, UINT64_MAX, frame.imageAcquiredSemaphore, VK_NULL_HANDLE, &m_imageIndex );
 
         if( acquireResult == VK_ERROR_OUT_OF_DATE_KHR )
         {
@@ -589,35 +619,25 @@ void CVulkanDevice::present( const uint32_t * pPixels, int width, int height )
             // Reset only once work will be submitted, or the next wait never ends
             check( vkResetFences( m_device, 1, &frame.inFlightFence ), "vkResetFences" );
 
-            const VkDeviceSize frameBytes = static_cast<VkDeviceSize>(width) * height * sizeof(uint32_t);
-            growStagingBuffer( m_frameIndex, frameBytes );
-            std::memcpy( frame.pStagingData, pPixels, frameBytes );
-
-            const VkImage image = m_swapchainImageVec[imageIndex];
-            const VkImageSubresourceRange range = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-
-            const uint32_t copyW = std::min( static_cast<uint32_t>(width), m_swapchainExtent.width );
-            const uint32_t copyH = std::min( static_cast<uint32_t>(height), m_swapchainExtent.height );
-            const bool needsClear = (copyW < m_swapchainExtent.width) || (copyH < m_swapchainExtent.height);
-
             VkCommandBufferBeginInfo beginInfo = {};
             beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
             beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
             check( vkBeginCommandBuffer( frame.cmdBuf, &beginInfo ), "vkBeginCommandBuffer" );
 
-            // The image's old contents don't matter
+            // The image's old contents don't matter. The acquire semaphore's
+            // wait is at the color output stage, so start there.
             VkImageMemoryBarrier2 barrier = {};
             barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-            barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
+            barrier.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
             barrier.srcAccessMask = VK_ACCESS_2_NONE;
-            barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
-            barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+            barrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+            barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
             barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-            barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            barrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
             barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
             barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            barrier.image = image;
-            barrier.subresourceRange = range;
+            barrier.image = m_swapchainImageVec[m_imageIndex];
+            barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
 
             VkDependencyInfo depInfo = {};
             depInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
@@ -625,77 +645,147 @@ void CVulkanDevice::present( const uint32_t * pPixels, int width, int height )
             depInfo.pImageMemoryBarriers = &barrier;
             vkCmdPipelineBarrier2( frame.cmdBuf, &depInfo );
 
-            if( needsClear )
-            {
-                const VkClearColorValue black = {{ 0.0f, 0.0f, 0.0f, 1.0f }};
-                vkCmdClearColorImage( frame.cmdBuf, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &range );
+            VkRenderingAttachmentInfo colorInfo = {};
+            colorInfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+            colorInfo.imageView = m_swapchainViewVec[m_imageIndex];
+            colorInfo.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+            colorInfo.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+            colorInfo.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+            colorInfo.clearValue.color = {{ 0.0f, 0.0f, 0.0f, 1.0f }};
 
-                // The copy writes over part of the clear
-                barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-                barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-                vkCmdPipelineBarrier2( frame.cmdBuf, &depInfo );
-            }
+            VkRenderingInfo renderInfo = {};
+            renderInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+            renderInfo.renderArea = { {0, 0}, m_swapchainExtent };
+            renderInfo.layerCount = 1;
+            renderInfo.colorAttachmentCount = 1;
+            renderInfo.pColorAttachments = &colorInfo;
+            vkCmdBeginRendering( frame.cmdBuf, &renderInfo );
 
-            VkBufferImageCopy region = {};
-            region.bufferRowLength = static_cast<uint32_t>(width);
-            region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-            region.imageExtent = { copyW, copyH, 1 };
-            vkCmdCopyBufferToImage( frame.cmdBuf, frame.stagingBuffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region );
-
-            // Hand the image to the presentation engine
-            barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
-            barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-            barrier.dstStageMask = VK_PIPELINE_STAGE_2_NONE;
-            barrier.dstAccessMask = VK_ACCESS_2_NONE;
-            barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-            barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-            vkCmdPipelineBarrier2( frame.cmdBuf, &depInfo );
-
-            check( vkEndCommandBuffer( frame.cmdBuf ), "vkEndCommandBuffer" );
-
-            VkSemaphoreSubmitInfo waitInfo = {};
-            waitInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
-            waitInfo.semaphore = frame.imageAcquiredSemaphore;
-            waitInfo.stageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
-
-            VkSemaphoreSubmitInfo signalInfo = {};
-            signalInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
-            signalInfo.semaphore = m_renderDoneSemaphoreVec[imageIndex];
-            signalInfo.stageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
-
-            VkCommandBufferSubmitInfo cmdInfo = {};
-            cmdInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
-            cmdInfo.commandBuffer = frame.cmdBuf;
-
-            VkSubmitInfo2 submitInfo = {};
-            submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
-            submitInfo.waitSemaphoreInfoCount = 1;
-            submitInfo.pWaitSemaphoreInfos = &waitInfo;
-            submitInfo.commandBufferInfoCount = 1;
-            submitInfo.pCommandBufferInfos = &cmdInfo;
-            submitInfo.signalSemaphoreInfoCount = 1;
-            submitInfo.pSignalSemaphoreInfos = &signalInfo;
-            check( vkQueueSubmit2( m_queue, 1, &submitInfo, frame.inFlightFence ), "vkQueueSubmit2" );
-
-            VkPresentInfoKHR presentInfo = {};
-            presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
-            presentInfo.waitSemaphoreCount = 1;
-            presentInfo.pWaitSemaphores = &m_renderDoneSemaphoreVec[imageIndex];
-            presentInfo.swapchainCount = 1;
-            presentInfo.pSwapchains = &m_swapchain;
-            presentInfo.pImageIndices = &imageIndex;
-
-            const VkResult presentResult = vkQueuePresentKHR( m_queue, &presentInfo );
-            if( (presentResult == VK_ERROR_OUT_OF_DATE_KHR) || (presentResult == VK_SUBOPTIMAL_KHR) )
-                m_swapchainDirty = true;
-            else
-                check( presentResult, "vkQueuePresentKHR" );
-
-            m_frameIndex = (m_frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
+            cmdBuf = frame.cmdBuf;
         }
     }
 
+    return cmdBuf;
+}
+
+
+//
+//  DESC: End rendering, submit the frame, and present it
+//
+void CVulkanDevice::endFrame()
+{
+    SFrame & frame = m_frameAry[m_frameIndex];
+
+    vkCmdEndRendering( frame.cmdBuf );
+
+    // Hand the image to the presentation engine
+    VkImageMemoryBarrier2 barrier = {};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+    barrier.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+    barrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+    barrier.dstStageMask = VK_PIPELINE_STAGE_2_NONE;
+    barrier.dstAccessMask = VK_ACCESS_2_NONE;
+    barrier.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = m_swapchainImageVec[m_imageIndex];
+    barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+
+    VkDependencyInfo depInfo = {};
+    depInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    depInfo.imageMemoryBarrierCount = 1;
+    depInfo.pImageMemoryBarriers = &barrier;
+    vkCmdPipelineBarrier2( frame.cmdBuf, &depInfo );
+
+    check( vkEndCommandBuffer( frame.cmdBuf ), "vkEndCommandBuffer" );
+
+    VkSemaphoreSubmitInfo waitInfo = {};
+    waitInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
+    waitInfo.semaphore = frame.imageAcquiredSemaphore;
+    waitInfo.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+
+    VkSemaphoreSubmitInfo signalInfo = {};
+    signalInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
+    signalInfo.semaphore = m_renderDoneSemaphoreVec[m_imageIndex];
+    signalInfo.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+
+    VkCommandBufferSubmitInfo cmdInfo = {};
+    cmdInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
+    cmdInfo.commandBuffer = frame.cmdBuf;
+
+    VkSubmitInfo2 submitInfo = {};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
+    submitInfo.waitSemaphoreInfoCount = 1;
+    submitInfo.pWaitSemaphoreInfos = &waitInfo;
+    submitInfo.commandBufferInfoCount = 1;
+    submitInfo.pCommandBufferInfos = &cmdInfo;
+    submitInfo.signalSemaphoreInfoCount = 1;
+    submitInfo.pSignalSemaphoreInfos = &signalInfo;
+
+    VkPresentInfoKHR presentInfo = {};
+    presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+    presentInfo.waitSemaphoreCount = 1;
+    presentInfo.pWaitSemaphores = &m_renderDoneSemaphoreVec[m_imageIndex];
+    presentInfo.swapchainCount = 1;
+    presentInfo.pSwapchains = &m_swapchain;
+    presentInfo.pImageIndices = &m_imageIndex;
+
+    VkResult presentResult;
+    {
+        std::lock_guard<std::mutex> lock( m_queueMutex );
+        check( vkQueueSubmit2( m_queue, 1, &submitInfo, frame.inFlightFence ), "vkQueueSubmit2" );
+        presentResult = vkQueuePresentKHR( m_queue, &presentInfo );
+    }
+
+    if( (presentResult == VK_ERROR_OUT_OF_DATE_KHR) || (presentResult == VK_SUBOPTIMAL_KHR) )
+        m_swapchainDirty = true;
+    else
+        check( presentResult, "vkQueuePresentKHR" );
+
+    m_frameIndex = (m_frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
+
     checkValidation();
+}
+
+
+//
+//  DESC: Record commands on a one-time command buffer, submit them, and
+//        wait for them. Any thread may call it; calls take turns.
+//  PARAM: const std::function<void(VkCommandBuffer)> & record - records the commands
+//
+void CVulkanDevice::immediateSubmit( const std::function<void(VkCommandBuffer)> & record )
+{
+    std::lock_guard<std::mutex> uploadLock( m_uploadMutex );
+
+    // Also ends a recording a throw left open
+    check( vkResetCommandPool( m_device, m_uploadCommandPool, 0 ), "vkResetCommandPool" );
+
+    VkCommandBufferBeginInfo beginInfo = {};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    check( vkBeginCommandBuffer( m_uploadCmdBuf, &beginInfo ), "vkBeginCommandBuffer" );
+
+    record( m_uploadCmdBuf );
+
+    check( vkEndCommandBuffer( m_uploadCmdBuf ), "vkEndCommandBuffer" );
+
+    VkCommandBufferSubmitInfo cmdInfo = {};
+    cmdInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
+    cmdInfo.commandBuffer = m_uploadCmdBuf;
+
+    VkSubmitInfo2 submitInfo = {};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
+    submitInfo.commandBufferInfoCount = 1;
+    submitInfo.pCommandBufferInfos = &cmdInfo;
+
+    {
+        std::lock_guard<std::mutex> queueLock( m_queueMutex );
+        check( vkQueueSubmit2( m_queue, 1, &submitInfo, m_uploadFence ), "vkQueueSubmit2" );
+    }
+
+    check( vkWaitForFences( m_device, 1, &m_uploadFence, VK_TRUE, UINT64_MAX ), "vkWaitForFences" );
+    check( vkResetFences( m_device, 1, &m_uploadFence ), "vkResetFences" );
 }
 
 
@@ -705,31 +795,38 @@ void CVulkanDevice::present( const uint32_t * pPixels, int width, int height )
 void CVulkanDevice::waitIdle()
 {
     if( m_device != VK_NULL_HANDLE )
+    {
+        std::lock_guard<std::mutex> lock( m_queueMutex );
         vkDeviceWaitIdle( m_device );
+    }
 }
 
 
 //
-//  DESC: Find a memory type with these properties
-//  PARAM: uint32_t typeBits - the memory types the resource allows
-//  PARAM: VkMemoryPropertyFlags flags - the properties it needs
+//  DESC: Get the frame in flight being recorded
 //
-uint32_t CVulkanDevice::findMemoryType( uint32_t typeBits, VkMemoryPropertyFlags flags ) const
+uint32_t CVulkanDevice::getFrameIndex() const
 {
-    VkPhysicalDeviceMemoryProperties memProps;
-    vkGetPhysicalDeviceMemoryProperties( m_physicalDevice, &memProps );
+    return m_frameIndex;
+}
 
-    uint32_t result = UINT32_MAX;
-    for( uint32_t i = 0; (i < memProps.memoryTypeCount) && (result == UINT32_MAX); ++i )
-    {
-        if( ((typeBits & (1u << i)) != 0) && ((memProps.memoryTypes[i].propertyFlags & flags) == flags) )
-            result = i;
-    }
 
-    if( result == UINT32_MAX )
-        throw NExcept::CCriticalException( "Vulkan Error!", "No suitable GPU memory type." );
+//
+//  DESC: Get the device, GPU, and allocator
+//
+VkDevice CVulkanDevice::getDevice() const
+{
+    return m_device;
+}
 
-    return result;
+VkPhysicalDevice CVulkanDevice::getPhysicalDevice() const
+{
+    return m_physicalDevice;
+}
+
+VmaAllocator CVulkanDevice::getAllocator() const
+{
+    return m_allocator;
 }
 
 

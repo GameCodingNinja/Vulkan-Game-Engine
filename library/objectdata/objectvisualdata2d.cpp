@@ -15,6 +15,7 @@
 #include <utilities/genfunc.h>
 #include <common/defs.h>
 #include <managers/shadermanager.h>
+#include <vulkan/vulkanrender.h>
 #include <managers/spritesheetmanager.h>
 
 // Standard lib dependencies
@@ -32,6 +33,7 @@ CObjectVisualData2D::CObjectVisualData2D()
       m_uv(0,0,1,1),
       m_vertexScale(1,1,1),
       m_shader(nullptr),
+      m_pipeline(EPipeline2D::NO_BLEND),
       m_stencilMode(EStencilMode::OFF),
       m_stencilRef(0)
 {
@@ -158,6 +160,7 @@ void CObjectVisualData2D::loadFromXML( const XMLNode & objectNode )
         if( !shaderNode.isEmpty() && shaderNode.isAttributeSet("name") )
         {
             m_shader = CShaderMgr::Instance().get( shaderNode.getAttribute("name") );
+            m_pipeline = CVulkanRender::getPipeline2D( shaderNode.getAttribute("name") );
         }
 
         // Check for a stencil state
@@ -490,6 +493,15 @@ const CPoint<float> & CObjectVisualData2D::getVertexScale() const
 FragmentShaderFunc CObjectVisualData2D::getShader() const
 {
     return m_shader;
+}
+
+
+//
+//  DESC: Get the 2D pipeline the <shader name> picks
+//
+EPipeline2D CObjectVisualData2D::getPipeline() const
+{
+    return m_pipeline;
 }
 
 

@@ -14,7 +14,6 @@
 #include <gui/scrollparam.h>
 #include <managers/actionmanager.h>
 #include <managers/cameramanager.h>
-#include <softwareRender/softwareRender.h>
 #include <utilities/highresolutiontimer.h>
 #include <system/event.h>
 #include <utilities/xmlParser.h>
@@ -525,22 +524,17 @@ void CMenuMgr::transform()
 
 
 //
-//  DESC: Render the active trees as one 2D batch
+//  DESC: Render the active trees
 //
 void CMenuMgr::render()
 {
     if( isActive() )
     {
-        CSoftwareRender & rRender = CSoftwareRender::Instance();
-        rRender.begin2DBatch();
-
         for( auto pTree : m_pActiveTreeVec )
         {
             if( pTree->isActive() )
                 pTree->render( *m_pCamera );
         }
-
-        rRender.end2DBatch();
     }
 }
 

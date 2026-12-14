@@ -10,7 +10,7 @@
 
 // Game lib dependencies
 #include <common/color.h>
-#include <softwareRender/softwareRender.h>
+#include <vulkan/vulkanrender.h>
 #include <script/scriptmanager.h>
 #include <script/scriptglobals.h>
 
@@ -29,12 +29,12 @@ namespace NScriptVisual
     //
     void SetAdditiveColor1( const CColor<float> & color, CVisual & )
     {
-        CSoftwareRender::Instance().setAdditiveColor( color );
+        CVulkanRender::Instance().setAdditiveColor( color );
     }
 
     void SetAdditiveColor2( float r, float g, float b, float a, CVisual & )
     {
-        CSoftwareRender::Instance().setAdditiveColor( CColor<float>( r, g, b, a ) );
+        CVulkanRender::Instance().setAdditiveColor( CColor<float>( r, g, b, a ) );
     }
 
     //
@@ -42,7 +42,7 @@ namespace NScriptVisual
     //
     const CColor<float> & GetAdditiveColor( CVisual & )
     {
-        return CSoftwareRender::Instance().getAdditiveColor();
+        return CVulkanRender::Instance().getAdditiveColor();
     }
 
     //

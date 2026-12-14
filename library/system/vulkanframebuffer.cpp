@@ -1,15 +1,12 @@
 
 //
 //  FILE:  vulkanframebuffer.cpp
-//  DESC:  The CPU pixel buffer the software renderer draws into. Flip()
-//         presents it through Vulkan.
+//  DESC:  The CPU pixel buffer the software renderer draws 3D into until
+//         the Vulkan renderer draws 3D. Nothing shows it.
 //
 
 // Physical component dependency
 #include <system/vulkanframebuffer.h>
-
-// Game lib dependencies
-#include <vulkan/vulkandevice.h>
 
 // Standard lib dependencies
 #include <algorithm>
@@ -64,9 +61,8 @@ void CVulkanFrameBuffer::Resize( int width, int height )
 }
 
 //
-//  DESC: Copy the pixels to the swapchain and present them
+//  DESC: Does nothing: CVulkanRender draws and presents the frame
 //
 void CVulkanFrameBuffer::Flip()
 {
-    CVulkanDevice::Instance().present( m_pixelVec.data(), m_width, m_height );
 }

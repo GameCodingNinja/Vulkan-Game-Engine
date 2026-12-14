@@ -17,6 +17,7 @@
 #include <common/point.h>
 #include <common/defs.h>
 #include <softwareRender/renderdefs.h>
+#include <vulkan/vulkandefs.h>
 
 // Forward declaration(s)
 class CTexture;
@@ -76,6 +77,9 @@ public:
 
     // Get the shader function
     FragmentShaderFunc getShader() const;
+
+    // Get the 2D pipeline
+    EPipeline2D getPipeline() const;
 
     // Get the stencil mode and reference value
     EStencilMode getStencilMode() const;

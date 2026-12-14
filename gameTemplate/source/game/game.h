@@ -16,7 +16,6 @@
 
 // Forward declaration(s)
 class IWindow;
-class IFrameBuffer;
 class iGameState;
 
 class CGame
@@ -77,9 +76,6 @@ private:
 
     // The window we'll be rendering to
     IWindow * m_pWindow;
-
-    // The frame buffer
-    IFrameBuffer * m_pFrameBuffer;
 
     // flag to indicate the game is running
     bool m_gameRunning;

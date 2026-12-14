@@ -13,8 +13,9 @@ far less code than the old Vulkan engine's setup.
 Phases (each tested, reviewed, and committed by Howard):
 1. Vulkan starts up and shows the software-drawn frames; resize and full
    screen work.
-2. Textures, sprites, and the loading screen draw on the GPU.
-3. Fonts, menus, scroll box clipping, and screen fades.
+2. Textures, sprites, text, menus, scroll box clipping, and screen fades
+   draw on the GPU.
+3. Stencil masks (shapes that clip, such as a textured scroll box mask).
 4. 3D meshes and lighting.
 5. Remove the software renderer (asking first) and rewrite the docs.
 

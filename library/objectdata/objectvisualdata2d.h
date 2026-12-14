@@ -20,6 +20,7 @@
 #include <common/scaledframe.h>
 #include <utilities/xmlParser.h>
 #include <softwareRender/renderdefs.h>
+#include <vulkan/vulkandefs.h>
 
 // Forward Declarations
 class CTexture;
@@ -68,6 +69,9 @@ public:
 
     // Get the shader function (nullptr = use default)
     FragmentShaderFunc getShader() const;
+
+    // Get the 2D pipeline the <shader name> picks
+    EPipeline2D getPipeline() const;
 
     // Get the stencil mode and reference value
     EStencilMode getStencilMode() const;
@@ -122,6 +126,9 @@ private:
 
     // Fragment shader function pointer (nullptr = use default built-in)
     FragmentShaderFunc m_shader;
+
+    // The 2D pipeline the <shader name> picks
+    EPipeline2D m_pipeline;
 
     // Sprite sheet XML file and the glyphs to use from it
     std::string m_spriteSheetFile;

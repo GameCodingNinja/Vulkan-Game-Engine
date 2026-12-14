@@ -1,8 +1,8 @@
 
 //
 //  FILE:  vulkanframebuffer.h
-//  DESC:  The CPU pixel buffer the software renderer draws into. Flip()
-//         presents it through Vulkan.
+//  DESC:  The CPU pixel buffer the software renderer draws 3D into until
+//         the Vulkan renderer draws 3D. Nothing shows it.
 //
 
 #ifndef __vulkanframebuffer_h__
@@ -34,7 +34,7 @@ public:
     // Resize the framebuffer to new dimensions
     void Resize( int width, int height ) override;
 
-    // Copy the pixels to the swapchain and present them
+    // Does nothing: CVulkanRender draws and presents the frame
     void Flip() override;
 
 private:

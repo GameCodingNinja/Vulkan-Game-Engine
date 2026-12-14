@@ -12,7 +12,7 @@
 #include <objectdata/objectvisualdata2d.h>
 #include <common/quad2d.h>
 #include <utilities/statcounter.h>
-#include <softwareRender/softwareRender.h>
+#include <vulkan/vulkanrender.h>
 #include <common/camera.h>
 
 //
@@ -58,7 +58,7 @@ void CVisualComponent2d::render( const CMatrix & modelMatrix, const CCamera & ca
         finalMatrix *= modelMatrix;
         finalMatrix.mergeMatrix( camera.getFinalMatrix() );
 
-        CSoftwareRender::Instance().render2D( finalMatrix, *this );
+        CVulkanRender::Instance().render2D( finalMatrix, *this );
     }
 
 }
@@ -180,6 +180,15 @@ int CVisualComponent2d::getIndexCount() const
 FragmentShaderFunc CVisualComponent2d::getShader() const
 {
     return m_visualData.getShader();
+}
+
+
+//
+//  DESC: Get the 2D pipeline
+//
+EPipeline2D CVisualComponent2d::getPipeline() const
+{
+    return m_visualData.getPipeline();
 }
 
 

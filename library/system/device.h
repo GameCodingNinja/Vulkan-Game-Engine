@@ -2,7 +2,8 @@
 //
 //  FILE:  device.h
 //  DESC:  Class used for window management. Owns the window, starts
-//         Vulkan for it, and owns the frame the software renderer draws.
+//         Vulkan for it, and owns the CPU frame the software renderer
+//         draws 3D into until the Vulkan renderer draws 3D.
 //
 
 #ifndef __device_h__
@@ -20,7 +21,6 @@
 
 // Forward declaration(s)
 class IWindow;
-class IFrameBuffer;
 class CVulkanFrameBuffer;
 
 class CDevice
@@ -42,9 +42,6 @@ public:
 
     // Get the native window
     IWindow* GetNativeWindow();
-
-    // Get the frame buffer
-    IFrameBuffer* GetFrameBuffer();
 
     // Set full screen or windowed mode. Windowed mode uses the picked resolution.
     void SetFullScreen( bool fullscreen );
@@ -72,7 +69,7 @@ private:
     // The window we'll be rendering to
     std::unique_ptr<IWindow> m_upWindow;
 
-    // The frame the software renderer draws and Vulkan presents
+    // The CPU frame the software renderer draws 3D into. Nothing shows it.
     std::unique_ptr<CVulkanFrameBuffer> m_upFrameBuffer;
 
 };

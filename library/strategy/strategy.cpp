@@ -16,7 +16,6 @@
 #include <common/light.h>
 #include <managers/cameramanager.h>
 #include <managers/lightmanager.h>
-#include <softwareRender/softwareRender.h>
 #include <utilities/xmlParser.h>
 #include <utilities/xmlparsehelper.h>
 #include <utilities/exceptionhandling.h>
@@ -696,17 +695,11 @@ void CStrategy::render()
 }
 
 //
-//  DESC: Render the active nodes with a camera. An orthographic camera draws
-//        them as one 2D batch. Head nodes are culled as the camera asks.
+//  DESC: Render the active nodes with a camera. Head nodes are culled as
+//        the camera asks. CVulkanRender batches the frame's 2D draws.
 //
 void CStrategy::render( const CCamera & camera )
 {
-    const bool batch = (camera.getProjectionType() == NDefs::EPT_ORTHOGRAPHIC);
-    CSoftwareRender & rRender = CSoftwareRender::Instance();
-
-    if( batch )
-        rRender.begin2DBatch();
-
     const CCamera::ECullType cullType = camera.getCullType();
 
     if( cullType == CCamera::CULL_NULL )
@@ -732,7 +725,4 @@ void CStrategy::render( const CCamera & camera )
             if( camera.inViewY( upNode->getObject()->getTransPos(), upNode->getRadius() ) )
                 upNode->render( camera );
     }
-
-    if( batch )
-        rRender.end2DBatch();
 }

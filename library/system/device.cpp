@@ -2,7 +2,8 @@
 //
 //  FILE:  device.cpp
 //  DESC:  Class used for window management. Owns the window, starts
-//         Vulkan for it, and owns the frame the software renderer draws.
+//         Vulkan for it, and owns the CPU frame the software renderer
+//         draws 3D into until the Vulkan renderer draws 3D.
 //
 
 // Physical component dependency
@@ -22,6 +23,7 @@
 #include <system/iwindow.h>
 #include <system/vulkanframebuffer.h>
 #include <vulkan/vulkandevice.h>
+#include <vulkan/vulkanrender.h>
 
 //
 //  DESC: Constructer
@@ -49,10 +51,13 @@ void CDevice::Create()
     m_upWindow = CreateNativeWindow();
     m_upWindow->Create( size.getW(), size.getH() );
 
-    // Start Vulkan and make the swapchain for the window
+    // Start Vulkan, make the swapchain for the window, and get the
+    // renderer's pipelines and texture array ready for loading
     CVulkanDevice::Instance().create( *m_upWindow, size );
+    CVulkanRender::Instance().init();
+    CVulkanRender::Instance().setDisplaySize( size );
 
-    // Set the software render surface to the frame Vulkan presents
+    // The software renderer draws 3D into a CPU frame nothing shows
     m_upFrameBuffer = std::make_unique<CVulkanFrameBuffer>( size.getW(), size.getH() );
     CSoftwareRender::Instance().setSurface( m_upFrameBuffer.get() );
 
@@ -143,6 +148,7 @@ void CDevice::HandleResolutionChange( int width, int height )
     // Resize the framebuffer and the swapchain to the new dimensions
     m_upFrameBuffer->Resize( width, height );
     CVulkanDevice::Instance().recreateSwapchain( CSize<int>(width, height) );
+    CVulkanRender::Instance().setDisplaySize( CSize<int>(width, height) );
 
     // Update the settings with the new size and recalculate ratios
     CSettings::Instance().setSize( CSize<float>(width, height) );
@@ -163,10 +169,3 @@ IWindow * CDevice::GetNativeWindow()
     return m_upWindow.get();
 }
 
-//
-//  DESC: Get the frame buffer
-//
-IFrameBuffer * CDevice::GetFrameBuffer()
-{
-    return m_upFrameBuffer.get();
-}
