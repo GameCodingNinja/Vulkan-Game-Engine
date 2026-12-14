@@ -17,6 +17,7 @@
 #include <objectdata/objectdata3d.h>
 #include <managers/vertexbuffermanager.h>
 #include <managers/texturemanager.h>
+#include <vulkan/vulkanrender.h>
 
 // Standard lib dependencies
 #include <cstring>
@@ -244,6 +245,7 @@ void CObjectDataMgr::FreeGroup( const std::string & group )
     {
         CTextureMgr::Instance().deleteTextureGroup( group );
         CVertBufMgr::Instance().deleteBufferGroup( group );
+        CVulkanRender::Instance().deleteMeshGroup( group );
 
         // Unload the group data
         NDelFunc::DeleteMapPointers(groupMapIter->second);

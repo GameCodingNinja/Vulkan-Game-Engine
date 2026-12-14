@@ -17,6 +17,7 @@
 #include <utilities/objmeshloader.h>
 #include <common/defs.h>
 #include <managers/shadermanager.h>
+#include <vulkan/vulkanrender.h>
 
 //
 //  DESC: Constructer
@@ -28,7 +29,9 @@ CObjectVisualData3D::CObjectVisualData3D()
       m_vertexCount(0),
       m_indexCount(0),
       m_vertexScale(1,1,1),
-      m_shader(nullptr)
+      m_shader(nullptr),
+      m_blendMode(EBlendMode::NO_BLEND),
+      m_meshIndex(0)
 {
 }
 
@@ -109,6 +112,7 @@ void CObjectVisualData3D::loadFromXML( const XMLNode & objectNode )
             if( !meshShaderNode.isEmpty() && meshShaderNode.isAttributeSet("name") )
             {
                 m_shader = CShaderMgr::Instance().get( meshShaderNode.getAttribute("name") );
+                m_blendMode = CVulkanRender::getBlendMode( meshShaderNode.getAttribute("name") );
             }
         }
 
@@ -120,6 +124,7 @@ void CObjectVisualData3D::loadFromXML( const XMLNode & objectNode )
         if( !shaderNode.isEmpty() && shaderNode.isAttributeSet("name") )
         {
             m_shader = CShaderMgr::Instance().get( shaderNode.getAttribute("name") );
+            m_blendMode = CVulkanRender::getBlendMode( shaderNode.getAttribute("name") );
         }
     }
 }
@@ -211,6 +216,9 @@ void CObjectVisualData3D::createFromData( const std::string & group, CSize<int> 
         }
     }
 
+    // The GPU copy, freed with the group by CObjectDataMgr::FreeGroup()
+    if( m_indexCount > 0 )
+        m_meshIndex = CVulkanRender::Instance().createMesh( group, m_pVBO, m_vertexCount, m_pIBO, m_indexCount );
 }
 
 
@@ -303,6 +311,24 @@ const CPoint<float> & CObjectVisualData3D::getVertexScale() const
 FragmentShaderFunc CObjectVisualData3D::getShader() const
 {
     return m_shader;
+}
+
+
+//
+//  DESC: Get the blend mode the <shader name> picks
+//
+EBlendMode CObjectVisualData3D::getBlendMode() const
+{
+    return m_blendMode;
+}
+
+
+//
+//  DESC: Get the mesh's GPU copy
+//
+uint32_t CObjectVisualData3D::getMeshIndex() const
+{
+    return m_meshIndex;
 }
 
 

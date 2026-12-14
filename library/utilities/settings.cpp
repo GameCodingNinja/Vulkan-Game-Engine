@@ -27,6 +27,7 @@ CSettings::CSettings() :
     m_resolution(1024,768),
     m_fullScreen(false),
     m_vSync(true),
+    m_msaaSamples(1),
     m_gamePadStickDeadZone(0),
     m_viewAngle(45.f),
     m_minZdist(5.f),
@@ -123,6 +124,11 @@ void CSettings::loadFromXML( const std::string & filePath )
                 if( backBufferNode.isAttributeSet("VSync") )
                     m_vSync = ( std::strcmp( backBufferNode.getAttribute("VSync"), "true" ) == 0 );
             }
+
+            // Multisample anti-aliasing: 1 (off), 2, 4, or 8
+            const XMLNode antiAliasingNode = deviceNode.getChildNode("antiAliasing");
+            if( !antiAliasingNode.isEmpty() && antiAliasingNode.isAttributeSet("msaa") )
+                m_msaaSamples = std::atoi(antiAliasingNode.getAttribute("msaa"));
         }
 
         const XMLNode soundNode = mainNode.getChildNode("sound");
@@ -334,6 +340,14 @@ bool CSettings::getVSync() const
 void CSettings::setVSync( bool value )
 {
     m_vSync = value;
+}
+
+//
+//  DESC: Get the multisample anti-aliasing samples per pixel (1 is off)
+//
+int CSettings::getMsaaSamples() const
+{
+    return m_msaaSamples;
 }
 
 //

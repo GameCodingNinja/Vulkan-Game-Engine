@@ -28,8 +28,8 @@ project that uses it. Follow them before any other guidance.
 This directory is the shared C++26 engine library for the game template in
 `../gameTemplate/`. It renders with Vulkan 1.3 and no other graphics API. The
 move from the software rasterizer follows `../gameTemplate/vulkan_plan.md`:
-2D draws on the GPU; 3D still goes to the software rasterizer, whose frame
-nothing shows, until the Vulkan renderer draws 3D (see Vulkan below).
+2D and 3D draw on the GPU (see Vulkan below). The software rasterizer has
+no draw callers left and goes in the plan's Phase 5.
 
 Every rule in this file also applies to any project that uses this library,
 including work done only in that project's own files.
@@ -52,10 +52,10 @@ deliberately differs from them.
 
 - `2d/` and `3d/` contain visual components for the rendering pipelines.
 - `vulkan/` contains the Vulkan device (instance, GPU, queue, memory,
-  swapchain, frames in flight) and the renderer (pipelines, textures, 2D
-  draws). See Vulkan below.
+  swapchain, attachments, frames in flight) and the renderer (pipelines,
+  textures, meshes, 2D and 3D draws, lights). See Vulkan below.
 - `softwareRender/` contains the software rasterizer and its hot pixel loops.
-  Only 3D still uses it, until the Vulkan renderer draws 3D.
+  Nothing draws with it; it goes in Phase 5.
 - `common/` contains shared math, geometry, camera, lighting, and render types.
 - `sprite/`, `node/`, and `objectdata/` implement scene composition and reusable
   object creation data.
@@ -320,9 +320,8 @@ deliberately differs from them.
   camera: the z of the head's last `getTransPos()` after the camera's
   `getMatrix()`, its view matrix, so they follow the camera as it moves
   and turns. Positions come from the last `transform()`, one frame old.
-  `NEAR_FIRST` is for opaque 3D: the 3D span loop tests the z-buffer
-  before the texture fetch and shader, so hidden pixels cost little (300
-  overlapping cubes ran at 60 fps near first against 32 unsorted).
+  `NEAR_FIRST` is for opaque 3D: the GPU's depth test rejects hidden
+  pixels before they're shaded, so near first draws the fewest.
   `FAR_FIRST` is for 3D heads that blend. Only heads sort; children draw
   in tree order. The `CStrategy::ESortType` picks `std::sort` (`STD_SORT`) or
   `std::stable_sort` (`STABLE_SORT`); `std::sort` may reorder heads that
@@ -578,9 +577,9 @@ These rules apply to all rasterizer and hot pixel-processing loops:
   instead of a per-draw color.
 - `CVulkanRender::setClipRect()` (window pixels, x2/y2 exclusive) clips 2D
   draws until `clearClipRect()`; it is the fast path for rectangular masks.
-- `CSoftwareRender`'s 2D path (`render2D()`, batching, clip rects, stencil,
-  `applyAdditiveColor()`) has no callers left; it goes with the rest of
-  the software renderer.
+- `CSoftwareRender` (2D, 3D, stencil, `applyAdditiveColor()`) and
+  `CVulkanFrameBuffer` have no draw callers left; they go with the rest of
+  the software renderer in Phase 5.
 - `CCamera::toOrthoCoord()` and `toScreenCoord()` convert between window
   pixels and orthographic coordinates through the aspect-locked display rect.
 - Text: `CFontMgr` loads the fonts in `font.lst` (BMFont `.fnt` + `.png`).
@@ -595,22 +594,25 @@ These rules apply to all rasterizer and hot pixel-processing loops:
 ## Lighting
 
 - Gouraud (per-vertex) and Phong (per-pixel) shading are selected at compile
-  time in `common/lightdefs.h`. They are mutually exclusive.
+  time in `common/lightdefs.h`. They are mutually exclusive. The choice sets
+  the 3D shaders' `PHONG` specialization constant: Gouraud lights each
+  vertex in `mesh3d.vert`, Phong each pixel in `mesh3d.frag`.
 - Ambient, Directional, Point, and Spot lights are defined in `common/light.h`.
   Spot lights use `m_innerCone` and `m_outerCone`, stored as cosines of
   half-angles, for smooth cone falloff.
-- Transform normals into world space using only the model matrix, never the view
-  or projection matrices.
-- Gouraud lighting is computed per vertex in `render3D()`. The color is
-  perspective-divided and interpolated through `CTriangleSlope`; the rasterizer
-  recovers it per pixel using 16-pixel affine runs with 8.16 fixed-point
-  precision.
-- Phong shading interpolates the world-space normal divided by W. Each pixel
-  recovers the normal with a perspective divide, normalizes it, and calls
-  `computeVertexLighting()`. Point-light positions are not yet wired into the
-  Phong path and currently use a zero position.
-- Do not change the `CVertex` layout between shading models. Phong-specific
-  per-triangle data belongs on `CRender3d`.
+- Lighting is in world space: normals use only the world matrix's rotation
+  and scale (never the view or projection), and positions, light positions,
+  and the camera position for specular are world positions. The formula is
+  `computeLighting()` in `../gameTemplate/data/shaders/frame.glsl`, ported
+  from the software renderer: ambient, then N·L diffuse and reflected
+  specular, faded linearly to zero at the radius and between the spot
+  cones, with the sum clamped to 1. It multiplies the texel (times the
+  color with `tintAlphaBlend`).
+- `CVulkanRender::render3D()` adds each draw's light list to the frame's
+  light buffer once per frame (lists are matched by address), with color
+  times intensity. A draw whose strategy sets no lights, or an empty light
+  group, gets the defaults: ambient 0.2 and a directional light into the
+  screen.
 - `CSprite::render(const CCamera &)` passes the model matrix and camera to
   `CVisualComponent3d`, which builds the MVP and world matrices internally.
 - `CLightMgr` follows the `CManagerBase` `LoadListTable`/`LoadGroup` pattern.
@@ -718,42 +720,49 @@ These rules apply to all rasterizer and hot pixel-processing loops:
   first one and `create()`, `beginFrame()`, and `endFrame()` throw it on the
   main thread as `NExcept::CCriticalException`. A failed Vulkan call throws
   too.
-- `CGame::~CGame()` calls `CVulkanRender::destroy()` (textures and buffers)
+- `CGame::~CGame()` calls `CVulkanRender::destroy()` (textures, meshes, and buffers)
   and then `CVulkanDevice::destroy()` while the window still exists. Don't
   free Vulkan from `~CDevice()`: the Vulkan statics are built after
   `CDevice`'s, so they're destroyed first.
-- `CVulkanRender` (`vulkan/vulkanrender.h`) draws 2D. `render2D()`
-  transforms a draw's vertices to clip space on the CPU, as the software
-  renderer did, and appends them to the frame's vertex and index lists; a
-  draw with the last one's pipeline and clip rect extends it, so a frame
-  costs one GPU draw per run of the same pipeline and clip rect.
-  `endFrame()` copies the lists into the frame in flight's host visible
-  buffers, which grow as needed. There's no begin/end batch call.
-- Textures live in one bindless array of `MAX_TEXTURES` (4096) combined
-  image samplers; each vertex carries its texture's slot (`CTexture::m_index`),
-  so a texture change doesn't split a draw. Slot 0 is a 1×1 white texture,
-  which untextured (solid) draws sample. `CTextureMgr::load()` uploads each
-  texture with `createTexture()`, which any thread may call (the load thread
-  does); the slot table and descriptor writes are under a mutex, and update
-  after bind lets the load thread fill slots while frames run.
-  `deleteTexture()` waits for the GPU. Textures are `B8G8R8A8_UNORM` with
-  no mipmaps, sampled nearest with clamped edges, so 1:1 art stays exact.
-  The CPU pixels stay for the software 3D path.
-- Object data's `<shader name>` picks the 2D pipeline (`EPipeline2D`,
-  `vulkan/vulkandefs.h`): `default` draws the texel with no blending;
-  `alphaBlend` blends the texel by its alpha; `tintAlphaBlend` and
-  `solidAlphaBlend` multiply the texel by the color and blend. Other names
-  throw at load. The three pipelines share `sprite2d.vert` and
-  `sprite2d.frag`; the fragment shader's `TINT` specialization constant and
-  the blend state differ.
+- `CVulkanRender` (`vulkan/vulkanrender.h`) draws 2D and 3D in the order
+  they're added. `render2D()` transforms a draw's vertices to clip space on
+  the CPU, as the software renderer did, and appends them to the frame's
+  vertex and index lists; a 2D draw with the last draw's pipeline, stencil
+  state, and clip rect extends it, so a frame costs one GPU draw per run.
+  `render3D()` adds one draw per mesh. `endFrame()` copies the frame's
+  lists into the frame in flight's host visible buffers, which grow as
+  needed. There's no begin/end batch call.
+- Textures live in one bindless array of `MAX_TEXTURES` (4096) sampled
+  images, beside two immutable samplers: nearest with only the full-size
+  image for 2D, so 1:1 art stays exact, and linear with mipmaps for 3D.
+  Both clamp at the edges. Each 2D vertex and 3D draw carries its texture's
+  slot (`CTexture::m_index`), so a texture change doesn't split a draw.
+  Slot 0 is a 1×1 white texture, which untextured (solid) draws sample.
+  `CTextureMgr::load()` uploads each texture with `createTexture()`, which
+  any thread may call (the load thread does) and which blits the mipmaps;
+  the slot table and descriptor writes are under a mutex, and update after
+  bind lets the load thread fill slots while frames run. `deleteTexture()`
+  waits for the GPU. Textures are `B8G8R8A8_UNORM`.
+- Object data's `<shader name>` picks the blend mode (`EBlendMode`,
+  `vulkan/vulkandefs.h`), in 2D and 3D: `default` draws the texel with no
+  blending; `alphaBlend` blends the texel by its alpha; `tintAlphaBlend`
+  and `solidAlphaBlend` multiply the texel by the color and blend. Other
+  names throw at load. Each kind's pipelines share its shaders
+  (`sprite2d.vert`/`.frag`, `mesh3d.vert`/`.frag`); the `TINT`
+  specialization constant and the blend state differ.
 - The aspect-locked 2D display rect (`getHalfDisplay()`,
   `getDisplayOffset()`) is the 2D viewport. `setClipRect()` (window pixels,
   x2/y2 exclusive) becomes the scissor until `clearClipRect()`.
-- The scripts' `CVisual` additive color is pushed once per frame as a push
-  constant; every fragment shader multiplies its color by it. Blending is
-  linear, so that equals multiplying the finished frame.
+- Descriptor set 0 holds the textures and samplers. Set 1, one per frame
+  in flight, holds the frame's uniform (the additive color), its 3D draw
+  data, and its lights, declared for every shader in
+  `../gameTemplate/data/shaders/frame.glsl`. A grown buffer gets the set
+  rewritten before the frame records. There are no push constants.
+- The scripts' `CVisual` additive color is written once per frame to the
+  frame's uniform; every fragment shader multiplies its color by it.
+  Blending is linear, so that equals multiplying the finished frame.
 - Each 2D pipeline has a variant per stencil mode
-  (`m_pipeline2DAry[pipeline][EStencilMode]`), with the reference as
+  (`m_pipeline2DAry[blendMode][EStencilMode]`), with the reference as
   dynamic state, so a stencil mode or reference change splits the batch.
   Write variants mask out color and set the fragment shader's
   `DISCARD_TRANSPARENT` constant; the device enables
@@ -762,11 +771,30 @@ These rules apply to all rasterizer and hot pixel-processing loops:
   which clip with the scissor and use no stencil.
 - `CVulkanDevice` owns one depth/stencil image (D24S8, else D32S8),
   recreated with the swapchain, shared by both frames in flight, and
-  cleared every frame; every pipeline declares its format. Phase 4's 3D
-  uses its depth.
-- 3D still goes to `CSoftwareRender::render3D()`, into `CVulkanFrameBuffer`
-  (`system/vulkanframebuffer.h`), a CPU frame `CDevice` owns that nothing
-  shows. The template draws no 3D.
+  cleared every frame; every pipeline declares its format. 3D uses the
+  depth; 2D masks use the stencil.
+- 3D meshes have device-local vertex and index buffers.
+  `CObjectVisualData3D::createFromData()` uploads its mesh or quad with
+  `createMesh()` (any thread; the load thread does) and keeps the index;
+  `CObjectDataMgr::FreeGroup()` frees the group's meshes with
+  `deleteMeshGroup()`, which waits for the GPU. Mesh vertices are `CVertex`
+  as loaded.
+- A 3D draw's MVP and world matrices, color, texture slot, camera world
+  position, and light range go in the frame's 3D draw buffer; the mesh
+  draws as one instance whose first instance is the draw's index, so the
+  shaders read `draws[gl_InstanceIndex]`. `CMatrix` (row vectors) reads as
+  the column-major GLSL matrix that multiplies column vectors, so matrices
+  copy as they are. `mesh3d.vert` negates clip Y; `perspectiveFovRH()`'s
+  depth is already 0 to 1. 3D uses the whole window as its viewport, isn't
+  clipped, culls back faces (counter-clockwise with Y up is front), and
+  tests and writes depth (nearer wins). 3D pipelines have no stencil
+  variants.
+- `settings.cfg` `<antiAliasing msaa>` (1, 2, 4, or 8; 1 is off) sets the
+  sample count, lowered to what the GPU supports for color, depth, and
+  stencil (`CVulkanDevice::getSampleCount()`). With more than one sample,
+  frames draw into a multisampled color image that's resolved into the
+  swapchain image, the depth/stencil is multisampled too, and every
+  pipeline uses the count. It's read once at startup.
 - `../gameTemplate/CMakeLists.txt` compiles each `data/shaders/*.vert`,
   `*.frag`, and `*.comp` to `name.stage.spv` beside it with `glslc`, and
   rebuilds one only when it or a file it includes changes. The `.spv` files
@@ -783,21 +811,21 @@ These rules apply to all rasterizer and hot pixel-processing loops:
   `EVENT_WINDOW_RESIZE` only when that changes. A Wayland window that
   configures at a size other than the one it was created with reports it
   once it's created, since the swapchain is made for the created size.
-- The 3D framebuffer matches the window. Perspective projection uses a fixed
+- The 3D viewport is the whole window. Perspective projection uses a fixed
   vertical FOV and adjusts horizontal FOV through the aspect ratio in
   `perspectiveFovRH()`.
 - 2D rendering uses an aspect-locked display rectangle centered in the
-  framebuffer. `CSoftwareRender` derives `m_halfDisplay` and `m_displayOffset`
+  window. `CVulkanRender` derives `m_halfDisplay` and `m_displayOffset`
   from `CSettings::getNativeAspectRatio()`. Extra framebuffer space remains
   black after the clear.
 - Startup resolution establishes `CSettings::m_nativeAspectRatio`; resizing
   must not change it.
-- +Y is up in 2D and 3D, as in the JavaScript engine. The screen mapping in
-  `render2D()` and `render3D()` negates Y. UV y1 is the texture's top row, the
+- +Y is up in 2D and 3D, as in the JavaScript engine. `render2D()` and
+  `mesh3d.vert` negate Y for Vulkan's clip space. UV y1 is the texture's top row, the
   OBJ loader stores `1 - v`, and data ported from the Vulkan engine (Y down)
   gets its Y values negated.
-- `CTriangleSlope::EST_LEFT` walks to the next vertex index because screen Y is
-  inverted. `render2D()` picks slopes from each triangle's winding;
+- (Software renderer, until Phase 5.) `CTriangleSlope::EST_LEFT` walks to
+  the next vertex index because screen Y is inverted. `render2D()` picks slopes from each triangle's winding;
   the 3D rasterizer does not, so back faces get a negative span width and are
   skipped.
 - `perspectiveFovRH`, `perspectiveFovLH`, `orthographicRH`, and

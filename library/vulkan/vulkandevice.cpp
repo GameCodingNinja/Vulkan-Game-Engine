@@ -50,6 +50,10 @@ CVulkanDevice::CVulkanDevice() :
     m_depthStencilImage(VK_NULL_HANDLE),
     m_depthStencilAllocation(VK_NULL_HANDLE),
     m_depthStencilView(VK_NULL_HANDLE),
+    m_sampleCount(VK_SAMPLE_COUNT_1_BIT),
+    m_msaaImage(VK_NULL_HANDLE),
+    m_msaaAllocation(VK_NULL_HANDLE),
+    m_msaaView(VK_NULL_HANDLE),
     m_swapchainDirty(false),
     m_frameIndex(0),
     m_imageIndex(0)
@@ -79,6 +83,7 @@ void CVulkanDevice::create( IWindow & window, const CSize<int> & size )
     m_surface = window.CreateVulkanSurface( m_instance );
     selectPhysicalDevice();
     selectDepthStencilFormat();
+    selectSampleCount();
     createLogicalDevice();
     createAllocator();
     createFrames();
@@ -540,14 +545,14 @@ void CVulkanDevice::createSwapchain()
             check( vkCreateSemaphore( m_device, &semaphoreInfo, nullptr, &m_renderDoneSemaphoreVec[i] ), "vkCreateSemaphore" );
         }
 
-        createDepthStencil();
+        createAttachments();
     }
 }
 
 
 //
-//  DESC: Pick a depth/stencil format the GPU can attach. Phase 4's 3D uses
-//        the depth; 2D masks use the stencil.
+//  DESC: Pick a depth/stencil format the GPU can attach. 3D uses the
+//        depth; 2D masks use the stencil.
 //
 void CVulkanDevice::selectDepthStencilFormat()
 {
@@ -572,37 +577,81 @@ void CVulkanDevice::selectDepthStencilFormat()
 
 
 //
-//  DESC: Create the depth/stencil image for the swapchain's size
+//  DESC: Pick the sample count: the settings' MSAA rounded down to a power
+//        of two, then lowered until the GPU can draw color, depth, and
+//        stencil with it
 //
-void CVulkanDevice::createDepthStencil()
+void CVulkanDevice::selectSampleCount()
+{
+    VkPhysicalDeviceProperties props;
+    vkGetPhysicalDeviceProperties( m_physicalDevice, &props );
+
+    const VkSampleCountFlags supported =
+        props.limits.framebufferColorSampleCounts &
+        props.limits.framebufferDepthSampleCounts &
+        props.limits.framebufferStencilSampleCounts;
+
+    uint32_t count = 1;
+    while( (count * 2) <= static_cast<uint32_t>(std::clamp( CSettings::Instance().getMsaaSamples(), 1, 64 )) )
+        count *= 2;
+
+    while( (count > 1) && ((supported & count) == 0) )
+        count /= 2;
+
+    m_sampleCount = static_cast<VkSampleCountFlagBits>(count);
+}
+
+
+//
+//  DESC: Create the depth/stencil image, and with MSAA the multisampled
+//        color image, for the swapchain's size
+//
+void CVulkanDevice::createAttachments()
+{
+    createAttachment( m_depthStencilFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+        VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT,
+        m_depthStencilImage, m_depthStencilAllocation, m_depthStencilView );
+
+    // Resolved every frame and never read again, so it may stay in tile memory
+    if( m_sampleCount != VK_SAMPLE_COUNT_1_BIT )
+        createAttachment( SWAPCHAIN_FORMAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT,
+            VK_IMAGE_ASPECT_COLOR_BIT, m_msaaImage, m_msaaAllocation, m_msaaView );
+}
+
+
+//
+//  DESC: Create an attachment image with the swapchain's size and sample
+//        count, and its view
+//
+void CVulkanDevice::createAttachment( VkFormat format, VkImageUsageFlags usage, VkImageAspectFlags aspect,
+                                      VkImage & image, VmaAllocation & allocation, VkImageView & view )
 {
     VkImageCreateInfo imageInfo = {};
     imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     imageInfo.imageType = VK_IMAGE_TYPE_2D;
-    imageInfo.format = m_depthStencilFormat;
+    imageInfo.format = format;
     imageInfo.extent = { m_swapchainExtent.width, m_swapchainExtent.height, 1 };
     imageInfo.mipLevels = 1;
     imageInfo.arrayLayers = 1;
-    imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    imageInfo.samples = m_sampleCount;
     imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
-    imageInfo.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+    imageInfo.usage = usage;
     imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 
     VmaAllocationCreateInfo allocInfo = {};
     allocInfo.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
     allocInfo.flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
 
-    check( vmaCreateImage( m_allocator, &imageInfo, &allocInfo, &m_depthStencilImage, &m_depthStencilAllocation, nullptr ),
-        "vmaCreateImage" );
+    check( vmaCreateImage( m_allocator, &imageInfo, &allocInfo, &image, &allocation, nullptr ), "vmaCreateImage" );
 
     VkImageViewCreateInfo viewInfo = {};
     viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
     viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-    viewInfo.format = m_depthStencilFormat;
-    viewInfo.image = m_depthStencilImage;
-    viewInfo.subresourceRange = { VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, 0, 1, 0, 1 };
+    viewInfo.format = format;
+    viewInfo.image = image;
+    viewInfo.subresourceRange = { aspect, 0, 1, 0, 1 };
 
-    check( vkCreateImageView( m_device, &viewInfo, nullptr, &m_depthStencilView ), "vkCreateImageView" );
+    check( vkCreateImageView( m_device, &viewInfo, nullptr, &view ), "vkCreateImageView" );
 }
 
 
@@ -633,6 +682,19 @@ void CVulkanDevice::destroySwapchainImages()
         vmaDestroyImage( m_allocator, m_depthStencilImage, m_depthStencilAllocation );
         m_depthStencilImage = VK_NULL_HANDLE;
         m_depthStencilAllocation = VK_NULL_HANDLE;
+    }
+
+    if( m_msaaView != VK_NULL_HANDLE )
+    {
+        vkDestroyImageView( m_device, m_msaaView, nullptr );
+        m_msaaView = VK_NULL_HANDLE;
+    }
+
+    if( m_msaaImage != VK_NULL_HANDLE )
+    {
+        vmaDestroyImage( m_allocator, m_msaaImage, m_msaaAllocation );
+        m_msaaImage = VK_NULL_HANDLE;
+        m_msaaAllocation = VK_NULL_HANDLE;
     }
 }
 
@@ -710,7 +772,7 @@ VkCommandBuffer CVulkanDevice::beginFrame()
 
             // The image's old contents don't matter. The acquire semaphore's
             // wait is at the color output stage, so start there.
-            VkImageMemoryBarrier2 barrierAry[2] = {};
+            VkImageMemoryBarrier2 barrierAry[3] = {};
             VkImageMemoryBarrier2 & barrier = barrierAry[0];
             barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
             barrier.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -739,9 +801,16 @@ VkCommandBuffer CVulkanDevice::beginFrame()
             dsBarrier.image = m_depthStencilImage;
             dsBarrier.subresourceRange = { VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, 0, 1, 0, 1 };
 
+            // The multisampled color is cleared too, after the last frame's
+            // resolve read it
+            VkImageMemoryBarrier2 & msaaBarrier = barrierAry[2];
+            msaaBarrier = barrier;
+            msaaBarrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT;
+            msaaBarrier.image = m_msaaImage;
+
             VkDependencyInfo depInfo = {};
             depInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-            depInfo.imageMemoryBarrierCount = 2;
+            depInfo.imageMemoryBarrierCount = (m_msaaImage != VK_NULL_HANDLE) ? 3 : 2;
             depInfo.pImageMemoryBarriers = barrierAry;
             vkCmdPipelineBarrier2( frame.cmdBuf, &depInfo );
 
@@ -752,6 +821,17 @@ VkCommandBuffer CVulkanDevice::beginFrame()
             colorInfo.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
             colorInfo.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
             colorInfo.clearValue.color = {{ 0.0f, 0.0f, 0.0f, 1.0f }};
+
+            // With MSAA, draw to the multisampled image and average it into
+            // the swapchain image at the end
+            if( m_msaaView != VK_NULL_HANDLE )
+            {
+                colorInfo.imageView = m_msaaView;
+                colorInfo.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+                colorInfo.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
+                colorInfo.resolveImageView = m_swapchainViewVec[m_imageIndex];
+                colorInfo.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+            }
 
             VkRenderingInfo renderInfo = {};
             renderInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
@@ -944,6 +1024,11 @@ VmaAllocator CVulkanDevice::getAllocator() const
 VkFormat CVulkanDevice::getDepthStencilFormat() const
 {
     return m_depthStencilFormat;
+}
+
+VkSampleCountFlagBits CVulkanDevice::getSampleCount() const
+{
+    return m_sampleCount;
 }
 
 

@@ -73,6 +73,9 @@ public:
     bool getVSync() const;
     void setVSync( bool value );
 
+    // Get the multisample anti-aliasing samples per pixel (1 is off)
+    int getMsaaSamples() const;
+
     // Get/Set full screen
     bool getFullScreen() const;
     void setFullScreen( bool value );
@@ -139,6 +142,9 @@ private:
 
     // VSync flag
     bool m_vSync;
+
+    // Multisample anti-aliasing samples per pixel (1 is off)
+    int m_msaaSamples;
 
     // Gamepad stick dead zone, as a percentage
     int m_gamePadStickDeadZone;

@@ -12,7 +12,7 @@
 #include <objectdata/objectvisualdata3d.h>
 #include <common/quad2d.h>
 #include <utilities/statcounter.h>
-#include <softwareRender/softwareRender.h>
+#include <vulkan/vulkanrender.h>
 #include <common/camera.h>
 
 //
@@ -62,7 +62,7 @@ void CVisualComponent3d::render( const CMatrix & modelMatrix, const CCamera & ca
         worldMatrix.setScale( m_visualData.getVertexScale() ); // Needed for 2d to pre-scale a 2d image to it's pixel size for a 3D quad
         worldMatrix *= modelMatrix;
 
-        CSoftwareRender::Instance().render3D( mvpMatrix, worldMatrix, *this );
+        CVulkanRender::Instance().render3D( mvpMatrix, worldMatrix, camera, *this );
     }
 }
 
@@ -183,6 +183,24 @@ const std::vector<uint> & CVisualComponent3d::getVertToUniqueVec() const
 FragmentShaderFunc CVisualComponent3d::getShader() const
 {
     return m_visualData.getShader();
+}
+
+
+//
+//  DESC: Get the blend mode
+//
+EBlendMode CVisualComponent3d::getBlendMode() const
+{
+    return m_visualData.getBlendMode();
+}
+
+
+//
+//  DESC: Get the mesh's GPU copy
+//
+uint32_t CVisualComponent3d::getMeshIndex() const
+{
+    return m_visualData.getMeshIndex();
 }
 
 

@@ -78,8 +78,8 @@ public:
     // Get the shader function
     FragmentShaderFunc getShader() const;
 
-    // Get the 2D pipeline
-    EPipeline2D getPipeline() const;
+    // Get the blend mode
+    EBlendMode getBlendMode() const;
 
     // Get the stencil mode and reference value
     EStencilMode getStencilMode() const;

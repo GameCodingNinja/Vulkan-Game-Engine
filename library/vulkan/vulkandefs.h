@@ -10,8 +10,9 @@
 // Standard lib dependencies
 #include <cstdint>
 
-// The 2D pipelines, picked by an object data <shader name>
-enum class EPipeline2D : uint8_t
+// The blend modes, picked by an object data <shader name>. 2D and 3D
+// pipelines come in one of each.
+enum class EBlendMode : uint8_t
 {
     NO_BLEND,           // default: the texel, no blending (OPAQUE is a wingdi.h macro)
     ALPHA_BLEND,        // alphaBlend: the texel, blended by its alpha

@@ -34,8 +34,8 @@ layer.
 
 - **Vulkan 1.3 baseline**, not the reference's 1.0 style: dynamic
   rendering (no render pass or framebuffer objects), synchronization2,
-  push constants for per-draw data, and descriptor indexing (one bindless
-  texture array). This removes the reference's per-object UBO vectors,
+  per-frame buffers for per-draw data (a 3D draw reads its entry by
+  instance index), and descriptor indexing (one bindless texture array). This removes the reference's per-object UBO vectors,
   descriptor pools per pipeline, and secondary command buffers per group,
   which were the bulk of its `device.cpp`.
 - **Frames in flight:** two, each with a command buffer, fence and
@@ -59,8 +59,8 @@ layer.
 - **Additive color** is set once per frame, nothing per draw, and every
   fragment shader multiplies its output by it. Blending is linear, so
   this matches multiplying the finished frame, with no extra pass.
-  Phase 2 pushes it as a push constant once per frame; Phase 4 moves it
-  into the per-frame uniform buffer with the camera and lights.
+  It's in the per-frame uniform buffer, beside the per-frame 3D draw and
+  light buffers.
   `CVisual` scripts don't change.
 - **Display rect:** the aspect-locked 2D rect becomes the viewport for 2D
   draws; 3D uses the full swapchain. `getHalfDisplay()`/`getDisplayOffset()`
@@ -72,9 +72,9 @@ layer.
 - **Y up** stays. Projection matrices flip Y for Vulkan's clip space in
   one place, so data and math stay as they are.
 - **Textures:** stb_image decoding stays. `CTextureMgr` uploads to a
-  `VkImage` in the bindless array, sampled nearest with no mipmaps so 1:1
-  2D art matches the software renderer exactly; Phase 4 adds mipmaps and
-  linear filtering for 3D. Load-thread uploads use their own command pool
+  `VkImage` in the bindless array. 2D samples it nearest with only the
+  full-size image, so 1:1 art matches the software renderer exactly; 3D
+  samples its mipmaps with linear filtering. Load-thread uploads use their own command pool
   and a submit guarded by a queue mutex, so the startup loading bar keeps
   working. Load counting doesn't change.
 - **Vertex data:** 2D needs no GPU copies of `CVertBufMgr`'s quads or the
@@ -149,15 +149,21 @@ describe.
   silhouette and its outside; all menus still draw as before. The test
   data was removed afterward.
 
-### Phase 4: 3D meshes and lighting
+### Phase 4: 3D meshes and lighting (done)
 
 - 3D mesh pipeline, depth buffer, light storage buffer, Gouraud and Phong
   shaders, `CVisualComponent3d`, strategy near/far sorts unchanged.
 - MSAA from the new `settings.cfg` entry (default 1, off): the sample
   count on every pipeline, a multisampled color and depth/stencil
   target, and a resolve at the end of the frame.
-- Test: the 3D strategies and lights render as before, Phong point lights
-  now lit.
+- Lighting is in world space for both models, which also fixes the
+  software Gouraud path's point and spot lights (it measured from the
+  clip-space position) and gives Phong real positions.
+- Test (with temporary data, removed afterward: the repo's spinning cube
+  in a `_run3d_` strategy at a fixed rotation): the cube matches the
+  software renderer's under the default lights, apart from linear
+  filtering; point, spot, and specular lights light it in Gouraud and
+  Phong; MSAA 4 smooths its edges.
 
 ### Phase 5: Remove the software renderer
 
@@ -182,8 +188,8 @@ phase of this plan.
   `CVulkanRender::Instance()`.
 - Keep both renderers buildable until Phase 5 so each phase can compare
   screenshots against the software output.
-- Use dynamic rendering and push constants: much less code than the
-  reference's render pass, UBO, and descriptor pool setup.
+- Use dynamic rendering and per-frame buffers: much less code than the
+  reference's render pass, per-object UBO, and descriptor pool setup.
 - Keep `CThreadPool` for physics and loading; drop the rasterizer's use of
   it.
 

@@ -17,6 +17,7 @@
 #include <common/point.h>
 #include <common/defs.h>
 #include <softwareRender/renderdefs.h>
+#include <vulkan/vulkandefs.h>
 
 // Forward declaration(s)
 class CTexture;
@@ -78,6 +79,12 @@ public:
 
     // Get the shader function
     FragmentShaderFunc getShader() const;
+
+    // Get the blend mode
+    EBlendMode getBlendMode() const;
+
+    // Get the mesh's GPU copy
+    uint32_t getMeshIndex() const;
 
     // Set the active lights
     void setLights( const std::vector<CLight> & lights );

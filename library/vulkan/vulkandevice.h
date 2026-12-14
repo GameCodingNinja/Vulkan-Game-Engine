@@ -77,6 +77,10 @@ public:
     // Get the depth/stencil attachment's format, picked at create()
     VkFormat getDepthStencilFormat() const;
 
+    // Get the samples per pixel every pipeline draws with: the settings'
+    // MSAA, limited to what the GPU supports
+    VkSampleCountFlagBits getSampleCount() const;
+
     // Throw on a failed Vulkan call
     static void check( VkResult result, const char * pCall );
 
@@ -112,8 +116,16 @@ private:
     // Pick a depth/stencil format the GPU can attach
     void selectDepthStencilFormat();
 
-    // Create the depth/stencil image for the swapchain's size
-    void createDepthStencil();
+    // Pick the sample count from the settings and the GPU
+    void selectSampleCount();
+
+    // Create the depth/stencil image, and with MSAA the multisampled color
+    // image, for the swapchain's size
+    void createAttachments();
+
+    // Create an attachment image and its view
+    void createAttachment( VkFormat format, VkImageUsageFlags usage, VkImageAspectFlags aspect,
+                           VkImage & image, VmaAllocation & allocation, VkImageView & view );
 
     // Throw the first validation error the debug callback recorded
     void checkValidation();
@@ -162,10 +174,17 @@ private:
 
     // The depth/stencil attachment, cleared each frame. Both frames in
     // flight share it; each frame's first use waits for the last frame's.
+    // 3D uses the depth; 2D masks use the stencil.
     VkFormat m_depthStencilFormat;
     VkImage m_depthStencilImage;
     VmaAllocation m_depthStencilAllocation;
     VkImageView m_depthStencilView;
+
+    // With MSAA, frames draw to this and resolve to the swapchain image
+    VkSampleCountFlagBits m_sampleCount;
+    VkImage m_msaaImage;
+    VmaAllocation m_msaaAllocation;
+    VkImageView m_msaaView;
 
     // One per swapchain image, since an image's present may still wait on it
     std::vector<VkSemaphore> m_renderDoneSemaphoreVec;

@@ -184,11 +184,11 @@ FragmentShaderFunc CVisualComponent2d::getShader() const
 
 
 //
-//  DESC: Get the 2D pipeline
+//  DESC: Get the blend mode
 //
-EPipeline2D CVisualComponent2d::getPipeline() const
+EBlendMode CVisualComponent2d::getBlendMode() const
 {
-    return m_visualData.getPipeline();
+    return m_visualData.getBlendMode();
 }
 
 
