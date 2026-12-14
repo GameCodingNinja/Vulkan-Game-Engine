@@ -24,6 +24,7 @@
 #include <mutex>
 
 // Forward declaration(s)
+enum class EStencilMode : uint8_t;
 class CMatrix;
 class CTexture;
 class CVisualComponent2d;
@@ -71,7 +72,7 @@ public:
     void beginFrame();
 
     // Add a 2D draw. Draws keep their order; a frame batches them into as
-    // few GPU draws as their pipelines and clip rects allow.
+    // few GPU draws as their pipelines, stencil states, and clip rects allow.
     void render2D( const CMatrix & matrix, const CVisualComponent2d & visualComponent );
 
     // Clip 2D draws to a rect in window pixels (x2 and y2 exclusive), or stop clipping
@@ -116,10 +117,15 @@ private:
         uint32_t texIndex;
     };
 
-    // A run of indexes drawn with one pipeline and clip rect
+    // The stencil modes, as pipeline variants
+    static constexpr int STENCIL_MODE_COUNT = 4;
+
+    // A run of indexes drawn with one pipeline, stencil state, and clip rect
     struct SDraw2D
     {
         EPipeline2D pipeline;
+        EStencilMode stencilMode;
+        uint8_t stencilRef;
         VkRect2D scissor;
         uint32_t firstIndex;
         uint32_t indexCount;
@@ -154,7 +160,7 @@ private:
     VkDescriptorPool m_descriptorPool;
     VkDescriptorSet m_descriptorSet;
     VkPipelineLayout m_pipelineLayout;
-    VkPipeline m_pipeline2DAry[static_cast<int>(EPipeline2D::COUNT)];
+    VkPipeline m_pipeline2DAry[static_cast<int>(EPipeline2D::COUNT)][STENCIL_MODE_COUNT];
 
     // The texture array's slots. Slot 0 is the white texture solid draws use.
     // Guarded by m_textureMutex, since the load thread creates textures.

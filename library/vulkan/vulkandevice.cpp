@@ -46,6 +46,10 @@ CVulkanDevice::CVulkanDevice() :
     m_uploadFence(VK_NULL_HANDLE),
     m_swapchain(VK_NULL_HANDLE),
     m_swapchainExtent{0, 0},
+    m_depthStencilFormat(VK_FORMAT_UNDEFINED),
+    m_depthStencilImage(VK_NULL_HANDLE),
+    m_depthStencilAllocation(VK_NULL_HANDLE),
+    m_depthStencilView(VK_NULL_HANDLE),
     m_swapchainDirty(false),
     m_frameIndex(0),
     m_imageIndex(0)
@@ -74,6 +78,7 @@ void CVulkanDevice::create( IWindow & window, const CSize<int> & size )
     createInstance( window.GetVulkanSurfaceExtension() );
     m_surface = window.CreateVulkanSurface( m_instance );
     selectPhysicalDevice();
+    selectDepthStencilFormat();
     createLogicalDevice();
     createAllocator();
     createFrames();
@@ -338,6 +343,9 @@ void CVulkanDevice::createLogicalDevice()
     features13.dynamicRendering = VK_TRUE;
     features13.synchronization2 = VK_TRUE;
 
+    // Vulkan 1.3 requires it; shaders compiled for 1.3 discard with it
+    features13.shaderDemoteToHelperInvocation = VK_TRUE;
+
     VkPhysicalDeviceVulkan12Features features12 = {};
     features12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
     features12.pNext = &features13;
@@ -531,7 +539,70 @@ void CVulkanDevice::createSwapchain()
             check( vkCreateImageView( m_device, &viewInfo, nullptr, &m_swapchainViewVec[i] ), "vkCreateImageView" );
             check( vkCreateSemaphore( m_device, &semaphoreInfo, nullptr, &m_renderDoneSemaphoreVec[i] ), "vkCreateSemaphore" );
         }
+
+        createDepthStencil();
     }
+}
+
+
+//
+//  DESC: Pick a depth/stencil format the GPU can attach. Phase 4's 3D uses
+//        the depth; 2D masks use the stencil.
+//
+void CVulkanDevice::selectDepthStencilFormat()
+{
+    const VkFormat candidateAry[] = { VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT };
+
+    m_depthStencilFormat = VK_FORMAT_UNDEFINED;
+
+    for( auto format : candidateAry )
+    {
+        VkFormatProperties props;
+        vkGetPhysicalDeviceFormatProperties( m_physicalDevice, format, &props );
+
+        if( (m_depthStencilFormat == VK_FORMAT_UNDEFINED) &&
+            ((props.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) != 0) )
+            m_depthStencilFormat = format;
+    }
+
+    if( m_depthStencilFormat == VK_FORMAT_UNDEFINED )
+        throw NExcept::CCriticalException( "Vulkan Error!",
+            "The GPU has no depth/stencil format with a stencil." );
+}
+
+
+//
+//  DESC: Create the depth/stencil image for the swapchain's size
+//
+void CVulkanDevice::createDepthStencil()
+{
+    VkImageCreateInfo imageInfo = {};
+    imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    imageInfo.imageType = VK_IMAGE_TYPE_2D;
+    imageInfo.format = m_depthStencilFormat;
+    imageInfo.extent = { m_swapchainExtent.width, m_swapchainExtent.height, 1 };
+    imageInfo.mipLevels = 1;
+    imageInfo.arrayLayers = 1;
+    imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+    imageInfo.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+    imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+    VmaAllocationCreateInfo allocInfo = {};
+    allocInfo.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+    allocInfo.flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
+
+    check( vmaCreateImage( m_allocator, &imageInfo, &allocInfo, &m_depthStencilImage, &m_depthStencilAllocation, nullptr ),
+        "vmaCreateImage" );
+
+    VkImageViewCreateInfo viewInfo = {};
+    viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    viewInfo.format = m_depthStencilFormat;
+    viewInfo.image = m_depthStencilImage;
+    viewInfo.subresourceRange = { VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, 0, 1, 0, 1 };
+
+    check( vkCreateImageView( m_device, &viewInfo, nullptr, &m_depthStencilView ), "vkCreateImageView" );
 }
 
 
@@ -550,6 +621,19 @@ void CVulkanDevice::destroySwapchainImages()
     m_swapchainViewVec.clear();
     m_renderDoneSemaphoreVec.clear();
     m_swapchainImageVec.clear();
+
+    if( m_depthStencilView != VK_NULL_HANDLE )
+    {
+        vkDestroyImageView( m_device, m_depthStencilView, nullptr );
+        m_depthStencilView = VK_NULL_HANDLE;
+    }
+
+    if( m_depthStencilImage != VK_NULL_HANDLE )
+    {
+        vmaDestroyImage( m_allocator, m_depthStencilImage, m_depthStencilAllocation );
+        m_depthStencilImage = VK_NULL_HANDLE;
+        m_depthStencilAllocation = VK_NULL_HANDLE;
+    }
 }
 
 
@@ -626,7 +710,8 @@ VkCommandBuffer CVulkanDevice::beginFrame()
 
             // The image's old contents don't matter. The acquire semaphore's
             // wait is at the color output stage, so start there.
-            VkImageMemoryBarrier2 barrier = {};
+            VkImageMemoryBarrier2 barrierAry[2] = {};
+            VkImageMemoryBarrier2 & barrier = barrierAry[0];
             barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
             barrier.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
             barrier.srcAccessMask = VK_ACCESS_2_NONE;
@@ -639,10 +724,25 @@ VkCommandBuffer CVulkanDevice::beginFrame()
             barrier.image = m_swapchainImageVec[m_imageIndex];
             barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
 
+            // The depth/stencil is cleared, so its old contents don't matter
+            // either, but the last frame's tests must finish with it first
+            VkImageMemoryBarrier2 & dsBarrier = barrierAry[1];
+            dsBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+            dsBarrier.srcStageMask = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+            dsBarrier.srcAccessMask = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+            dsBarrier.dstStageMask = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+            dsBarrier.dstAccessMask = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+            dsBarrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+            dsBarrier.newLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+            dsBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            dsBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            dsBarrier.image = m_depthStencilImage;
+            dsBarrier.subresourceRange = { VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, 0, 1, 0, 1 };
+
             VkDependencyInfo depInfo = {};
             depInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-            depInfo.imageMemoryBarrierCount = 1;
-            depInfo.pImageMemoryBarriers = &barrier;
+            depInfo.imageMemoryBarrierCount = 2;
+            depInfo.pImageMemoryBarriers = barrierAry;
             vkCmdPipelineBarrier2( frame.cmdBuf, &depInfo );
 
             VkRenderingAttachmentInfo colorInfo = {};
@@ -659,6 +759,18 @@ VkCommandBuffer CVulkanDevice::beginFrame()
             renderInfo.layerCount = 1;
             renderInfo.colorAttachmentCount = 1;
             renderInfo.pColorAttachments = &colorInfo;
+
+            // One combined image is both the depth and the stencil attachment
+            VkRenderingAttachmentInfo depthStencilInfo = {};
+            depthStencilInfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+            depthStencilInfo.imageView = m_depthStencilView;
+            depthStencilInfo.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+            depthStencilInfo.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+            depthStencilInfo.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+            depthStencilInfo.clearValue.depthStencil = { 1.0f, 0 };
+            renderInfo.pDepthAttachment = &depthStencilInfo;
+            renderInfo.pStencilAttachment = &depthStencilInfo;
+
             vkCmdBeginRendering( frame.cmdBuf, &renderInfo );
 
             cmdBuf = frame.cmdBuf;
@@ -827,6 +939,11 @@ VkPhysicalDevice CVulkanDevice::getPhysicalDevice() const
 VmaAllocator CVulkanDevice::getAllocator() const
 {
     return m_allocator;
+}
+
+VkFormat CVulkanDevice::getDepthStencilFormat() const
+{
+    return m_depthStencilFormat;
 }
 
 

@@ -74,6 +74,9 @@ public:
     VkPhysicalDevice getPhysicalDevice() const;
     VmaAllocator getAllocator() const;
 
+    // Get the depth/stencil attachment's format, picked at create()
+    VkFormat getDepthStencilFormat() const;
+
     // Throw on a failed Vulkan call
     static void check( VkResult result, const char * pCall );
 
@@ -103,8 +106,14 @@ private:
     // Create the swapchain, or none while the window has no area
     void createSwapchain();
 
-    // Free the swapchain images' views and semaphores
+    // Free the swapchain images' views and semaphores, and the depth/stencil image
     void destroySwapchainImages();
+
+    // Pick a depth/stencil format the GPU can attach
+    void selectDepthStencilFormat();
+
+    // Create the depth/stencil image for the swapchain's size
+    void createDepthStencil();
 
     // Throw the first validation error the debug callback recorded
     void checkValidation();
@@ -150,6 +159,13 @@ private:
     VkExtent2D m_swapchainExtent;
     std::vector<VkImage> m_swapchainImageVec;
     std::vector<VkImageView> m_swapchainViewVec;
+
+    // The depth/stencil attachment, cleared each frame. Both frames in
+    // flight share it; each frame's first use waits for the last frame's.
+    VkFormat m_depthStencilFormat;
+    VkImage m_depthStencilImage;
+    VmaAllocation m_depthStencilAllocation;
+    VkImageView m_depthStencilView;
 
     // One per swapchain image, since an image's present may still wait on it
     std::vector<VkSemaphore> m_renderDoneSemaphoreVec;

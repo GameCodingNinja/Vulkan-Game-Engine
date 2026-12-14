@@ -179,7 +179,8 @@ void CVulkanRender::createPipelines2D()
     viewportState.viewportCount = 1;
     viewportState.scissorCount = 1;
 
-    const VkDynamicState dynamicAry[] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
+    // Masks set their stencil reference per draw
+    const VkDynamicState dynamicAry[] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_STENCIL_REFERENCE };
     VkPipelineDynamicStateCreateInfo dynamicState = {};
     dynamicState.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
     dynamicState.dynamicStateCount = static_cast<uint32_t>(std::size(dynamicAry));
@@ -212,15 +213,27 @@ void CVulkanRender::createPipelines2D()
     blendState.attachmentCount = 1;
     blendState.pAttachments = &blendAttachment;
 
+    // 2D never tests depth. The stencil ops are set per variant below.
+    VkPipelineDepthStencilStateCreateInfo depthStencil = {};
+    depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+    depthStencil.depthTestEnable = VK_FALSE;
+    depthStencil.depthWriteEnable = VK_FALSE;
+
     const VkFormat colorFormat = CVulkanDevice::SWAPCHAIN_FORMAT;
+    const VkFormat depthStencilFormat = CVulkanDevice::Instance().getDepthStencilFormat();
     VkPipelineRenderingCreateInfo renderingInfo = {};
     renderingInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
     renderingInfo.colorAttachmentCount = 1;
     renderingInfo.pColorAttachmentFormats = &colorFormat;
+    renderingInfo.depthAttachmentFormat = depthStencilFormat;
+    renderingInfo.stencilAttachmentFormat = depthStencilFormat;
 
-    VkSpecializationMapEntry specEntry = { 0, 0, sizeof(VkBool32) };
-    VkBool32 tint = VK_FALSE;
-    VkSpecializationInfo specInfo = { 1, &specEntry, sizeof(VkBool32), &tint };
+    // TINT (constant 0) and DISCARD_TRANSPARENT (constant 1)
+    const VkSpecializationMapEntry specEntryAry[] = {
+        { 0, 0, sizeof(VkBool32) },
+        { 1, sizeof(VkBool32), sizeof(VkBool32) } };
+    VkBool32 specDataAry[2] = { VK_FALSE, VK_FALSE };
+    VkSpecializationInfo specInfo = { 2, specEntryAry, sizeof(specDataAry), specDataAry };
 
     VkPipelineShaderStageCreateInfo stageAry[2] = {};
     stageAry[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -243,18 +256,58 @@ void CVulkanRender::createPipelines2D()
     pipelineInfo.pViewportState = &viewportState;
     pipelineInfo.pRasterizationState = &raster;
     pipelineInfo.pMultisampleState = &multisample;
+    pipelineInfo.pDepthStencilState = &depthStencil;
     pipelineInfo.pColorBlendState = &blendState;
     pipelineInfo.pDynamicState = &dynamicState;
     pipelineInfo.layout = m_pipelineLayout;
+
+    const VkColorComponentFlags allColor =
+        VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
 
     for( int i = 0; i < static_cast<int>(EPipeline2D::COUNT); ++i )
     {
         const EPipeline2D pipeline = static_cast<EPipeline2D>(i);
         blendAttachment.blendEnable = (pipeline == EPipeline2D::NO_BLEND) ? VK_FALSE : VK_TRUE;
-        tint = (pipeline == EPipeline2D::TINT_ALPHA_BLEND) ? VK_TRUE : VK_FALSE;
+        specDataAry[0] = (pipeline == EPipeline2D::TINT_ALPHA_BLEND) ? VK_TRUE : VK_FALSE;
 
-        CVulkanDevice::check( vkCreateGraphicsPipelines( device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &m_pipeline2DAry[i] ),
-            "vkCreateGraphicsPipelines" );
+        for( int j = 0; j < STENCIL_MODE_COUNT; ++j )
+        {
+            const EStencilMode stencilMode = static_cast<EStencilMode>(j);
+
+            // A mask writes its reference where its texels aren't fully
+            // transparent and draws no color, as the software renderer did.
+            // Tests draw where the stencil does or doesn't match.
+            VkStencilOpState stencilOp = {};
+            stencilOp.failOp = VK_STENCIL_OP_KEEP;
+            stencilOp.passOp = VK_STENCIL_OP_KEEP;
+            stencilOp.depthFailOp = VK_STENCIL_OP_KEEP;
+            stencilOp.compareOp = VK_COMPARE_OP_ALWAYS;
+            stencilOp.compareMask = 0xFF;
+            stencilOp.writeMask = 0;
+
+            if( stencilMode == EStencilMode::WRITE )
+            {
+                stencilOp.passOp = VK_STENCIL_OP_REPLACE;
+                stencilOp.writeMask = 0xFF;
+            }
+            else if( stencilMode == EStencilMode::TEST_EQUAL )
+            {
+                stencilOp.compareOp = VK_COMPARE_OP_EQUAL;
+            }
+            else if( stencilMode == EStencilMode::TEST_NOT_EQUAL )
+            {
+                stencilOp.compareOp = VK_COMPARE_OP_NOT_EQUAL;
+            }
+
+            depthStencil.stencilTestEnable = (stencilMode == EStencilMode::OFF) ? VK_FALSE : VK_TRUE;
+            depthStencil.front = stencilOp;
+            depthStencil.back = stencilOp;
+            blendAttachment.colorWriteMask = (stencilMode == EStencilMode::WRITE) ? 0 : allColor;
+            specDataAry[1] = (stencilMode == EStencilMode::WRITE) ? VK_TRUE : VK_FALSE;
+
+            CVulkanDevice::check( vkCreateGraphicsPipelines( device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &m_pipeline2DAry[i][j] ),
+                "vkCreateGraphicsPipelines" );
+        }
     }
 
     vkDestroyShaderModule( device, vertModule, nullptr );
@@ -322,7 +375,8 @@ void CVulkanRender::destroy()
             buffers = SFrameBuffers();
         }
 
-        for( auto & pipeline : m_pipeline2DAry )
+        for( auto & pipelineAry : m_pipeline2DAry )
+        for( auto & pipeline : pipelineAry )
         {
             if( pipeline != VK_NULL_HANDLE )
                 vkDestroyPipeline( device, pipeline, nullptr );
@@ -601,7 +655,8 @@ void CVulkanRender::beginFrame()
 
 //
 //  DESC: Add a 2D draw: transform its vertices to clip space and append
-//        them. A draw with the last one's pipeline and clip rect extends it.
+//        them. A draw with the last one's pipeline, stencil state, and clip
+//        rect extends it.
 //  PARAM: const CMatrix & matrix - vertex scale * model * view * projection
 //  PARAM: const CVisualComponent2d & visualComponent - what to draw
 //
@@ -613,6 +668,8 @@ void CVulkanRender::render2D( const CMatrix & matrix, const CVisualComponent2d &
     const int indexCount = visualComponent.getIndexCount();
     const CColor<float> & color = visualComponent.getColor();
     const EPipeline2D pipeline = visualComponent.getPipeline();
+    const EStencilMode stencilMode = visualComponent.getStencilMode();
+    const uint8_t stencilRef = visualComponent.getStencilRef();
 
     // Untextured (solid) draws sample the white texture in slot 0
     const CTexture * pTexture = visualComponent.getTexture();
@@ -636,13 +693,15 @@ void CVulkanRender::render2D( const CMatrix & matrix, const CVisualComponent2d &
 
     if( !m_draw2DVec.empty() &&
         (m_draw2DVec.back().pipeline == pipeline) &&
+        (m_draw2DVec.back().stencilMode == stencilMode) &&
+        (m_draw2DVec.back().stencilRef == stencilRef) &&
         (std::memcmp( &m_draw2DVec.back().scissor, &m_scissor, sizeof(VkRect2D) ) == 0) )
     {
         m_draw2DVec.back().indexCount += static_cast<uint32_t>(indexCount);
     }
     else
     {
-        m_draw2DVec.push_back( { pipeline, m_scissor, firstIndex, static_cast<uint32_t>(indexCount) } );
+        m_draw2DVec.push_back( { pipeline, stencilMode, stencilRef, m_scissor, firstIndex, static_cast<uint32_t>(indexCount) } );
     }
 }
 
@@ -770,14 +829,22 @@ void CVulkanRender::endFrame()
             vkCmdBindVertexBuffers( cmdBuf, 0, 1, &buffers.vertexBuffer, &offset );
             vkCmdBindIndexBuffer( cmdBuf, buffers.indexBuffer, 0, VK_INDEX_TYPE_UINT32 );
 
-            EPipeline2D boundPipeline = EPipeline2D::COUNT;
+            VkPipeline boundPipeline = VK_NULL_HANDLE;
+            int boundStencilRef = -1;
 
             for( const auto & draw : m_draw2DVec )
             {
-                if( draw.pipeline != boundPipeline )
+                VkPipeline pipeline = m_pipeline2DAry[static_cast<int>(draw.pipeline)][static_cast<int>(draw.stencilMode)];
+                if( pipeline != boundPipeline )
                 {
-                    vkCmdBindPipeline( cmdBuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline2DAry[static_cast<int>(draw.pipeline)] );
-                    boundPipeline = draw.pipeline;
+                    vkCmdBindPipeline( cmdBuf, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline );
+                    boundPipeline = pipeline;
+                }
+
+                if( draw.stencilRef != boundStencilRef )
+                {
+                    vkCmdSetStencilReference( cmdBuf, VK_STENCIL_FACE_FRONT_AND_BACK, draw.stencilRef );
+                    boundStencilRef = draw.stencilRef;
                 }
 
                 vkCmdSetScissor( cmdBuf, 0, 1, &draw.scissor );

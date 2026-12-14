@@ -569,7 +569,10 @@ These rules apply to all rasterizer and hot pixel-processing loops:
 - A null texture is a solid draw: it samples the white texture in slot 0.
 - Object data `<stencil mode="write|test_equal|test_not_equal" ref="1"/>`
   selects the stencil state; it replaces the Vulkan stencil pipeline IDs.
-  The GPU path doesn't draw stencil modes yet (see Vulkan).
+  A write draws no color and writes `ref` where the texel isn't fully
+  transparent (everywhere for a solid draw). The stencil clears to 0 each
+  frame, so an object that tests it draws nowhere (equal) or everywhere
+  (not equal) outside a mask written earlier in the frame.
 - Scripts set the global additive color through `CVisual`
   (`scriptvisual.cpp`, registered after `CColor`); screen fades use it
   instead of a per-draw color.
@@ -749,9 +752,18 @@ These rules apply to all rasterizer and hot pixel-processing loops:
 - The scripts' `CVisual` additive color is pushed once per frame as a push
   constant; every fragment shader multiplies its color by it. Blending is
   linear, so that equals multiplying the finished frame.
-- Object data `<stencil>` modes don't draw yet: a textured or rotated scroll
-  box mask draws as a sprite and doesn't clip. The template's masks are
-  untextured, unrotated quads, which clip with the scissor.
+- Each 2D pipeline has a variant per stencil mode
+  (`m_pipeline2DAry[pipeline][EStencilMode]`), with the reference as
+  dynamic state, so a stencil mode or reference change splits the batch.
+  Write variants mask out color and set the fragment shader's
+  `DISCARD_TRANSPARENT` constant; the device enables
+  `shaderDemoteToHelperInvocation`, which `discard` needs in shaders
+  compiled for 1.3. The template's masks are untextured, unrotated quads,
+  which clip with the scissor and use no stencil.
+- `CVulkanDevice` owns one depth/stencil image (D24S8, else D32S8),
+  recreated with the swapchain, shared by both frames in flight, and
+  cleared every frame; every pipeline declares its format. Phase 4's 3D
+  uses its depth.
 - 3D still goes to `CSoftwareRender::render3D()`, into `CVulkanFrameBuffer`
   (`system/vulkanframebuffer.h`), a CPU frame `CDevice` owns that nothing
   shows. The template draws no 3D.

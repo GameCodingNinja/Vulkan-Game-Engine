@@ -77,11 +77,11 @@
 ## In progress
 
 - **Vulkan renderer:** replacing the software rasterizer, in the phases of
-  `vulkan_plan.md`. Phases 1 and 2 are done: Vulkan 1.3 runs on the
+  `vulkan_plan.md`. Phases 1 to 3 are done: Vulkan 1.3 runs on the
   engine's own X11, Wayland, and Windows windows, and all 2D (sprites,
-  text, menus, clip rects, and fades) draws on the GPU, with textures in a
-  bindless array uploaded from the load thread. Stencil masks (phase 3)
-  and 3D (phase 4) are next.
+  text, menus, clip rects, stencil masks, and fades) draws on the GPU,
+  with textures in a bindless array uploaded from the load thread. 3D
+  (phase 4) is next.
 
 ## Deferred until needed
 

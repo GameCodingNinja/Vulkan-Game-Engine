@@ -54,8 +54,8 @@ layer.
   equal variants, picked by object data `<stencil>`; Phase 4 adds the 3D
   mesh with Gouraud and Phong variants. No new XML.
 - **Clip rect** becomes `vkCmdSetScissor`. **Stencil masks** use a
-  depth/stencil attachment cleared once per frame; `clearStencilBuffer()`
-  becomes a no-op or a scoped clear.
+  depth/stencil attachment cleared once per frame, so nothing calls
+  `clearStencilBuffer()`.
 - **Additive color** is set once per frame, nothing per draw, and every
   fragment shader multiplies its output by it. Blending is linear, so
   this matches multiplying the finished frame, with no extra pass.
@@ -139,13 +139,15 @@ describe.
   menus and the key bindings scroll box, load count still matches
   `LOAD_FILE_COUNT`, validation clean, Windows build under Proton.
 
-### Phase 3: Stencil masks
+### Phase 3: Stencil masks (done)
 
 - Depth/stencil image (recreated with the swapchain) and the stencil
   write, test equal, and test not equal pipelines, picked by object data
   `<stencil>`, for textured or rotated masks.
-- Test: a scroll box with a textured mask, made for the test, clips its
-  rows; all menus still draw as before.
+- Test: a textured mask made for the test (the startup logo writing the
+  stencil, then solid quads testing equal and not equal) draws the logo's
+  silhouette and its outside; all menus still draw as before. The test
+  data was removed afterward.
 
 ### Phase 4: 3D meshes and lighting
 
