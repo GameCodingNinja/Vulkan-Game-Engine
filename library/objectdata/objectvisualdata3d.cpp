@@ -29,6 +29,7 @@ CObjectVisualData3D::CObjectVisualData3D()
       m_indexCount(0),
       m_vertexScale(1,1,1),
       m_blendMode(EBlendMode::NO_BLEND),
+      m_textureFilter(ETextureFilter::LINEAR),
       m_meshIndex(0)
 {
 }
@@ -56,6 +57,10 @@ void CObjectVisualData3D::loadFromXML( const XMLNode & objectNode )
         const XMLNode textureNode = visualNode.getChildNode("texture");
         if( !textureNode.isEmpty() )
         {
+            // nearest or linear sampling; the default is nearest in 2D and linear in 3D
+            if( textureNode.isAttributeSet("filter") )
+                m_textureFilter = CVulkanRender::getTextureFilter( textureNode.getAttribute("filter") );
+
             // Clear any info from the default values
             m_textureFileVec.clear();
 
@@ -281,6 +286,15 @@ const CPoint<float> & CObjectVisualData3D::getVertexScale() const
 EBlendMode CObjectVisualData3D::getBlendMode() const
 {
     return m_blendMode;
+}
+
+
+//
+//  DESC: Get the texture filter the <texture filter> picks
+//
+ETextureFilter CObjectVisualData3D::getTextureFilter() const
+{
+    return m_textureFilter;
 }
 
 

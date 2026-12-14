@@ -64,6 +64,9 @@ public:
     // Get the blend mode
     EBlendMode getBlendMode() const;
 
+    // Get the texture filter
+    ETextureFilter getTextureFilter() const;
+
     // Get the mesh's GPU copy
     uint32_t getMeshIndex() const;
 

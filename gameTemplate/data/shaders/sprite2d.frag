@@ -21,8 +21,7 @@ layout(location = 0) out vec4 outColor;
 
 void main()
 {
-    // The nearest sampler, full size only, so 1:1 art stays exact
-    vec4 color = texture( sampler2D( textures[nonuniformEXT(inTexIndex)], samplers[0] ), inUV );
+    vec4 color = sampleTexture( inTexIndex, inUV );
 
     if( DISCARD_TRANSPARENT && (color.a == 0.0) )
         discard;

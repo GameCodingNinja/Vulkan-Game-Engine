@@ -6,8 +6,21 @@
 // Must match CVulkanRender::MAX_TEXTURES
 layout(set = 0, binding = 0) uniform texture2D textures[4096];
 
-// 0: nearest, full size only (2D). 1: linear with mipmaps (3D).
+// 0: nearest, full size only. 1: linear with mipmaps (trilinear).
 layout(set = 0, binding = 1) uniform sampler samplers[2];
+
+// Set in a draw's texture slot to sample with samplers[1]. Must match
+// CVulkanRender::LINEAR_FILTER_BIT.
+const uint LINEAR_FILTER_BIT = 0x80000000u;
+
+// Sample a draw's texture with the sampler its slot's top bit picks
+vec4 sampleTexture( uint texIndex, vec2 uv )
+{
+    uint slot = texIndex & ~LINEAR_FILTER_BIT;
+    uint samplerIndex = texIndex >> 31;
+
+    return texture( sampler2D( textures[nonuniformEXT(slot)], samplers[nonuniformEXT(samplerIndex)] ), uv );
+}
 
 // Set once per frame. The scripts' CVisual additive color multiplies every
 // draw, which blending makes the same as multiplying the finished frame.

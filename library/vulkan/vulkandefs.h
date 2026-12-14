@@ -20,6 +20,13 @@ enum class EBlendMode : uint8_t
     COUNT
 };
 
+// How a draw samples its texture, picked by an object data <texture filter>
+enum class ETextureFilter : uint8_t
+{
+    NEAREST,    // nearest: the nearest texel of the full-size image
+    LINEAR      // linear: blended between texels and mipmaps (trilinear)
+};
+
 // The stencil mode, picked by an object data <stencil mode>. 2D pipelines
 // come in one of each.
 enum class EStencilMode : uint8_t

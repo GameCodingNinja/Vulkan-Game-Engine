@@ -74,6 +74,9 @@ public:
     EStencilMode getStencilMode() const;
     uint8_t getStencilRef() const;
 
+    // Get the texture filter the <texture filter> picks
+    ETextureFilter getTextureFilter() const;
+
     // Get the VBO of a sprite sheet frame
     float * getFrameVBO( uint index ) const;
 
@@ -134,6 +137,9 @@ private:
     // Stencil mode and reference value
     EStencilMode m_stencilMode;
     uint8_t m_stencilRef;
+
+    // The texture filter the <texture filter> picks
+    ETextureFilter m_textureFilter;
 };
 
 #endif

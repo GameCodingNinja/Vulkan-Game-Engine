@@ -33,7 +33,8 @@ CObjectVisualData2D::CObjectVisualData2D()
       m_vertexScale(1,1,1),
       m_blendMode(EBlendMode::NO_BLEND),
       m_stencilMode(EStencilMode::OFF),
-      m_stencilRef(0)
+      m_stencilRef(0),
+      m_textureFilter(ETextureFilter::NEAREST)
 {
 }
 
@@ -60,6 +61,10 @@ void CObjectVisualData2D::loadFromXML( const XMLNode & objectNode )
         const XMLNode textureNode = visualNode.getChildNode("texture");
         if( !textureNode.isEmpty() )
         {
+            // nearest or linear sampling; the default is nearest in 2D and linear in 3D
+            if( textureNode.isAttributeSet("filter") )
+                m_textureFilter = CVulkanRender::getTextureFilter( textureNode.getAttribute("filter") );
+
             // Clear any info from the default values
             m_textureFileVec.clear();
 
@@ -505,6 +510,15 @@ EStencilMode CObjectVisualData2D::getStencilMode() const
 uint8_t CObjectVisualData2D::getStencilRef() const
 {
     return m_stencilRef;
+}
+
+
+//
+//  DESC: Get the texture filter the <texture filter> picks
+//
+ETextureFilter CObjectVisualData2D::getTextureFilter() const
+{
+    return m_textureFilter;
 }
 
 

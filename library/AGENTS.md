@@ -732,9 +732,14 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   needed. There's no begin/end batch call.
 - Textures live in one bindless array of `MAX_TEXTURES` (4096) sampled
   images, beside two immutable samplers: nearest with only the full-size
-  image for 2D, so 1:1 art stays exact, and linear with mipmaps for 3D.
-  Both clamp at the edges. Each 2D vertex and 3D draw carries its texture's
-  slot (`CTexture::m_index`), so a texture change doesn't split a draw.
+  image, so 1:1 art stays exact, and linear with mipmaps (trilinear). Both
+  clamp at the edges. Object data `<texture filter="nearest|linear">`
+  (`ETextureFilter`) picks one per object; 2D defaults to nearest and 3D
+  to linear, and another value throws at load. Each 2D vertex and 3D draw
+  carries its texture's slot (`CTexture::m_index`) with
+  `LINEAR_FILTER_BIT`, the top bit, set for linear, so neither a texture
+  nor a filter change splits a draw; `sampleTexture()` in `frame.glsl`
+  splits them again.
   Slot 0 is a 1×1 white texture, which untextured (solid) draws sample.
   `CTextureMgr::load()` uploads each texture with `createTexture()`, which
   any thread may call (the load thread does) and which blits the mipmaps;

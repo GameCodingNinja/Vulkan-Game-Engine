@@ -196,3 +196,12 @@ uint8_t CVisualComponent2d::getStencilRef() const
 {
     return m_visualData.getStencilRef();
 }
+
+
+//
+//  DESC: Get the texture filter
+//
+ETextureFilter CVisualComponent2d::getTextureFilter() const
+{
+    return m_visualData.getTextureFilter();
+}

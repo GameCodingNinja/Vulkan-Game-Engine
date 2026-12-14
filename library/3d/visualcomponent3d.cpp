@@ -141,6 +141,15 @@ EBlendMode CVisualComponent3d::getBlendMode() const
 
 
 //
+//  DESC: Get the texture filter
+//
+ETextureFilter CVisualComponent3d::getTextureFilter() const
+{
+    return m_visualData.getTextureFilter();
+}
+
+
+//
 //  DESC: Get the mesh's GPU copy
 //
 uint32_t CVisualComponent3d::getMeshIndex() const

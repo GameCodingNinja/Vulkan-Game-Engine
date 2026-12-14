@@ -81,6 +81,9 @@ public:
     EStencilMode getStencilMode() const;
     uint8_t getStencilRef() const;
 
+    // Get the texture filter
+    ETextureFilter getTextureFilter() const;
+
 protected:
 
     // Reference to object visual data

@@ -3,7 +3,7 @@
     <!-- DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT -->
     <default name="">
         <visual>
-            <texture file="data/textures/menu/menu_spriteSheet.png"/>
+            <texture file="data/textures/menu/menu_spriteSheet.png" filter="linear"/> <!-- or "nearest" -->
             <mesh genType="scaled_frame">
                 <spriteSheet file="data/objects/2d/mesh/menu/menu.xml">
                     <glyph id="menu_bg"/>

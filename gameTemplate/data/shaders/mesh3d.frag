@@ -21,7 +21,7 @@ void main()
 {
     SDraw3D draw = draws[inDrawIndex];
 
-    vec4 color = texture( sampler2D( textures[nonuniformEXT(draw.texIndex)], samplers[1] ), inUV );
+    vec4 color = sampleTexture( draw.texIndex, inUV );
 
     if( TINT )
         color *= draw.color;

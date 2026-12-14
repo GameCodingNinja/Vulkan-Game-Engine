@@ -3,7 +3,7 @@
     <!-- DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT -->
     <default  name="">
       <visual>
-        <texture file=""/>
+        <texture file="" filter="linear"/> <!-- or "nearest" -->
         <mesh genType="quad">
           <quad uv.x1="0" uv.y1="0" uv.x2="1" uv.y2="1"/>
           <scaledFrame thicknessWidth="" thicknessHeight="" centerQuad=""/>

@@ -3,7 +3,7 @@
     <!-- DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT -->
     <default  name="">
         <visual>
-            <texture count="0" file="" compressed="false"/>
+            <texture count="0" file="" compressed="false" filter="linear"/> <!-- or "nearest" -->
             <mesh genType="quad" file="">
                 <spriteSheet defIndex="0" glyphCount="0" columns="0"/>
                 <scaledFrame thicknessWidth="" thicknessHeight="" centerQuad="" frameBottom=""/>

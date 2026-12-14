@@ -40,6 +40,10 @@ public:
     // The bindless texture array's size. Must match the shaders.
     static constexpr uint32_t MAX_TEXTURES = 4096;
 
+    // Set in a draw's texture slot to sample with the linear sampler
+    // instead of the nearest one. Must match the shaders.
+    static constexpr uint32_t LINEAR_FILTER_BIT = 0x80000000;
+
     // Get the instance
     static CVulkanRender & Instance()
     {
@@ -58,6 +62,10 @@ public:
     // Get the blend mode for an object data shader name. Throws on a name
     // with no blend mode.
     static EBlendMode getBlendMode( const std::string & shaderName );
+
+    // Get the texture filter for an object data <texture filter> value.
+    // Throws on a value that isn't nearest or linear.
+    static ETextureFilter getTextureFilter( const std::string & filterName );
 
     // Upload a texture's pixels, with mipmaps, and give it a slot in the
     // texture array. Any thread may call it.
@@ -233,7 +241,7 @@ private:
 
     bool m_initialized;
 
-    // 0: nearest, full size only (2D). 1: linear with mipmaps (3D).
+    // 0: nearest, full size only. 1: linear with mipmaps (trilinear).
     VkSampler m_samplerAry[2];
 
     // Set 0: the texture array and the samplers. Set 1: a frame's uniform,

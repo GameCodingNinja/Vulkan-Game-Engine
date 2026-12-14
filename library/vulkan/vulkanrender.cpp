@@ -128,7 +128,8 @@ void CVulkanRender::createDescriptors()
 {
     VkDevice device = CVulkanDevice::Instance().getDevice();
 
-    // 2D: nearest texels from the full-size image, so 1:1 art stays exact
+    // Nearest: the nearest texel of the full-size image, so 1:1 art stays
+    // exact. 2D's default.
     VkSamplerCreateInfo samplerInfo = {};
     samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
     samplerInfo.magFilter = VK_FILTER_NEAREST;
@@ -140,7 +141,8 @@ void CVulkanRender::createDescriptors()
     samplerInfo.maxLod = 0.0f;
     CVulkanDevice::check( vkCreateSampler( device, &samplerInfo, nullptr, &m_samplerAry[0] ), "vkCreateSampler" );
 
-    // 3D: linear between texels and mipmaps, edges clamped as before
+    // Linear: blended between texels and mipmaps, edges clamped as before.
+    // 3D's default.
     samplerInfo.magFilter = VK_FILTER_LINEAR;
     samplerInfo.minFilter = VK_FILTER_LINEAR;
     samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
@@ -604,6 +606,28 @@ EBlendMode CVulkanRender::getBlendMode( const std::string & shaderName )
 
 
 //
+//  DESC: Get the texture filter for an object data <texture filter> value
+//  PARAM: const std::string & filterName - the filter attribute
+//
+ETextureFilter CVulkanRender::getTextureFilter( const std::string & filterName )
+{
+    ETextureFilter filter = ETextureFilter::NEAREST;
+
+    if( filterName == "nearest" )
+        filter = ETextureFilter::NEAREST;
+
+    else if( filterName == "linear" )
+        filter = ETextureFilter::LINEAR;
+
+    else
+        throw NExcept::CCriticalException( "Texture Error!",
+            NGenFunc::FormatString( "No texture filter (%s). Use nearest or linear.", filterName.c_str() ) );
+
+    return filter;
+}
+
+
+//
 //  DESC: Upload a texture's BGRA pixels, make its mipmaps, and give it a
 //        slot in the texture array. Any thread may call it. 2D samples only
 //        the full-size image; 3D samples the mipmaps too.
@@ -1026,7 +1050,11 @@ void CVulkanRender::render2D( const CMatrix & matrix, const CVisualComponent2d &
 
     // Untextured (solid) draws sample the white texture in slot 0
     const CTexture * pTexture = visualComponent.getTexture();
-    const uint32_t texIndex = (pTexture != nullptr) ? pTexture->m_index : 0;
+    uint32_t texIndex = (pTexture != nullptr) ? pTexture->m_index : 0;
+
+    // The top bit picks the sampler, so a filter change doesn't split a draw
+    if( visualComponent.getTextureFilter() == ETextureFilter::LINEAR )
+        texIndex |= LINEAR_FILTER_BIT;
 
     const uint32_t baseVertex = static_cast<uint32_t>(m_vertex2DVec.size());
     const uint32_t firstIndex = static_cast<uint32_t>(m_index2DVec.size());
@@ -1104,6 +1132,9 @@ void CVulkanRender::render3D( const CMatrix & mvpMatrix, const CMatrix & worldMa
         data.lightOffset = addLights( lightVec );
         data.lightCount = static_cast<uint32_t>(lightVec.size());
         data.texIndex = (pTexture != nullptr) ? pTexture->m_index : 0;
+
+        if( visualComponent.getTextureFilter() == ETextureFilter::LINEAR )
+            data.texIndex |= LINEAR_FILTER_BIT;
         data.pad = 0;
 
         const uint32_t draw3DIndex = static_cast<uint32_t>(m_draw3DDataVec.size());

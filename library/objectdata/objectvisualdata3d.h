@@ -68,6 +68,9 @@ public:
     // Get the blend mode the <shader name> picks
     EBlendMode getBlendMode() const;
 
+    // Get the texture filter the <texture filter> picks
+    ETextureFilter getTextureFilter() const;
+
     // Get the mesh's GPU copy, from CVulkanRender::createMesh()
     uint32_t getMeshIndex() const;
 
@@ -108,6 +111,9 @@ private:
 
     // The blend mode the <shader name> picks
     EBlendMode m_blendMode;
+
+    // The texture filter the <texture filter> picks
+    ETextureFilter m_textureFilter;
 
     // The mesh's GPU copy, freed with the group
     uint32_t m_meshIndex;
