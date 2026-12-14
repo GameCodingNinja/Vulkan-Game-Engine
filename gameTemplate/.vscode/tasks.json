@@ -76,6 +76,28 @@
             "windows": {
                 "command": ".\\build\\source\\Debug\\gametemplate.exe"
             }
+        },
+        {
+            "label": "Build Windows (MinGW)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug && cmake --build mingw --parallel",
+            "problemMatcher": []
+        },
+        {
+            "label": "Run Windows on Proton",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}",
+                "env": {
+                    "WINEPREFIX": "${workspaceRoot}/mingw/wineprefix",
+                    "WINEPATH": "Z:\\usr\\x86_64-w64-mingw32\\bin"
+                }
+            },
+            "command": "\"$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine\" mingw/source/gametemplate.exe",
+            "problemMatcher": []
         }
     ]
 }

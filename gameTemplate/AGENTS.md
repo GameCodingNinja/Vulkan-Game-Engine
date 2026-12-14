@@ -92,6 +92,24 @@ Vulkan renderer.
   The build compiles `data/shaders/` to `.spv` files, which are committed.
 - Debug: `mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=Debug .. && make`
 - Release: `mkdir release && cd release && cmake -DCMAKE_BUILD_TYPE=Release .. && make`
+- Windows smoke test on Linux: cross-build with MinGW-w64 through
+  `cmake/mingw-w64.cmake`, which makes the `vulkan-1` import library and
+  copies the system Vulkan headers, then run the `.exe` under Steam's
+  Proton, whose Wine passes Vulkan to the host driver. From `gameTemplate/`:
+
+  ```bash
+  cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug
+  cmake --build mingw
+  WINEPREFIX=$PWD/mingw/wineprefix WINEPATH='Z:\usr\x86_64-w64-mingw32\bin' \
+      "$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine" \
+      mingw/source/gametemplate.exe
+  ```
+
+  `WINEPATH` finds MinGW's runtime DLLs. Wine isn't Windows: Howard still
+  builds with MSVC and tests on Windows. Check validation in the Linux
+  build; it isn't confirmed to run under Wine. GCC ignores
+  `#pragma comment(lib, ...)`, so list every Windows library in
+  `source/CMakeLists.txt`.
 
 ## Engine Integration
 - Light data lives in `data/objects/lightDataList/`.

@@ -24,7 +24,9 @@ if(WIN32)
         user32
         gdi32
         xinput9_1_0
-        hid )
+        hid
+        ole32
+        avrt )
 else()
     target_link_libraries(
         gametemplate
