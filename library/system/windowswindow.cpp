@@ -8,10 +8,13 @@
 
 // Physical component dependency
 #include <system/windowswindow.h>
-#include <system/windowsframebuffer.h>
 
 // Standard lib dependencies
 #include <cstring>
+
+// Vulkan dependencies. The window's header already includes vulkan.h,
+// so include the platform's surface header directly.
+#include <vulkan/vulkan_win32.h>
 
 // Game lib dependencies
 #include <system/event.h>
@@ -199,8 +202,9 @@ static EMouseButton MapMouseButton(UINT msg)
 //
 CWindowsWindow::CWindowsWindow() :
     m_hWnd(nullptr),
-    m_hDC(nullptr),
-    m_className("SoftwareRenderWindow"),
+    m_className("VulkanGameWindow"),
+    m_width(0),
+    m_height(0),
     m_fullscreen(false),
     m_savedStyle(0)
 {
@@ -279,15 +283,8 @@ void CWindowsWindow::Create(int width, int height, const char* title)
             NGenFunc::FormatString("Failed to create window. GetLastError: %d", err));
     }
 
-    // Get the device context
-    m_hDC = GetDC(m_hWnd);
-    if( m_hDC == nullptr )
-        throw NExcept::CCriticalException("Windows Window Error!",
-            "Failed to get device context.");
-
-    // Create the framebuffer
-    m_upFrameBuffer = std::make_unique<CWindowsFrameBuffer>(
-        m_hWnd, m_hDC, width, height);
+    m_width = width;
+    m_height = height;
 
 }
 
@@ -297,14 +294,6 @@ void CWindowsWindow::Create(int width, int height, const char* title)
 //
 void CWindowsWindow::Destroy()
 {
-    m_upFrameBuffer.reset();
-
-    if( m_hDC != nullptr && m_hWnd != nullptr )
-    {
-        ReleaseDC(m_hWnd, m_hDC);
-        m_hDC = nullptr;
-    }
-
     if( m_hWnd != nullptr )
     {
         DestroyWindow(m_hWnd);
@@ -452,11 +441,32 @@ void CWindowsWindow::PollEvents()
 
 
 //
-//  DESC: Get the framebuffer owned by this window
+//  DESC: Get the Vulkan instance extension the window's surface needs
 //
-IFrameBuffer* CWindowsWindow::GetFrameBuffer()
+const char* CWindowsWindow::GetVulkanSurfaceExtension() const
 {
-    return m_upFrameBuffer.get();
+    return VK_KHR_WIN32_SURFACE_EXTENSION_NAME;
+
+}
+
+
+//
+//  DESC: Create a Vulkan surface for the window
+//  PARAM: VkInstance instance - the instance the surface belongs to
+//
+VkSurfaceKHR CWindowsWindow::CreateVulkanSurface(VkInstance instance)
+{
+    VkWin32SurfaceCreateInfoKHR createInfo = {};
+    createInfo.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
+    createInfo.hinstance = GetModuleHandle(nullptr);
+    createInfo.hwnd = m_hWnd;
+
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    if( vkCreateWin32SurfaceKHR(instance, &createInfo, nullptr, &surface) != VK_SUCCESS )
+        throw NExcept::CCriticalException("Windows Window Error!",
+            "Failed to create the Vulkan surface.");
+
+    return surface;
 
 }
 
@@ -485,10 +495,11 @@ LRESULT CWindowsWindow::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM
 
             // Only push the event on actual size changes with valid dimensions
             if( newWidth > 0 && newHeight > 0 &&
-                m_upFrameBuffer != nullptr &&
-                (newWidth != m_upFrameBuffer->getWidth() ||
-                 newHeight != m_upFrameBuffer->getHeight()) )
+                (newWidth != m_width || newHeight != m_height) )
             {
+                m_width = newWidth;
+                m_height = newHeight;
+
                 event.resize.type = EVENT_WINDOW_RESIZE;
                 event.resize.width = newWidth;
                 event.resize.height = newHeight;

@@ -27,6 +27,7 @@
 #include <system/iframebuffer.h>
 #include <system/eventqueue.h>
 #include <system/gamepadmanager.h>
+#include <vulkan/vulkandevice.h>
 #include <softwareRender/softwareRender.h>
 #include <managers/cameramanager.h>
 #include <managers/shadermanager.h>
@@ -76,6 +77,9 @@ CGame::~CGame()
 
     // Close the gamepads
     CGamepadMgr::Instance().cleanup();
+
+    // Free Vulkan while the window it presents to still exists
+    CVulkanDevice::Instance().destroy();
 
 }	// destructer
 
@@ -134,7 +138,7 @@ void CGame::Init()
     // Show the window
     CDevice::Instance().ShowWindow( true );
 
-    // Display a black screen
+    // Display a black screen. Flip() presents through Vulkan.
     m_pFrameBuffer->Clear();
     m_pFrameBuffer->Flip();
 
@@ -326,7 +330,7 @@ void CGame::render()
     // Multiply the frame by the additive color the fade scripts set
     CSoftwareRender::Instance().applyAdditiveColor();
 
-    // Do the back buffer swap
+    // Present the frame through Vulkan
     m_pFrameBuffer->Flip();
 
 }   // Render

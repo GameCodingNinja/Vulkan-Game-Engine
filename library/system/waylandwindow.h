@@ -18,11 +18,9 @@
 #include <system/iwindow.h>
 
 // Forward declaration(s)
-class CWaylandFrameBuffer;
 struct wl_display;
 struct wl_registry;
 struct wl_compositor;
-struct wl_shm;
 struct wl_surface;
 struct wl_seat;
 struct wl_keyboard;
@@ -68,8 +66,11 @@ public:
     // Poll native events and push them to the event queue
     void PollEvents() override;
 
-    // Get the framebuffer owned by this window
-    IFrameBuffer* GetFrameBuffer() override;
+    // Get the Vulkan instance extension the window's surface needs
+    const char* GetVulkanSurfaceExtension() const override;
+
+    // Create a Vulkan surface for the window
+    VkSurfaceKHR CreateVulkanSurface(VkInstance instance) override;
 
     // --- Wayland listener callbacks (must be public for C callbacks) ---
 
@@ -110,7 +111,6 @@ private:
     struct wl_display* m_pDisplay;
     struct wl_registry* m_pRegistry;
     struct wl_compositor* m_pCompositor;
-    struct wl_shm* m_pShm;
     struct wl_surface* m_pSurface;
     struct wl_seat* m_pSeat;
     struct wl_keyboard* m_pKeyboard;
@@ -126,14 +126,15 @@ private:
     struct zxdg_decoration_manager_v1* m_pDecorationManager;
     struct zxdg_toplevel_decoration_v1* m_pDecoration;
 
-    // Owned framebuffer
-    std::unique_ptr<CWaylandFrameBuffer> m_upFrameBuffer;
-
     // Track state
     bool m_configured;
     bool m_fullscreen;
     int m_width;
     int m_height;
+
+    // The size of the last resize event, or the configured size
+    int m_reportedWidth;
+    int m_reportedHeight;
 
     // The windowed size the client picks when the compositor leaves it
     // up to the client, such as after leaving full screen

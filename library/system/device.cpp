@@ -1,7 +1,8 @@
 
 //
 //  FILE:  device.cpp
-//  DESC:  Class used for window management
+//  DESC:  Class used for window management. Owns the window, starts
+//         Vulkan for it, and owns the frame the software renderer draws.
 //
 
 // Physical component dependency
@@ -19,7 +20,8 @@
 #include <managers/cameramanager.h>
 #include <system/windowfactory.h>
 #include <system/iwindow.h>
-#include <system/iframebuffer.h>
+#include <system/vulkanframebuffer.h>
+#include <vulkan/vulkandevice.h>
 
 //
 //  DESC: Constructer
@@ -36,7 +38,7 @@ CDevice::~CDevice()
 }
 
 //
-//  DESC: Create the window
+//  DESC: Create the window, Vulkan, and the frame buffer
 //
 void CDevice::Create()
 {
@@ -47,8 +49,12 @@ void CDevice::Create()
     m_upWindow = CreateNativeWindow();
     m_upWindow->Create( size.getW(), size.getH() );
 
-    // Set the software render surface to the window's framebuffer
-    CSoftwareRender::Instance().setSurface( m_upWindow->GetFrameBuffer() );
+    // Start Vulkan and make the swapchain for the window
+    CVulkanDevice::Instance().create( *m_upWindow, size );
+
+    // Set the software render surface to the frame Vulkan presents
+    m_upFrameBuffer = std::make_unique<CVulkanFrameBuffer>( size.getW(), size.getH() );
+    CSoftwareRender::Instance().setSurface( m_upFrameBuffer.get() );
 
     // Set the full screen
     if( CSettings::Instance().getFullScreen() )
@@ -134,15 +140,16 @@ std::vector< CSize<int> > CDevice::GetScreenResolutions() const
 //
 void CDevice::HandleResolutionChange( int width, int height )
 {
-    // Resize the framebuffer to the new dimensions
-    m_upWindow->GetFrameBuffer()->Resize( width, height );
+    // Resize the framebuffer and the swapchain to the new dimensions
+    m_upFrameBuffer->Resize( width, height );
+    CVulkanDevice::Instance().recreateSwapchain( CSize<int>(width, height) );
 
     // Update the settings with the new size and recalculate ratios
     CSettings::Instance().setSize( CSize<float>(width, height) );
     CSettings::Instance().calcRatio();
 
     // Set the software render surface to the resized framebuffer
-    CSoftwareRender::Instance().setSurface( m_upWindow->GetFrameBuffer() );
+    CSoftwareRender::Instance().setSurface( m_upFrameBuffer.get() );
 
     // Rebuild all camera projection matrixes
     CCameraMgr::Instance().rebuildProjectionMatrix();
@@ -161,5 +168,5 @@ IWindow * CDevice::GetNativeWindow()
 //
 IFrameBuffer * CDevice::GetFrameBuffer()
 {
-    return m_upWindow->GetFrameBuffer();
+    return m_upFrameBuffer.get();
 }

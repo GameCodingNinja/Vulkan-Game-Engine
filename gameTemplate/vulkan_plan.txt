@@ -1,0 +1,34 @@
+Vulkan Renderer Plan - Summary
+
+Goal: draw the game with the graphics card through Vulkan instead of the
+software rasterizer. Everything above drawing stays the same: menus,
+strategies, scripts, sound, input, physics, and all game data files.
+
+How: one new Vulkan render class takes over the jobs of today's software
+renderer, with the same calls (draw 2D, draw 3D, batch, clip, stencil,
+fade color), so the rest of the engine barely changes. The engine keeps
+its own windows (no SDL). It uses modern Vulkan 1.3 features, which need
+far less code than the old Vulkan engine's setup.
+
+Phases (each tested, reviewed, and committed by Howard):
+1. Vulkan starts up and shows the software-drawn frames; resize and full
+   screen work.
+2. Textures, sprites, and the loading screen draw on the GPU.
+3. Fonts, menus, scroll box clipping, and screen fades.
+4. 3D meshes and lighting.
+5. Remove the software renderer (asking first) and rewrite the docs.
+
+Windows: the Windows code is written along the way; Howard builds and
+tests it on Windows himself.
+
+Questions for Howard:
+1. Answered: target Vulkan 1.3 as the minimum.
+2. Answered: use the Vulkan Memory Allocator (VMA).
+3. Answered: fade color is set once per frame and every shader uses it.
+4. Answered: keep our own windows; no SDL2 or SDL3.
+5. Answered: compile shaders during the build; Howard commits the
+   compiled files when they change.
+6. Answered: remove the software renderer before Windows testing.
+7. Answered: use the existing VSync setting; add an anti-aliasing (MSAA)
+   setting that defaults to off.
+8. Answered: rename "Software Rendering" in titles and docs in Phase 1.

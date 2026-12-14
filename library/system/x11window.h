@@ -16,12 +16,10 @@
 #include <system/iwindow.h>
 
 // Forward declaration(s)
-class CX11FrameBuffer;
 typedef struct _XDisplay Display;
 typedef unsigned long XID;
 typedef XID Window;
 typedef XID Atom;
-typedef struct _XGC *GC;
 
 class CX11Window : public IWindow
 {
@@ -57,8 +55,11 @@ public:
     // Poll native events and push them to the event queue
     void PollEvents() override;
 
-    // Get the framebuffer owned by this window
-    IFrameBuffer* GetFrameBuffer() override;
+    // Get the Vulkan instance extension the window's surface needs
+    const char* GetVulkanSurfaceExtension() const override;
+
+    // Create a Vulkan surface for the window
+    VkSurfaceKHR CreateVulkanSurface(VkInstance instance) override;
 
 private:
 
@@ -68,14 +69,12 @@ private:
     // X11 window handle
     Window m_window;
 
-    // Graphics context
-    GC m_gc;
-
     // WM_DELETE_WINDOW atom for clean close
     Atom m_wmDeleteMessage;
 
-    // Owned framebuffer
-    std::unique_ptr<CX11FrameBuffer> m_upFrameBuffer;
+    // The size of the last resize event, or the created size
+    int m_width;
+    int m_height;
 
     // Track fullscreen state
     bool m_fullscreen;

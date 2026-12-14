@@ -1,11 +1,13 @@
-# Software Rendering . - Game Template
+# Vulkan Game Engine - Game Template
 
 **Before doing anything, read and follow `../library/AGENTS.md`.**
 
 ## Project Overview
 This repository contains the game executable, states, strategies, and runtime
-assets for a C++26 software-rendering game. The shared engine implementation
-lives in `../library/`, in the same repository.
+assets for a C++26 Vulkan game. The shared engine implementation lives in
+`../library/`, in the same repository. `vulkan_plan.md` (summary in
+`vulkan_plan.txt`) is the plan for replacing the software rasterizer with a
+Vulkan renderer.
 
 ## Architecture
 - **`source/game/`** — Main game loop, entry point (`main.cpp`), game class, and soft shader header.
@@ -86,6 +88,8 @@ lives in `../library/`, in the same repository.
 
 ## Build
 - CMake ≥ 3.25, C++26, Linux (X11 + Wayland) and Windows.
+- Vulkan 1.3 headers, loader, and `glslc` (on Windows, the Vulkan SDK).
+  The build compiles `data/shaders/` to `.spv` files, which are committed.
 - Debug: `mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=Debug .. && make`
 - Release: `mkdir release && cd release && cmake -DCMAKE_BUILD_TYPE=Release .. && make`
 

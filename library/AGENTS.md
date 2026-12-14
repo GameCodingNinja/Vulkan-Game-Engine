@@ -1,4 +1,4 @@
-# Software Rendering Engine Library
+# Vulkan Game Engine Library
 
 ## Rules for Working With Howard
 
@@ -25,16 +25,18 @@ project that uses it. Follow them before any other guidance.
   describes.
 
 ## Project Overview
-This directory is the shared C++26 engine library for the software-rendering
-game template in `../gameTemplate/`. All rendering is performed in software; do
-not introduce GPU rendering APIs.
+This directory is the shared C++26 engine library for the game template in
+`../gameTemplate/`. It renders with Vulkan 1.3 and no other graphics API. The
+move from the software rasterizer follows `../gameTemplate/vulkan_plan.md`:
+until it's done, the software rasterizer still draws each frame and Vulkan
+presents it (see Vulkan below).
 
 Every rule in this file also applies to any project that uses this library,
 including work done only in that project's own files.
 
 ## Reference Engines
 Consult these engines for design and implementation patterns, using best
-judgment when adapting them to the software renderer:
+judgment when adapting them to this engine:
 
 - `~/Development/SDL2-Vulkan-Game-Engine/gameTemplate/`
 - `~/Development/javajcript-webgl-game-engine/gameTemplate/`
@@ -49,7 +51,10 @@ deliberately differs from them.
 ## Architecture
 
 - `2d/` and `3d/` contain visual components for the rendering pipelines.
-- `softwareRender/` contains the software rasterizer and its hot pixel loops.
+- `vulkan/` contains the Vulkan device: instance, GPU, queue, swapchain, and
+  frames in flight. See Vulkan below.
+- `softwareRender/` contains the software rasterizer and its hot pixel loops,
+  until the Vulkan renderer replaces it.
 - `common/` contains shared math, geometry, camera, lighting, and render types.
 - `sprite/`, `node/`, and `objectdata/` implement scene composition and reusable
   object creation data.
@@ -679,12 +684,50 @@ These rules apply to all rasterizer and hot pixel-processing loops:
   visible bindings go in the save file, and `loadFromFile()` copies them back
   onto the mapping, so mapping file changes still load.
 
+## Vulkan
+
+- `CVulkanDevice` (`vulkan/vulkandevice.h`) needs Vulkan 1.3 with dynamic
+  rendering and synchronization2, picks a GPU whose graphics queue presents
+  to the window (a discrete GPU first), and runs two frames in flight. No
+  SDL: each window reports its surface extension
+  (`IWindow::GetVulkanSurfaceExtension()`) and creates its surface
+  (`CreateVulkanSurface()`) through its platform's own Vulkan header
+  (`vulkan_xlib.h`, `vulkan_wayland.h`, `vulkan_win32.h`), since
+  `iwindow.h` already includes `vulkan.h`.
+- The swapchain is `B8G8R8A8_UNORM`. `settings.cfg` `<backbuffer VSync>`
+  picks the present mode as the reference engine does: FIFO when on;
+  immediate, then FIFO relaxed, then FIFO when off.
+- Until the Vulkan renderer replaces it, the software rasterizer draws into
+  `CVulkanFrameBuffer` (`system/vulkanframebuffer.h`), a CPU pixel buffer
+  `CDevice` owns. Its `Flip()` calls `CVulkanDevice::present()`, which copies
+  the frame through the frame's staging buffer into the swapchain image and
+  clears any part the frame doesn't cover.
+- `CDevice::HandleResolutionChange()` calls `recreateSwapchain()` between
+  frames. `present()` also recreates it after an out of date or suboptimal
+  result, and skips frames while the window has no area (minimized).
+- Debug builds turn on `VK_LAYER_KHRONOS_validation` when it's installed.
+  Its errors can't throw through the driver, so the callback records the
+  first one and `present()` and `create()` throw it as
+  `NExcept::CCriticalException`. A failed Vulkan call throws too.
+- `CGame::~CGame()` calls `CVulkanDevice::destroy()` while the window still
+  exists. Don't free Vulkan from `~CDevice()`: the `CVulkanDevice` static is
+  built after `CDevice`'s, so it's destroyed first.
+- `../gameTemplate/CMakeLists.txt` compiles each `data/shaders/*.vert`,
+  `*.frag`, and `*.comp` to `name.stage.spv` beside it with `glslc`, and
+  rebuilds one only when it or a file it includes changes. The `.spv` files
+  are committed.
+
 ## Window Resize and Projection
 
 - Windows are resizable on X11, Wayland, and Windows.
 - Window implementations push `EVENT_WINDOW_RESIZE`, but resize work is
   deferred to `CDevice::HandleResolutionChange()` from the game's event loop.
-  Never resize the framebuffer or rebuild projection state while rendering.
+  Never resize the framebuffer, recreate the swapchain, or rebuild projection
+  state while rendering.
+- Each window tracks the size it last reported and pushes
+  `EVENT_WINDOW_RESIZE` only when that changes. A Wayland window that
+  configures at a size other than the one it was created with reports it
+  once it's created, since the swapchain is made for the created size.
 - The 3D framebuffer matches the window. Perspective projection uses a fixed
   vertical FOV and adjusts horizontal FOV through the aspect ratio in
   `perspectiveFovRH()`.

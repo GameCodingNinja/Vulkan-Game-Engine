@@ -1,7 +1,8 @@
 
 //
 //  FILE:  device.h
-//  DESC:  Class used for window management
+//  DESC:  Class used for window management. Owns the window, starts
+//         Vulkan for it, and owns the frame the software renderer draws.
 //
 
 #ifndef __device_h__
@@ -20,6 +21,7 @@
 // Forward declaration(s)
 class IWindow;
 class IFrameBuffer;
+class CVulkanFrameBuffer;
 
 class CDevice
 {
@@ -32,7 +34,7 @@ public:
         return device;
     }
 
-    // Create the window
+    // Create the window, Vulkan, and the frame buffer
     void Create();
 
     // Show/Hide the Window
@@ -69,6 +71,9 @@ private:
 
     // The window we'll be rendering to
     std::unique_ptr<IWindow> m_upWindow;
+
+    // The frame the software renderer draws and Vulkan presents
+    std::unique_ptr<CVulkanFrameBuffer> m_upFrameBuffer;
 
 };
 

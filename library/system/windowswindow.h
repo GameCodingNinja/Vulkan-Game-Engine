@@ -20,8 +20,6 @@
 #include <system/iwindow.h>
 
 // Forward declaration(s)
-class CWindowsFrameBuffer;
-
 class CWindowsWindow : public IWindow
 {
 public:
@@ -56,8 +54,11 @@ public:
     // Poll native events and push them to the event queue
     void PollEvents() override;
 
-    // Get the framebuffer owned by this window
-    IFrameBuffer* GetFrameBuffer() override;
+    // Get the Vulkan instance extension the window's surface needs
+    const char* GetVulkanSurfaceExtension() const override;
+
+    // Create a Vulkan surface for the window
+    VkSurfaceKHR CreateVulkanSurface(VkInstance instance) override;
 
     // Win32 window procedure (must be public for static callback)
     LRESULT HandleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -67,14 +68,12 @@ private:
     // Window handle
     HWND m_hWnd;
 
-    // Device context
-    HDC m_hDC;
-
     // Window class name
     std::string m_className;
 
-    // Owned framebuffer
-    std::unique_ptr<CWindowsFrameBuffer> m_upFrameBuffer;
+    // The size of the last resize event, or the created size
+    int m_width;
+    int m_height;
 
     // Track state
     bool m_fullscreen;

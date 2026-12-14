@@ -8,7 +8,6 @@
 
 // Physical component dependency
 #include <system/x11window.h>
-#include <system/x11framebuffer.h>
 
 // Standard lib dependencies
 #include <cstring>
@@ -19,12 +18,15 @@
 #include <X11/Xatom.h>
 #include <X11/keysym.h>
 
+// Vulkan dependencies. The window's header already includes vulkan.h,
+// so include the platform's surface header directly.
+#include <vulkan/vulkan_xlib.h>
+
 // Game lib dependencies
 #include <system/event.h>
 #include <system/eventqueue.h>
 #include <utilities/exceptionhandling.h>
 #include <utilities/genfunc.h>
-#include <utilities/settings.h>
 
 //
 //  DESC: Translate X11 keysym to engine key code
@@ -130,8 +132,9 @@ static EMouseButton MapX11Button(unsigned int button)
 CX11Window::CX11Window() :
     m_pDisplay(nullptr),
     m_window(0),
-    m_gc(nullptr),
     m_wmDeleteMessage(0),
+    m_width(0),
+    m_height(0),
     m_fullscreen(false)
 {
 }
@@ -201,19 +204,8 @@ void CX11Window::Create(int width, int height, const char* title)
     m_wmDeleteMessage = XInternAtom(m_pDisplay, "WM_DELETE_WINDOW", False);
     XSetWMProtocols(m_pDisplay, m_window, &m_wmDeleteMessage, 1);
 
-    // Create the graphics context
-    XGCValues gcv;
-    gcv.graphics_exposures = False;
-    m_gc = XCreateGC(m_pDisplay, m_window, GCGraphicsExposures, &gcv);
-
-    if( m_gc == nullptr )
-        throw NExcept::CCriticalException("X11 Window Error!",
-            "Failed to create graphics context.");
-
-    // Create the framebuffer with VSync setting
-    m_upFrameBuffer = std::make_unique<CX11FrameBuffer>(
-        m_pDisplay, m_window, m_gc, width, height,
-        CSettings::Instance().getVSync());
+    m_width = width;
+    m_height = height;
 
 }
 
@@ -223,17 +215,8 @@ void CX11Window::Create(int width, int height, const char* title)
 //
 void CX11Window::Destroy()
 {
-    // Destroy framebuffer first (it references display/window/gc)
-    m_upFrameBuffer.reset();
-
     if( m_pDisplay != nullptr )
     {
-        if( m_gc != nullptr )
-        {
-            XFreeGC(m_pDisplay, m_gc);
-            m_gc = nullptr;
-        }
-
         if( m_window != 0 )
         {
             XDestroyWindow(m_pDisplay, m_window);
@@ -471,10 +454,11 @@ void CX11Window::PollEvents()
                 int newHeight = xev.xconfigure.height;
 
                 // Only push the event on actual size changes
-                if( m_upFrameBuffer != nullptr &&
-                    (newWidth != m_upFrameBuffer->getWidth() ||
-                     newHeight != m_upFrameBuffer->getHeight()) )
+                if( (newWidth != m_width) || (newHeight != m_height) )
                 {
+                    m_width = newWidth;
+                    m_height = newHeight;
+
                     event.resize.type = EVENT_WINDOW_RESIZE;
                     event.resize.width = newWidth;
                     event.resize.height = newHeight;
@@ -514,11 +498,32 @@ void CX11Window::PollEvents()
 
 
 //
-//  DESC: Get the framebuffer owned by this window
+//  DESC: Get the Vulkan instance extension the window's surface needs
 //
-IFrameBuffer* CX11Window::GetFrameBuffer()
+const char* CX11Window::GetVulkanSurfaceExtension() const
 {
-    return m_upFrameBuffer.get();
+    return VK_KHR_XLIB_SURFACE_EXTENSION_NAME;
+
+}
+
+
+//
+//  DESC: Create a Vulkan surface for the window
+//  PARAM: VkInstance instance - the instance the surface belongs to
+//
+VkSurfaceKHR CX11Window::CreateVulkanSurface(VkInstance instance)
+{
+    VkXlibSurfaceCreateInfoKHR createInfo = {};
+    createInfo.sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR;
+    createInfo.dpy = m_pDisplay;
+    createInfo.window = m_window;
+
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    if( vkCreateXlibSurfaceKHR(instance, &createInfo, nullptr, &surface) != VK_SUCCESS )
+        throw NExcept::CCriticalException("X11 Window Error!",
+            "Failed to create the Vulkan surface.");
+
+    return surface;
 
 }
 

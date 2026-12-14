@@ -8,12 +8,15 @@
 
 // Physical component dependency
 #include <system/waylandwindow.h>
-#include <system/waylandframebuffer.h>
 
 // Wayland lib dependencies
 #include <wayland-client.h>
 #include <system/xdg-shell-client-protocol.h>
 #include <system/xdg-decoration-client-protocol.h>
+
+// Vulkan dependencies. The window's header already includes vulkan.h,
+// so include the platform's surface header directly.
+#include <vulkan/vulkan_wayland.h>
 
 // Standard lib dependencies
 #include <cstring>
@@ -25,7 +28,6 @@
 #include <system/eventqueue.h>
 #include <utilities/exceptionhandling.h>
 #include <utilities/genfunc.h>
-#include <utilities/settings.h>
 
 
 //
@@ -411,7 +413,6 @@ CWaylandWindow::CWaylandWindow() :
     m_pDisplay(nullptr),
     m_pRegistry(nullptr),
     m_pCompositor(nullptr),
-    m_pShm(nullptr),
     m_pSurface(nullptr),
     m_pSeat(nullptr),
     m_pKeyboard(nullptr),
@@ -426,6 +427,8 @@ CWaylandWindow::CWaylandWindow() :
     m_fullscreen(false),
     m_width(0),
     m_height(0),
+    m_reportedWidth(0),
+    m_reportedHeight(0),
     m_windowedWidth(0),
     m_windowedHeight(0),
     m_desktopWidth(0),
@@ -475,10 +478,6 @@ void CWaylandWindow::Create(int width, int height, const char* title)
     if( m_pCompositor == nullptr )
         throw NExcept::CCriticalException("Wayland Window Error!",
             "Failed to bind wl_compositor.");
-
-    if( m_pShm == nullptr )
-        throw NExcept::CCriticalException("Wayland Window Error!",
-            "Failed to bind wl_shm.");
 
     if( m_pWmBase == nullptr )
         throw NExcept::CCriticalException("Wayland Window Error!",
@@ -530,10 +529,20 @@ void CWaylandWindow::Create(int width, int height, const char* title)
     while( !m_configured )
         wl_display_roundtrip(m_pDisplay);
 
-    // Create the framebuffer with VSync setting
-    m_upFrameBuffer = std::make_unique<CWaylandFrameBuffer>(
-        m_pDisplay, m_pShm, m_pSurface, m_width, m_height,
-        CSettings::Instance().getVSync());
+    m_reportedWidth = m_width;
+    m_reportedHeight = m_height;
+
+    // The swapchain is made for the requested size, so report a different
+    // configured size, such as a tiled window's
+    if( (m_width != width) || (m_height != height) )
+    {
+        CEvent event;
+        std::memset(&event, 0, sizeof(event));
+        event.resize.type = EVENT_WINDOW_RESIZE;
+        event.resize.width = m_width;
+        event.resize.height = m_height;
+        CEventQueue::Instance().PushEvent(event);
+    }
 
 }
 
@@ -543,8 +552,6 @@ void CWaylandWindow::Create(int width, int height, const char* title)
 //
 void CWaylandWindow::Destroy()
 {
-    m_upFrameBuffer.reset();
-
     if( m_pPointer != nullptr )
     {
         wl_pointer_destroy(m_pPointer);
@@ -605,12 +612,6 @@ void CWaylandWindow::Destroy()
         m_pWmBase = nullptr;
     }
 
-    if( m_pShm != nullptr )
-    {
-        wl_shm_destroy(m_pShm);
-        m_pShm = nullptr;
-    }
-
     if( m_pCompositor != nullptr )
     {
         wl_compositor_destroy(m_pCompositor);
@@ -646,11 +647,7 @@ void CWaylandWindow::Show(bool visible)
 
     if( visible )
     {
-        // Attach, commit, and flush to show
-        if( m_upFrameBuffer != nullptr )
-            m_upFrameBuffer->Flip();
-
-        // Ensure the compositor processes the frame
+        // The window appears with the first frame Vulkan presents
         wl_display_roundtrip(m_pDisplay);
     }
     else
@@ -702,11 +699,12 @@ void CWaylandWindow::SetSize(int width, int height)
     m_windowedWidth = width;
     m_windowedHeight = height;
 
-    if( (m_upFrameBuffer != nullptr) && !m_fullscreen &&
-        ((width != m_upFrameBuffer->getWidth()) || (height != m_upFrameBuffer->getHeight())) )
+    if( !m_fullscreen && ((width != m_reportedWidth) || (height != m_reportedHeight)) )
     {
         m_width = width;
         m_height = height;
+        m_reportedWidth = width;
+        m_reportedHeight = height;
 
         CEvent event;
         std::memset(&event, 0, sizeof(event));
@@ -766,11 +764,32 @@ void CWaylandWindow::PollEvents()
 
 
 //
-//  DESC: Get the framebuffer owned by this window
+//  DESC: Get the Vulkan instance extension the window's surface needs
 //
-IFrameBuffer* CWaylandWindow::GetFrameBuffer()
+const char* CWaylandWindow::GetVulkanSurfaceExtension() const
 {
-    return m_upFrameBuffer.get();
+    return VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME;
+
+}
+
+
+//
+//  DESC: Create a Vulkan surface for the window
+//  PARAM: VkInstance instance - the instance the surface belongs to
+//
+VkSurfaceKHR CWaylandWindow::CreateVulkanSurface(VkInstance instance)
+{
+    VkWaylandSurfaceCreateInfoKHR createInfo = {};
+    createInfo.sType = VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR;
+    createInfo.display = m_pDisplay;
+    createInfo.surface = m_pSurface;
+
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    if( vkCreateWaylandSurfaceKHR(instance, &createInfo, nullptr, &surface) != VK_SUCCESS )
+        throw NExcept::CCriticalException("Wayland Window Error!",
+            "Failed to create the Vulkan surface.");
+
+    return surface;
 
 }
 
@@ -789,11 +808,6 @@ void CWaylandWindow::OnRegistryGlobal(struct wl_registry* registry,
     {
         m_pCompositor = static_cast<struct wl_compositor*>(
             wl_registry_bind(registry, name, &wl_compositor_interface, 4));
-    }
-    else if( strcmp(interface, wl_shm_interface.name) == 0 )
-    {
-        m_pShm = static_cast<struct wl_shm*>(
-            wl_registry_bind(registry, name, &wl_shm_interface, 1));
     }
     else if( strcmp(interface, wl_seat_interface.name) == 0 )
     {
@@ -842,10 +856,12 @@ void CWaylandWindow::OnXdgSurfaceConfigure(struct xdg_surface* surface, uint32_t
     m_configured = true;
 
     // Push a resize event if the size changed
-    if( m_upFrameBuffer != nullptr &&
-        (m_width != m_upFrameBuffer->getWidth() ||
-         m_height != m_upFrameBuffer->getHeight()) )
+    if( (m_reportedWidth != 0) &&
+        ((m_width != m_reportedWidth) || (m_height != m_reportedHeight)) )
     {
+        m_reportedWidth = m_width;
+        m_reportedHeight = m_height;
+
         CEvent event;
         std::memset(&event, 0, sizeof(event));
         event.resize.type = EVENT_WINDOW_RESIZE;

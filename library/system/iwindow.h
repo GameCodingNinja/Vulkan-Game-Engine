@@ -10,8 +10,8 @@
 // Standard lib dependencies
 #include <string>
 
-// Forward declaration(s)
-class IFrameBuffer;
+// Vulkan dependencies
+#include <vulkan/vulkan.h>
 
 class IWindow
 {
@@ -45,8 +45,12 @@ public:
     // Poll native events and push them to the event queue
     virtual void PollEvents() = 0;
 
-    // Get the framebuffer owned by this window
-    virtual IFrameBuffer* GetFrameBuffer() = 0;
+    // Get the Vulkan instance extension the window's surface needs
+    virtual const char* GetVulkanSurfaceExtension() const = 0;
+
+    // Create a Vulkan surface for the window. The caller destroys it
+    // before the window.
+    virtual VkSurfaceKHR CreateVulkanSurface(VkInstance instance) = 0;
 };
 
 #endif

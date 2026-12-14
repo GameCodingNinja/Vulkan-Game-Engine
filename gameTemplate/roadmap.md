@@ -74,6 +74,14 @@
   each world's contact scripts, and scripts move bodies with Vulkan's
   names.
 
+## In progress
+
+- **Vulkan renderer:** replacing the software rasterizer, in the phases of
+  `vulkan_plan.md`. Phase 1 is done: Vulkan 1.3 starts on the engine's own
+  X11, Wayland, and Windows windows and presents each frame the software
+  rasterizer draws, with swapchain recreation on resize, minimize, and full
+  screen, and the present mode from the VSync setting.
+
 ## Deferred until needed
 
 - AI
@@ -98,6 +106,8 @@
   sorts
 
 ## Related Amp threads
+
+- Vulkan renderer plan and phases: https://ampcode.com/threads/T-01a2746f-cee8-7621-a8f6-02c825f8afc0
 
 - Strategy z sorting (phases 1–3): https://ampcode.com/threads/T-01a273c7-e68d-70d3-a142-6e5c3391c570
 - Gamepad support: https://ampcode.com/threads/T-01a26af1-8d84-7145-85a5-e06f4c062d9b

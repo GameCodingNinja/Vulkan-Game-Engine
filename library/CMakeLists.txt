@@ -14,6 +14,8 @@ set(LIBRARY_SOURCES
     system/gamepadmanager.cpp
     system/gamepadmapping.cpp
     system/windowfactory.cpp
+    system/vulkanframebuffer.cpp
+    vulkan/vulkandevice.cpp
     utilities/xmlparsehelper.cpp
     utilities/statcounter.cpp
     utilities/genfunc.cpp
@@ -111,9 +113,7 @@ set(LIBRARY_SOURCES
 # Linux-only source files
 if(UNIX)
     list(APPEND LIBRARY_SOURCES
-        system/x11framebuffer.cpp
         system/x11window.cpp
-        system/waylandframebuffer.cpp
         system/waylandwindow.cpp
         system/xdg-shell-protocol.c
         system/xdg-decoration-protocol.c
@@ -124,7 +124,6 @@ endif()
 # Windows-only source files
 if(WIN32)
     list(APPEND LIBRARY_SOURCES
-        system/windowsframebuffer.cpp
         system/windowswindow.cpp
         system/windowsgamepad.cpp
         sound/wasapiaudiodevice.cpp )
@@ -134,8 +133,8 @@ endif()
 add_library(library STATIC ${LIBRARY_SOURCES})
 
 # AngelScript and its add-ons, and Box2D, defined by the consuming game's
-# CMakeLists.txt
-target_link_libraries(library PUBLIC angelscript_addons box2d)
+# CMakeLists.txt, and the Vulkan loader
+target_link_libraries(library PUBLIC angelscript_addons box2d Vulkan::Vulkan)
 
 # Suppress -Wclass-memaccess for third-party xmlParser.cpp (GCC/Clang only)
 if(NOT MSVC)

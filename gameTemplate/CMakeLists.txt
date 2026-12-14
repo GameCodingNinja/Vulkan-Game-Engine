@@ -28,6 +28,10 @@ else()
     set(CMAKE_CXX_STANDARD 26)
 endif()
 
+# Vulkan headers and loader, and glslc to compile the shaders (Vulkan SDK
+# on Windows)
+find_package(Vulkan 1.3 REQUIRED COMPONENTS glslc)
+
 if(UNIX)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -no-pie -Wall -pthread")
 
@@ -77,3 +81,28 @@ add_subdirectory( ../box2d ${CMAKE_CURRENT_BINARY_DIR}/box2d )
 # List the directories in the order they are to be built
 add_subdirectory( ../library ${CMAKE_CURRENT_BINARY_DIR}/library )
 add_subdirectory( source )
+
+# Compile each GLSL shader in data/shaders to SPIR-V beside it, as
+# name.stage.spv. A shader rebuilds when it or a file it includes changes:
+# glslc writes the includes to a depfile.
+set(SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/data/shaders)
+file(GLOB SHADER_SOURCES CONFIGURE_DEPENDS
+    ${SHADER_DIR}/*.vert
+    ${SHADER_DIR}/*.frag
+    ${SHADER_DIR}/*.comp )
+set(SHADER_BINARIES)
+foreach(SHADER ${SHADER_SOURCES})
+    get_filename_component(SHADER_NAME ${SHADER} NAME)
+    set(SHADER_SPV ${SHADER}.spv)
+    set(SHADER_DEP ${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.d)
+    add_custom_command(
+        OUTPUT ${SHADER_SPV}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/shaders
+        COMMAND ${Vulkan_GLSLC_EXECUTABLE} --target-env=vulkan1.3 -MD -MF ${SHADER_DEP} -o ${SHADER_SPV} ${SHADER}
+        DEPENDS ${SHADER}
+        DEPFILE ${SHADER_DEP}
+        COMMENT "Compiling shader ${SHADER_NAME}" )
+    list(APPEND SHADER_BINARIES ${SHADER_SPV})
+endforeach()
+add_custom_target(shaders ALL DEPENDS ${SHADER_BINARIES})
+add_dependencies(gametemplate shaders)
