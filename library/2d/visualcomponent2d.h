@@ -16,7 +16,6 @@
 #include <common/color.h>
 #include <common/point.h>
 #include <common/defs.h>
-#include <softwareRender/renderdefs.h>
 #include <vulkan/vulkandefs.h>
 
 // Forward declaration(s)
@@ -74,9 +73,6 @@ public:
 
     // Get the index count
     int getIndexCount() const;
-
-    // Get the shader function
-    FragmentShaderFunc getShader() const;
 
     // Get the blend mode
     EBlendMode getBlendMode() const;

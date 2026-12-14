@@ -7,7 +7,8 @@
 #ifndef __light_defs_h__
 #define __light_defs_h__
 
-// Define one of these to select shading model
+// Define one of these to select the 3D shaders' shading model: Gouraud
+// lights each vertex, Phong each pixel
 #define LIGHTING_GOURAUD
 //#define LIGHTING_PHONG
 

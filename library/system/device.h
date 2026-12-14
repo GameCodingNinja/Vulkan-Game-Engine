@@ -1,9 +1,8 @@
 
 //
 //  FILE:  device.h
-//  DESC:  Class used for window management. Owns the window, starts
-//         Vulkan for it, and owns the CPU frame the software renderer
-//         draws 3D into until the Vulkan renderer draws 3D.
+//  DESC:  Class used for window management. Owns the window and starts
+//         Vulkan for it.
 //
 
 #ifndef __device_h__
@@ -21,7 +20,6 @@
 
 // Forward declaration(s)
 class IWindow;
-class CVulkanFrameBuffer;
 
 class CDevice
 {
@@ -34,7 +32,7 @@ public:
         return device;
     }
 
-    // Create the window, Vulkan, and the frame buffer
+    // Create the window and Vulkan
     void Create();
 
     // Show/Hide the Window
@@ -68,9 +66,6 @@ private:
 
     // The window we'll be rendering to
     std::unique_ptr<IWindow> m_upWindow;
-
-    // The CPU frame the software renderer draws 3D into. Nothing shows it.
-    std::unique_ptr<CVulkanFrameBuffer> m_upFrameBuffer;
 
 };
 

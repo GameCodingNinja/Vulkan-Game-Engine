@@ -34,11 +34,6 @@ CTextureMgr::CTextureMgr()
 //
 CTextureMgr::~CTextureMgr()
 {
-    for( auto & mapMapIter : m_textureMapMap )
-        for( auto & mapIter : mapMapIter.second )
-            if( mapIter.second.m_pData != nullptr )
-                stbi_image_free( mapIter.second.m_pData );
-
 }
 
 
@@ -79,11 +74,12 @@ const CTexture & CTextureMgr::load( const std::string & group, const std::string
             pData[idx + 2] = tmp;
         }
 
+        // Upload it to the GPU's texture array. Nothing reads the pixels
+        // after that.
         texture.m_pData = pData;
-
-        // Upload it to the GPU's texture array. The software renderer still
-        // reads the pixels for 3D until the Vulkan renderer draws 3D.
         CVulkanRender::Instance().createTexture( texture );
+        stbi_image_free( pData );
+        texture.m_pData = nullptr;
 
         // Insert the new texture info
         mapIter = mapMapIter->second.insert( std::make_pair(filePath, texture) ).first;
@@ -105,12 +101,7 @@ void CTextureMgr::deleteTextureGroup( const std::string & group )
     {
         // Free all the texture data in this group
         for( auto & mapIter : mapMapIter->second )
-        {
             CVulkanRender::Instance().deleteTexture( mapIter.second );
-
-            if( mapIter.second.m_pData != nullptr )
-                stbi_image_free( mapIter.second.m_pData );
-        }
 
         // Erase this group
         m_textureMapMap.erase( mapMapIter );

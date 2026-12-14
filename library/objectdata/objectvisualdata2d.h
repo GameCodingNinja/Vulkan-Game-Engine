@@ -19,7 +19,7 @@
 #include <common/defs.h>
 #include <common/scaledframe.h>
 #include <utilities/xmlParser.h>
-#include <softwareRender/renderdefs.h>
+#include <common/vertex.h>
 #include <vulkan/vulkandefs.h>
 
 // Forward Declarations
@@ -66,9 +66,6 @@ public:
 
     // Get the frame count
     uint getFrameCount() const;
-
-    // Get the shader function (nullptr = use default)
-    FragmentShaderFunc getShader() const;
 
     // Get the blend mode the <shader name> picks
     EBlendMode getBlendMode() const;
@@ -123,9 +120,6 @@ private:
 
     // Scaled frame
     CScaledFrame m_scaledFrame;
-
-    // Fragment shader function pointer (nullptr = use default built-in)
-    FragmentShaderFunc m_shader;
 
     // The blend mode the <shader name> picks
     EBlendMode m_blendMode;

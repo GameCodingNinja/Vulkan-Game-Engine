@@ -60,10 +60,10 @@ layout(std430, set = 1, binding = 2) readonly buffer SLights
     SLight lights[];
 };
 
-// The light reaching a surface, clamped to 1, as CSoftwareRender's
-// computeVertexLighting(): ambient, then N.L diffuse and reflected
-// specular for the rest, faded linearly to 0 at the radius and, for spot
-// lights, between the inner and outer cones. Positions are world space.
+// The light reaching a surface, clamped to 1: ambient, then N.L diffuse
+// and reflected specular for the rest, faded linearly to 0 at the radius
+// and, for spot lights, between the inner and outer cones. Positions are
+// world space.
 vec3 computeLighting( vec3 normal, vec3 worldPos, vec3 eyePos, uint lightOffset, uint lightCount )
 {
     vec3 lit = vec3( 0.0 );

@@ -27,9 +27,9 @@ project that uses it. Follow them before any other guidance.
 ## Project Overview
 This directory is the shared C++26 engine library for the game template in
 `../gameTemplate/`. It renders with Vulkan 1.3 and no other graphics API. The
-move from the software rasterizer follows `../gameTemplate/vulkan_plan.md`:
-2D and 3D draw on the GPU (see Vulkan below). The software rasterizer has
-no draw callers left and goes in the plan's Phase 5.
+move from the software rasterizer, which this engine started with, followed
+`../gameTemplate/vulkan_plan.md`: 2D and 3D draw on the GPU (see Vulkan
+below).
 
 Every rule in this file also applies to any project that uses this library,
 including work done only in that project's own files.
@@ -54,8 +54,6 @@ deliberately differs from them.
 - `vulkan/` contains the Vulkan device (instance, GPU, queue, memory,
   swapchain, attachments, frames in flight) and the renderer (pipelines,
   textures, meshes, 2D and 3D draws, lights). See Vulkan below.
-- `softwareRender/` contains the software rasterizer and its hot pixel loops.
-  Nothing draws with it; it goes in Phase 5.
 - `common/` contains shared math, geometry, camera, lighting, and render types.
 - `sprite/`, `node/`, and `objectdata/` implement scene composition and reusable
   object creation data.
@@ -546,14 +544,17 @@ deliberately differs from them.
 
 ## Performance Rules (MUST Follow)
 
-These rules apply to all rasterizer and hot pixel-processing loops:
+These rules apply to the CPU's hot loops: the sound mixer, `render2D()`'s
+vertex transforms, and other per-frame work over many items. Drawing
+itself belongs to the GPU; the CPU's job per draw is to stay small.
 
 1. Use bit shifts instead of division for power-of-two operations.
 2. Minimize branching and memory access in inner loops.
 3. Use threading and SSE intrinsics for performance-critical paths.
-4. Prefer `__m128`/`__m128i` and `_mm_*` intrinsics in pixel-processing code.
+4. Prefer `__m128`/`__m128i` and `_mm_*` intrinsics in sample-processing code.
 5. Keep inner loops tight: avoid function calls, virtual dispatch, and heap
-   allocation.
+   allocation. The renderer's frame lists keep their capacity between
+   frames, so a frame allocates nothing once they've grown.
 
 ## 2D Rendering
 
@@ -577,9 +578,6 @@ These rules apply to all rasterizer and hot pixel-processing loops:
   instead of a per-draw color.
 - `CVulkanRender::setClipRect()` (window pixels, x2/y2 exclusive) clips 2D
   draws until `clearClipRect()`; it is the fast path for rectangular masks.
-- `CSoftwareRender` (2D, 3D, stencil, `applyAdditiveColor()`) and
-  `CVulkanFrameBuffer` have no draw callers left; they go with the rest of
-  the software renderer in Phase 5.
 - `CCamera::toOrthoCoord()` and `toScreenCoord()` convert between window
   pixels and orthographic coordinates through the aspect-locked display rect.
 - Text: `CFontMgr` loads the fonts in `font.lst` (BMFont `.fnt` + `.png`).
@@ -604,7 +602,7 @@ These rules apply to all rasterizer and hot pixel-processing loops:
   and scale (never the view or projection), and positions, light positions,
   and the camera position for specular are world positions. The formula is
   `computeLighting()` in `../gameTemplate/data/shaders/frame.glsl`, ported
-  from the software renderer: ambient, then N·L diffuse and reflected
+  from the old software renderer: ambient, then N·L diffuse and reflected
   specular, faded linearly to zero at the radius and between the spot
   cones, with the sum clamped to 1. It multiplies the texel (times the
   color with `tintAlphaBlend`).
@@ -726,7 +724,7 @@ These rules apply to all rasterizer and hot pixel-processing loops:
   `CDevice`'s, so they're destroyed first.
 - `CVulkanRender` (`vulkan/vulkanrender.h`) draws 2D and 3D in the order
   they're added. `render2D()` transforms a draw's vertices to clip space on
-  the CPU, as the software renderer did, and appends them to the frame's
+  the CPU and appends them to the frame's
   vertex and index lists; a 2D draw with the last draw's pipeline, stencil
   state, and clip rect extends it, so a frame costs one GPU draw per run.
   `render3D()` adds one draw per mesh. `endFrame()` copies the frame's
@@ -824,10 +822,6 @@ These rules apply to all rasterizer and hot pixel-processing loops:
   `mesh3d.vert` negate Y for Vulkan's clip space. UV y1 is the texture's top row, the
   OBJ loader stores `1 - v`, and data ported from the Vulkan engine (Y down)
   gets its Y values negated.
-- (Software renderer, until Phase 5.) `CTriangleSlope::EST_LEFT` walks to
-  the next vertex index because screen Y is inverted. `render2D()` picks slopes from each triangle's winding;
-  the 3D rasterizer does not, so back faces get a negative span width and are
-  skipped.
 - `perspectiveFovRH`, `perspectiveFovLH`, `orthographicRH`, and
   `orthographicLH` initialize their matrices themselves. Perspective builders
   explicitly set `m_33 = 0`.

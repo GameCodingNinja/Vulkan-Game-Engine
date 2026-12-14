@@ -16,7 +16,6 @@
 #include <utilities/genfunc.h>
 #include <utilities/objmeshloader.h>
 #include <common/defs.h>
-#include <managers/shadermanager.h>
 #include <vulkan/vulkanrender.h>
 
 //
@@ -29,7 +28,6 @@ CObjectVisualData3D::CObjectVisualData3D()
       m_vertexCount(0),
       m_indexCount(0),
       m_vertexScale(1,1,1),
-      m_shader(nullptr),
       m_blendMode(EBlendMode::NO_BLEND),
       m_meshIndex(0)
 {
@@ -111,7 +109,6 @@ void CObjectVisualData3D::loadFromXML( const XMLNode & objectNode )
             const XMLNode meshShaderNode = meshNode.getChildNode( "shader" );
             if( !meshShaderNode.isEmpty() && meshShaderNode.isAttributeSet("name") )
             {
-                m_shader = CShaderMgr::Instance().get( meshShaderNode.getAttribute("name") );
                 m_blendMode = CVulkanRender::getBlendMode( meshShaderNode.getAttribute("name") );
             }
         }
@@ -123,7 +120,6 @@ void CObjectVisualData3D::loadFromXML( const XMLNode & objectNode )
         const XMLNode shaderNode = visualNode.getChildNode("shader");
         if( !shaderNode.isEmpty() && shaderNode.isAttributeSet("name") )
         {
-            m_shader = CShaderMgr::Instance().get( shaderNode.getAttribute("name") );
             m_blendMode = CVulkanRender::getBlendMode( shaderNode.getAttribute("name") );
         }
     }
@@ -171,17 +167,6 @@ void CObjectVisualData3D::createFromData( const std::string & group, CSize<int> 
 
         // A quad has 6 indexes
         m_indexCount = 6;
-
-        // Build unique vert data — all 4 quad verts have unique positions
-        CVertex * pVertBase = (CVertex *)m_pVBO;
-        m_uniqueVerts.resize( m_vertexCount );
-        m_vertToUniqueVec.resize( m_vertexCount );
-
-        for( int i = 0; i < m_vertexCount; ++i )
-        {
-            m_uniqueVerts[i] = &pVertBase[i].vert;
-            m_vertToUniqueVec[i] = i;
-        }
     }
     else if( m_genType == NDefs::EGT_MESH_FILE && !m_meshFile.empty() )
     {
@@ -198,22 +183,6 @@ void CObjectVisualData3D::createFromData( const std::string & group, CSize<int> 
 
         m_pIBO = CVertBufMgr::Instance().createIBO( group, m_meshFile,
             meshLoader.m_indices.data(), sizeof(uint) * m_indexCount );
-
-        // Build unique vertex position pointers into the VBO
-        m_vertToUniqueVec = std::move( meshLoader.m_vertToUniqueVec );
-
-        CVertex * pVertBase = (CVertex *)m_pVBO;
-        m_uniqueVerts.resize( meshLoader.m_uniqueVerts.size() );
-
-        // For each unique position, find the first vertex that maps to it 
-        // and point into the VBO copy
-        for( uint i = 0; i < m_vertToUniqueVec.size(); ++i )
-        {
-            uint uniqueIdx = m_vertToUniqueVec[i];
-            // Only set the pointer once (first vertex with this unique index)
-            if( m_uniqueVerts[uniqueIdx] == nullptr )
-                m_uniqueVerts[uniqueIdx] = &pVertBase[i].vert;
-        }
     }
 
     // The GPU copy, freed with the group by CObjectDataMgr::FreeGroup()
@@ -305,14 +274,6 @@ const CPoint<float> & CObjectVisualData3D::getVertexScale() const
     return m_vertexScale;
 }
 
-//
-//  DESC: Get the shader function
-//
-FragmentShaderFunc CObjectVisualData3D::getShader() const
-{
-    return m_shader;
-}
-
 
 //
 //  DESC: Get the blend mode the <shader name> picks
@@ -329,22 +290,4 @@ EBlendMode CObjectVisualData3D::getBlendMode() const
 uint32_t CObjectVisualData3D::getMeshIndex() const
 {
     return m_meshIndex;
-}
-
-
-//
-//  DESC: Get the unique verts
-//
-const std::vector<CPoint<float>*> & CObjectVisualData3D::getUniqueVerts() const
-{
-    return m_uniqueVerts;
-}
-
-
-//
-//  DESC: Get the vertex to unique position mapping
-//
-const std::vector<uint> & CObjectVisualData3D::getVertToUniqueVec() const
-{
-    return m_vertToUniqueVec;
 }

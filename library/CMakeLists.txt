@@ -8,13 +8,11 @@ set(LIBRARY_SOURCES
     objectdata/objectphysicsdata2d.cpp
     objectdata/objectvisualdata2d.cpp
     objectdata/objectvisualdata3d.cpp
-    softwareRender/softwareRender.cpp
     system/device.cpp
     system/eventqueue.cpp
     system/gamepadmanager.cpp
     system/gamepadmapping.cpp
     system/windowfactory.cpp
-    system/vulkanframebuffer.cpp
     vulkan/vulkandevice.cpp
     vulkan/vulkanrender.cpp
     utilities/xmlparsehelper.cpp
@@ -33,7 +31,6 @@ set(LIBRARY_SOURCES
     managers/managerbase.cpp
     managers/vertexbuffermanager.cpp
     managers/cameramanager.cpp
-    managers/shadermanager.cpp
     managers/lightmanager.cpp
     sprite/sprite.cpp
     collision/collisioncomponent2d.cpp
@@ -148,7 +145,6 @@ endif()
 
 include_directories(
     objectdata
-    softwareRender
     system
     utilities
     managers

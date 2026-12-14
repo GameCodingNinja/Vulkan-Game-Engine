@@ -16,7 +16,6 @@
 #include <common/color.h>
 #include <common/point.h>
 #include <common/defs.h>
-#include <softwareRender/renderdefs.h>
 #include <vulkan/vulkandefs.h>
 
 // Forward declaration(s)
@@ -59,26 +58,8 @@ public:
     // Get the texture
     const CTexture * getTexture() const;
 
-    // Get the VBO
-    float * getVBO() const;
-
-    // Get the IBO
-    uint * getIBO() const;
-
-    // Get the vertex count
-    int getVertexCount() const;
-
     // Get the index count
     int getIndexCount() const;
-
-    // Get the unique verts
-    const std::vector<CPoint<float>*> & getUniqueVerts() const;
-
-    // Get the vertex to unique position mapping
-    const std::vector<uint> & getVertToUniqueVec() const;
-
-    // Get the shader function
-    FragmentShaderFunc getShader() const;
 
     // Get the blend mode
     EBlendMode getBlendMode() const;
@@ -97,31 +78,14 @@ private:
     // Reference to object visual data
     const CObjectVisualData3D & m_visualData;
 
-    // offset variables
-    const int m_vertexBufSize;
-    const int m_uvOffset;
-
     // Loaded texture data
     const CTexture * m_pTexture;
 
     // Color
     CColor<float> m_color;
 
-    // VBO
-    float * m_pVBO;
-
-    // IBO
-    uint * m_pIBO;
-
-    // Vertex count
-    int m_vertexCount;
-
     // Index count
     int m_IndexCount;
-
-    // Unique vertex data for optimized transforms
-    const std::vector<CPoint<float>*> & m_uniqueVerts;
-    const std::vector<uint> & m_vertToUniqueVec;
 
     // Active lights (nullptr = use renderer defaults)
     const std::vector<CLight> * m_pLights;

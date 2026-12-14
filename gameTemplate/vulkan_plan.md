@@ -165,17 +165,20 @@ describe.
   filtering; point, spot, and specular lights light it in Gouraud and
   Phong; MSAA 4 smooths its edges.
 
-### Phase 5: Remove the software renderer
+### Phase 5: Remove the software renderer (done)
 
 - Ask first, then delete `library/softwareRender/`, the framebuffer
-  classes and `IFrameBuffer`, `softshader.h`, the C++ shader parts of
-  `CShaderMgr`, and the software-only paths in the managers.
+  classes and `IFrameBuffer`, `softshader.h`, `CShaderMgr` (it was only
+  the C++ shader registry), and the software-only paths: the 3D unique
+  vertex lists and the CPU texture pixels, now freed after upload.
+  `EStencilMode` moved to `vulkan/vulkandefs.h`.
 - Rewrite the rendering sections of `library/AGENTS.md` (GPU API rule,
   performance rules, 2D Rendering, Lighting, Window Resize) and the
   roadmap.
 - Test: clean Debug and Release builds on Linux (X11 and Wayland),
   AddressSanitizer
-  run, the 1,000-node strategy stress test, validation clean.
+  run, the 1,000-node strategy stress test, validation clean. The stress
+  test was temporary code that replaced 1,000 heads every frame.
 
 Windows: the Win32 code is written alongside the Linux code in each
 phase, but Howard builds and runs it on Windows himself; it is not a

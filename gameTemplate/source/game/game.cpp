@@ -29,7 +29,6 @@
 #include <vulkan/vulkandevice.h>
 #include <vulkan/vulkanrender.h>
 #include <managers/cameramanager.h>
-#include <managers/shadermanager.h>
 #include <managers/actionmanager.h>
 #include <sound/soundmanager.h>
 #include <script/scriptmanager.h>
@@ -40,7 +39,6 @@
 // Game dependencies
 #include "../state/startupstate.h"
 #include "../state/runstate.h"
-#include "softshader.h"
 
 //
 //  DESC: Constructer
@@ -93,17 +91,6 @@ void CGame::Create()
 {
     // Load the settings file
     CSettings::Instance().loadFromXML("data/settings/settings.cfg");
-
-    // Register game-side shaders before any object data is loaded
-    CShaderMgr::Instance().registerShader( "default",         NShader::shaderDefault );
-    CShaderMgr::Instance().registerShader( "colorMod",        NShader::shaderColorMod );
-    CShaderMgr::Instance().registerShader( "alphaTest",       NShader::shaderAlphaTest );
-    CShaderMgr::Instance().registerShader( "colorModulation", NShader::shaderColorModulation );
-    CShaderMgr::Instance().registerShader( "grayscale",       NShader::shaderGrayscale );
-    CShaderMgr::Instance().registerShader( "alphaBlend",      NShader::shaderAlphaBlend );
-    CShaderMgr::Instance().registerShader( "colorAlphaBlend", NShader::shaderColorAlphaBlend );
-    CShaderMgr::Instance().registerShader( "tintAlphaBlend",  NShader::shaderTintAlphaBlend );
-    CShaderMgr::Instance().registerShader( "solidAlphaBlend", NShader::shaderSolidAlphaBlend );
 
     // Load the camera data early because many objects init the default camera in their constructor
     CCameraMgr::Instance().load( "data/objects/camera.lst" );

@@ -20,16 +20,9 @@
 //
 CVisualComponent3d::CVisualComponent3d( const CObjectData3D & objectData )
     : m_visualData( objectData.getVisualData() ),
-      m_vertexBufSize( sizeof(CVertex) ),
-      m_uvOffset( sizeof(CPoint<float>) ),
       m_pTexture( m_visualData.getTexture() ),
       m_color( m_visualData.getColor() ),
-      m_pVBO( m_visualData.getVBO() ),
-      m_pIBO( m_visualData.getIBO() ),
-      m_vertexCount( m_visualData.getVertexCount() ),
       m_IndexCount( m_visualData.getIndexCount() ),
-      m_uniqueVerts( m_visualData.getUniqueVerts() ),
-      m_vertToUniqueVec( m_visualData.getVertToUniqueVec() ),
       m_pLights( nullptr )
 {
 }
@@ -123,31 +116,7 @@ const CTexture * CVisualComponent3d::getTexture() const
 }
 
 
-//
-//  DESC: Get the VBO
-//
-float * CVisualComponent3d::getVBO() const
-{
-    return m_pVBO;
-}
 
-
-//
-//  DESC: Get the IBO
-//
-uint * CVisualComponent3d::getIBO() const
-{
-    return m_pIBO;
-}
-
-
-//
-//  DESC: Get the vertex count
-//
-int CVisualComponent3d::getVertexCount() const
-{
-    return m_vertexCount;
-}
 
 
 //
@@ -159,31 +128,7 @@ int CVisualComponent3d::getIndexCount() const
 }
 
 
-//
-//  DESC: Get the unique verts
-//
-const std::vector<CPoint<float>*> & CVisualComponent3d::getUniqueVerts() const
-{
-    return m_uniqueVerts;
-}
 
-
-//
-//  DESC: Get the vertex to unique position mapping
-//
-const std::vector<uint> & CVisualComponent3d::getVertToUniqueVec() const
-{
-    return m_vertToUniqueVec;
-}
-
-
-//
-//  DESC: Get the shader function
-//
-FragmentShaderFunc CVisualComponent3d::getShader() const
-{
-    return m_visualData.getShader();
-}
 
 
 //

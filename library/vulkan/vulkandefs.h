@@ -20,4 +20,14 @@ enum class EBlendMode : uint8_t
     COUNT
 };
 
+// The stencil mode, picked by an object data <stencil mode>. 2D pipelines
+// come in one of each.
+enum class EStencilMode : uint8_t
+{
+    OFF,
+    WRITE,          // Writes the reference where the texel isn't fully transparent; no color
+    TEST_EQUAL,     // Draws where the stencil equals the reference
+    TEST_NOT_EQUAL  // Draws where it doesn't
+};
+
 #endif

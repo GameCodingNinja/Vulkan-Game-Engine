@@ -20,7 +20,7 @@ public:
     // uv
     CUV<float> uv;
 
-    // Normal (Gouraud: stores lit color/W, Phong: stores normal/W)
+    // Normal
     CPoint<float> norm;
 };
 

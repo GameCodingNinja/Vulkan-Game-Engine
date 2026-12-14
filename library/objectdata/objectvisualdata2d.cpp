@@ -14,7 +14,6 @@
 #include <utilities/exceptionhandling.h>
 #include <utilities/genfunc.h>
 #include <common/defs.h>
-#include <managers/shadermanager.h>
 #include <vulkan/vulkanrender.h>
 #include <managers/spritesheetmanager.h>
 
@@ -32,7 +31,6 @@ CObjectVisualData2D::CObjectVisualData2D()
       m_indexCount(0),
       m_uv(0,0,1,1),
       m_vertexScale(1,1,1),
-      m_shader(nullptr),
       m_blendMode(EBlendMode::NO_BLEND),
       m_stencilMode(EStencilMode::OFF),
       m_stencilRef(0)
@@ -159,7 +157,6 @@ void CObjectVisualData2D::loadFromXML( const XMLNode & objectNode )
         const XMLNode shaderNode = visualNode.getChildNode("shader");
         if( !shaderNode.isEmpty() && shaderNode.isAttributeSet("name") )
         {
-            m_shader = CShaderMgr::Instance().get( shaderNode.getAttribute("name") );
             m_blendMode = CVulkanRender::getBlendMode( shaderNode.getAttribute("name") );
         }
 
@@ -486,14 +483,6 @@ const CPoint<float> & CObjectVisualData2D::getVertexScale() const
     return m_vertexScale;
 }
 
-
-//
-//  DESC: Get the shader function
-//
-FragmentShaderFunc CObjectVisualData2D::getShader() const
-{
-    return m_shader;
-}
 
 
 //

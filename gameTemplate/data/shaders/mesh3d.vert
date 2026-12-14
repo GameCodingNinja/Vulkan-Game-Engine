@@ -29,8 +29,7 @@ void main()
     gl_Position = draw.mvp * vec4( inPos, 1.0 );
     gl_Position.y = -gl_Position.y;
 
-    // The world matrix's rotation and scale, then normalized, as the
-    // software renderer did
+    // The world matrix's rotation and scale, then normalized
     vec3 normal = normalize( mat3( draw.world ) * inNormal );
     vec3 worldPos = (draw.world * vec4( inPos, 1.0 )).xyz;
 

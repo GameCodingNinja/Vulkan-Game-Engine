@@ -1,9 +1,8 @@
 
 //
 //  FILE:  device.cpp
-//  DESC:  Class used for window management. Owns the window, starts
-//         Vulkan for it, and owns the CPU frame the software renderer
-//         draws 3D into until the Vulkan renderer draws 3D.
+//  DESC:  Class used for window management. Owns the window and starts
+//         Vulkan for it.
 //
 
 // Physical component dependency
@@ -17,11 +16,9 @@
 #include <utilities/settings.h>
 #include <utilities/genfunc.h>
 #include <common/size.h>
-#include <softwareRender/softwareRender.h>
 #include <managers/cameramanager.h>
 #include <system/windowfactory.h>
 #include <system/iwindow.h>
-#include <system/vulkanframebuffer.h>
 #include <vulkan/vulkandevice.h>
 #include <vulkan/vulkanrender.h>
 
@@ -40,7 +37,7 @@ CDevice::~CDevice()
 }
 
 //
-//  DESC: Create the window, Vulkan, and the frame buffer
+//  DESC: Create the window and Vulkan
 //
 void CDevice::Create()
 {
@@ -56,10 +53,6 @@ void CDevice::Create()
     CVulkanDevice::Instance().create( *m_upWindow, size );
     CVulkanRender::Instance().init();
     CVulkanRender::Instance().setDisplaySize( size );
-
-    // The software renderer draws 3D into a CPU frame nothing shows
-    m_upFrameBuffer = std::make_unique<CVulkanFrameBuffer>( size.getW(), size.getH() );
-    CSoftwareRender::Instance().setSurface( m_upFrameBuffer.get() );
 
     // Set the full screen
     if( CSettings::Instance().getFullScreen() )
@@ -106,8 +99,8 @@ void CDevice::ChangeResolution( const CSize<float> & size, bool fullscreen )
 
 //
 //  DESC: Get the window sizes the player can pick, smallest first: common
-//        sizes that fit the desktop, and the picked resolution. A software
-//        renderer draws at the window size, so a desktop's display modes
+//        sizes that fit the desktop, and the picked resolution. The
+//        swapchain is made at the window size, so a desktop's display modes
 //        don't apply.
 //
 std::vector< CSize<int> > CDevice::GetScreenResolutions() const
@@ -145,17 +138,13 @@ std::vector< CSize<int> > CDevice::GetScreenResolutions() const
 //
 void CDevice::HandleResolutionChange( int width, int height )
 {
-    // Resize the framebuffer and the swapchain to the new dimensions
-    m_upFrameBuffer->Resize( width, height );
+    // Recreate the swapchain for the new size
     CVulkanDevice::Instance().recreateSwapchain( CSize<int>(width, height) );
     CVulkanRender::Instance().setDisplaySize( CSize<int>(width, height) );
 
     // Update the settings with the new size and recalculate ratios
     CSettings::Instance().setSize( CSize<float>(width, height) );
     CSettings::Instance().calcRatio();
-
-    // Set the software render surface to the resized framebuffer
-    CSoftwareRender::Instance().setSurface( m_upFrameBuffer.get() );
 
     // Rebuild all camera projection matrixes
     CCameraMgr::Instance().rebuildProjectionMatrix();

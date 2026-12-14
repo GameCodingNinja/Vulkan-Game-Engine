@@ -24,7 +24,7 @@ public:
     // Texture size
     CSize<int> m_size;
 
-    // Pointer to texture data (non-owning, freed by CTextureMgr)
+    // BGRA pixels, only while createTexture() uploads them (non-owning)
     uchar * m_pData = nullptr;
 
     // Slot in CVulkanRender's texture array. 0 is the white texture.

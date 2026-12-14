@@ -27,7 +27,6 @@
 #include <mutex>
 
 // Forward declaration(s)
-enum class EStencilMode : uint8_t;
 class CMatrix;
 class CTexture;
 class CCamera;

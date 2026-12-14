@@ -42,8 +42,8 @@ CVulkanRender::CVulkanRender() :
     m_pipeline3DAry{},
     m_scissor{ {0, 0}, {0, 0} }
 {
-    // A 3D draw whose strategy sets no lights gets these, as the software
-    // renderer did: a dim ambient and a directional light into the screen
+    // A 3D draw whose strategy sets no lights gets these: a dim ambient and
+    // a directional light into the screen
     CLight ambient;
     ambient.m_type = ELightType::AMBIENT;
     ambient.m_intensity = 0.2f;
@@ -128,8 +128,7 @@ void CVulkanRender::createDescriptors()
 {
     VkDevice device = CVulkanDevice::Instance().getDevice();
 
-    // 2D: nearest texels from the full-size image, as the software renderer
-    // sampled, so 1:1 art stays exact
+    // 2D: nearest texels from the full-size image, so 1:1 art stays exact
     VkSamplerCreateInfo samplerInfo = {};
     samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
     samplerInfo.magFilter = VK_FILTER_NEAREST;
@@ -291,7 +290,7 @@ void CVulkanRender::createPipelines()
     dynamicState.dynamicStateCount = static_cast<uint32_t>(std::size(dynamicAry));
     dynamicState.pDynamicStates = dynamicAry;
 
-    // 2D draws both windings, as the software renderer did. Front faces are
+    // 2D draws both windings. Front faces are
     // counter-clockwise with Y up; the 3D vertex shader's Y flip keeps that
     // on screen.
     VkPipelineRasterizationStateCreateInfo raster = {};
@@ -393,8 +392,7 @@ void CVulkanRender::createPipelines()
             const EStencilMode stencilMode = static_cast<EStencilMode>(j);
 
             // A mask writes its reference where its texels aren't fully
-            // transparent and draws no color, as the software renderer did.
-            // Tests draw where the stencil does or doesn't match.
+            // transparent and draws no color. Tests draw where the stencil does or doesn't match.
             VkStencilOpState stencilOp = {};
             stencilOp.failOp = VK_STENCIL_OP_KEEP;
             stencilOp.passOp = VK_STENCIL_OP_KEEP;
@@ -428,9 +426,8 @@ void CVulkanRender::createPipelines()
         }
     }
 
-    // 3D: a variant per blend mode. Back faces are culled and nearer pixels
-    // win, as in the software renderer, and every drawn pixel writes its
-    // depth.
+    // 3D: a variant per blend mode. Back faces are culled, nearer pixels
+    // win, and every drawn pixel writes its depth.
     stageAry[0].module = vert3DModule;
     stageAry[1].module = frag3DModule;
     vertexInput.pVertexBindingDescriptions = &binding3D;

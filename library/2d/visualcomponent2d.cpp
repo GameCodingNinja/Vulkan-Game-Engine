@@ -174,14 +174,6 @@ int CVisualComponent2d::getIndexCount() const
 }
 
 
-//
-//  DESC: Get the shader function
-//
-FragmentShaderFunc CVisualComponent2d::getShader() const
-{
-    return m_visualData.getShader();
-}
-
 
 //
 //  DESC: Get the blend mode

@@ -35,8 +35,12 @@
 - **Easing:** `NEasing` curves and `CEasing` in `library/utilities/`,
   bound to AngelScript with the `NEasing::EEasing` enum.
 
-- **Software renderer:** threaded SSE rasterizer for 2D and 3D, with batched
-  2D draws, clip rects, 2D stencil masks, and a global additive color.
+- **Vulkan renderer:** Vulkan 1.3 on the engine's own X11, Wayland, and
+  Windows windows (no SDL), replacing the software rasterizer the engine
+  started with (`vulkan_plan.md`). 2D draws batched sprites, text, menus,
+  clip rects, stencil masks, and fades; 3D draws meshes with Gouraud or
+  Phong lighting. Optional MSAA, VSync from the settings, and textures in
+  a bindless array uploaded from the load thread.
 
 - **Lighting:** ambient, directional, point, and spot lights, with Gouraud
   or Phong shading chosen at compile time.
@@ -76,13 +80,7 @@
 
 ## In progress
 
-- **Vulkan renderer:** replacing the software rasterizer, in the phases of
-  `vulkan_plan.md`. Phases 1 to 4 are done: Vulkan 1.3 runs on the
-  engine's own X11, Wayland, and Windows windows, and everything draws on
-  the GPU: 2D (sprites, text, menus, clip rects, stencil masks, and fades)
-  and 3D (meshes with Gouraud or Phong lighting), with optional MSAA and
-  textures in a bindless array uploaded from the load thread. Removing the
-  software renderer (phase 5) is next.
+- Nothing. Howard tests the Vulkan renderer on Windows.
 
 ## Deferred until needed
 
