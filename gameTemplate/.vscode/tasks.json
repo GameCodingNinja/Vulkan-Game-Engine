@@ -18,15 +18,53 @@
             }
         },
         {
-            "label": "Multi-core Build",
+            "label": "Debug Build",
             "type": "shell",
             "options": {
                 "cwd": "${workspaceRoot}/build"
             },
-            "command": "cmake --build . --parallel -j4",
             "problemMatcher": [],
+            "linux": {
+                "command": "cmake --build . --parallel 10"
+            },
             "windows": {
-                "command": "cmake --build . --config Debug --parallel"
+                "command": "cmake --build . --config Debug --parallel 10"
+            }
+        },
+        {
+            "label": "Release Build",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "problemMatcher": [],
+            "linux": {
+                "command": "cmake --build release --parallel 10"
+            },
+            "windows": {
+                "command": "cmake --build release --config Release --parallel 10"
+            }
+        },
+        {
+            "label": "Debug Build (Raspberry Pi)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}/build"
+            },
+            "problemMatcher": [],
+            "linux": {
+                "command": "cmake --build . --parallel 3"
+            }
+        },
+        {
+            "label": "Release Build (Raspberry Pi)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "problemMatcher": [],
+            "linux": {
+                "command": "cmake --build release --parallel 3"
             }
         },
         {
@@ -47,10 +85,10 @@
             "options": {
                 "cwd": "${workspaceRoot}"
             },
-            "command": "rm -rfd build; mkdir build; cd build; cmake -DCMAKE_BUILD_TYPE=Release ..",
+            "command": "cmake -S . -B release -DCMAKE_BUILD_TYPE=Release",
             "problemMatcher": [],
             "windows": {
-                "command": "if (Test-Path build) { Remove-Item -Recurse -Force build }; cmake -S . -B build"
+                "command": "cmake -S . -B release"
             }
         },
         {
@@ -59,14 +97,14 @@
             "options": {
                 "cwd": "${workspaceRoot}"
             },
-            "command": "rm -rfd build; rm -rfd ${workspaceRoot}/../library/build",
+            "command": "rm -rf build release mingw",
             "problemMatcher": [],
             "windows": {
-                "command": "if (Test-Path build) { Remove-Item -Recurse -Force build }; if (Test-Path ..\\library\\build) { Remove-Item -Recurse -Force ..\\library\\build }"
+                "command": "foreach ($dir in 'build', 'release', 'mingw') { if (Test-Path $dir) { Remove-Item -Recurse -Force $dir } }"
             }
         },
         {
-            "label": "Execute",
+            "label": "Execute (debug)",
             "type": "shell",
             "options": {
                 "cwd": "${workspaceRoot}"
@@ -78,12 +116,24 @@
             }
         },
         {
+            "label": "Execute (Release)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "${workspaceRoot}/release/source/gametemplate",
+            "problemMatcher": [],
+            "windows": {
+                "command": ".\\release\\source\\Release\\gametemplate.exe"
+            }
+        },
+        {
             "label": "Build Windows (MinGW)",
             "type": "shell",
             "options": {
                 "cwd": "${workspaceRoot}"
             },
-            "command": "cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug && cmake --build mingw --parallel",
+            "command": "cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug && cmake --build mingw --parallel 10",
             "problemMatcher": []
         },
         {

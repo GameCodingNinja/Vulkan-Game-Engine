@@ -22,6 +22,7 @@
 #include <iostream>
 #include <algorithm>
 #include <cstring>
+#include <cstdarg>
 #include <atomic>
 
 // Game lib dependencies
@@ -35,6 +36,32 @@
 
 namespace NGenFunc
 {
+
+    //
+    //  DESC: Printf-style formatting into a string. Returns the format
+    //        string itself if it can't be formatted.
+    //
+    std::string detail::format( const char* fmt, ... )
+    {
+        std::va_list args;
+        va_start( args, fmt );
+
+        std::va_list sizeArgs;
+        va_copy( sizeArgs, args );
+        const int size = std::vsnprintf( nullptr, 0, fmt, sizeArgs );
+        va_end( sizeArgs );
+
+        std::string result( fmt );
+        if( size >= 0 )
+        {
+            result.assign( size, '\0' );
+            std::vsnprintf( result.data(), size + 1, fmt, args );
+        }
+
+        va_end( args );
+
+        return result;
+    }
 
     //
     //  DESC: Count the number of occurrences of sub string

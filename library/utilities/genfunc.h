@@ -23,18 +23,17 @@ namespace NGenFunc
         // Pass all other types through unchanged
         template<typename T>
         inline T toFmtArg(T v) { return v; }
+
+        // Format with vsnprintf, out of line so GCC's -Wformat-truncation
+        // doesn't guess at the buffer size
+        std::string format(const char* fmt, ...);
     }
 
     // Printf-style string formatting
     template<typename... Args>
     std::string FormatString(const char* fmt, Args&&... args)
     {
-        int size = std::snprintf(nullptr, 0, fmt, detail::toFmtArg(args)...);
-        if(size < 0) return fmt;
-        std::string result(size + 1, '\0');
-        std::snprintf(&result[0], size + 1, fmt, detail::toFmtArg(args)...);
-        result.resize(size);
-        return result;
+        return detail::format(fmt, detail::toFmtArg(args)...);
     }
 
     // Count the number of occurrences of sub string
