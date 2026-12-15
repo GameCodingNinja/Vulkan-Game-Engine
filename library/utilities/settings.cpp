@@ -24,7 +24,8 @@
 //
 CSettings::CSettings() :
     m_size(1024,768),
-    m_default_size(1024,768),
+    m_deviceSize(1024,768),
+    m_deviceSizeHalf(512,384),
     m_nativeAspectRatio(1024.f/768.f),
     m_resolution(1024,768),
     m_fullScreen(false),
@@ -34,7 +35,6 @@ CSettings::CSettings() :
     m_viewAngle(45.f),
     m_minZdist(5.f),
     m_maxZdist(1000.f),
-    m_projectionType(NDefs::EPT_PERSPECTIVE),
     m_frequency(44100),
     m_soundChannels(2),
     m_chunkSize(1024),
@@ -77,22 +77,19 @@ void CSettings::loadFromXML( const std::string & filePath )
                 if( resolutionNode.isAttributeSet("fullscreen") )
                     m_fullScreen = ( std::strcmp( resolutionNode.getAttribute("fullscreen"), "true" ) == 0 );
             }
-
-            // Get the attributes from the "defaultHeight" node
-            const XMLNode defResNode = displayListNode.getChildNode("defaultHeight");
-            if( !defResNode.isEmpty() )
-            {
-                m_default_size.h = std::atof(defResNode.getAttribute("height"));
-            }
         }
-
-        // Set the native aspect ratio once from the settings file's resolution.
-        // The player's saved resolution doesn't change the 2D layout.
-        m_nativeAspectRatio = m_size.w / m_size.h;
 
         const XMLNode deviceNode = mainNode.getChildNode("device");
         if( !deviceNode.isEmpty() )
         {
+            // The device (2D design) resolution, which sets the native aspect ratio
+            const XMLNode deviceResNode = deviceNode.getChildNode("resolution");
+            if( !deviceResNode.isEmpty() )
+            {
+                m_deviceSize.w = std::atoi(deviceResNode.getAttribute("width"));
+                m_deviceSize.h = std::atoi(deviceResNode.getAttribute("height"));
+            }
+
             // Get the gamepad dead zone default
             const XMLNode joypadNode = deviceNode.getChildNode("joypad");
             if( !joypadNode.isEmpty() && joypadNode.isAttributeSet("stickDeadZone") )
@@ -110,10 +107,6 @@ void CSettings::loadFromXML( const std::string & filePath )
 
                 if( projectionNode.isAttributeSet("view_angle") )
                     m_viewAngle = std::atof(projectionNode.getAttribute("view_angle"));
-
-                if( projectionNode.isAttributeSet("projectType") &&
-                    std::strcmp( projectionNode.getAttribute("projectType"), "orthographic" ) == 0 )
-                    m_projectionType = NDefs::EPT_ORTHOGRAPHIC;
             }
 
             // Convert to radians
@@ -171,6 +164,11 @@ void CSettings::loadFromXML( const std::string & filePath )
             }
         }
 
+        // The native aspect ratio comes only from the device resolution, so the
+        // window size, saved or resized, doesn't change the 2D layout
+        m_nativeAspectRatio = m_deviceSize.w / m_deviceSize.h;
+        m_deviceSizeHalf = m_deviceSize / 2.f;
+
         // The player's choices in the save file replace the defaults above
         CSaveFile::Instance().load();
         loadFromSaveFile();
@@ -217,23 +215,16 @@ void CSettings::calcRatio()
     m_screenAspectRatio.w = m_size.w / m_size.h;
     m_screenAspectRatio.h = m_size.h / m_size.w;
 
-    // NOTE: The default width is based on the current aspect ratio, rounded
-    // to the nearest pixel so 2D art draws 1:1 when the window is the default height
-    m_default_size.w = std::floor((m_screenAspectRatio.w * m_default_size.h) + 0.5f);
-
-    // Get half the size for use with screen boundaries
-    m_default_size_half = m_default_size / 2.f;
-
     // Screen size divided by two
     m_size_half = m_size / 2.f;
 
     // Pre-calculate the aspect ratios for orthographic projection
-    m_orthoAspectRatio.h = m_size.h / m_default_size.h;
-    m_orthoAspectRatio.w = m_size.w / m_default_size.w;
+    m_orthoAspectRatio.h = m_size.h / m_deviceSize.h;
+    m_orthoAspectRatio.w = m_size.w / m_deviceSize.w;
 
     // Ratio for devices (mice) to correctly calculate movement
-    // between the default height and actual height
-    m_deviceRatio = m_default_size.h / m_size.h;
+    // between the device height and actual height
+    m_deviceRatio = m_deviceSize.h / m_size.h;
 }
 
 
@@ -283,19 +274,19 @@ float CSettings::getMaxZdist() const
 }
 
 //
-//  DESC: Get the default size
+//  DESC: Get the device (2D design) size
 //
-const CSize<float> & CSettings::getDefaultSize() const
+const CSize<float> & CSettings::getDeviceSize() const
 {
-    return m_default_size;
+    return m_deviceSize;
 }
 
 //
-//  DESC: Get the default size in half
+//  DESC: Get half the device size
 //
-const CSize<float> & CSettings::getDefaultSizeHalf() const
+const CSize<float> & CSettings::getDeviceSizeHalf() const
 {
-    return m_default_size_half;
+    return m_deviceSizeHalf;
 }
 
 //
@@ -439,14 +430,6 @@ int CSettings::getDialogChannelCount() const
 int CSettings::getEffectChannelCount() const
 {
     return m_effectChannels;
-}
-
-//
-//  DESC: Get the projection type
-//
-NDefs::EProjectionType CSettings::getProjectionType() const
-{
-    return m_projectionType;
 }
 
 //

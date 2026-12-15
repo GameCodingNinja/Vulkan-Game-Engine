@@ -847,8 +847,12 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   window. `CVulkanRender` derives `m_halfDisplay` and `m_displayOffset`
   from `CSettings::getNativeAspectRatio()`. Extra framebuffer space remains
   black after the clear.
-- Startup resolution establishes `CSettings::m_nativeAspectRatio`; resizing
-  must not change it.
+- `settings.cfg` `<device><resolution>` is the 2D design size
+  (`CSettings::getDeviceSize()`, as the JavaScript engine's device
+  resolution) and alone sets `CSettings::m_nativeAspectRatio`. Cameras
+  project and ortho culling tests against it. `<display><resolution>` is
+  only the starting window size; resizing, or a saved size, must not
+  change the design size or the aspect ratio.
 - +Y is up in 2D and 3D, as in the JavaScript engine. `render2D()` and
   `mesh3d.vert` negate Y for Vulkan's clip space. UV y1 is the texture's top row, the
   OBJ loader stores `1 - v`, and data ported from the Vulkan engine (Y down)
@@ -982,7 +986,7 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   write player choices back to it. `CSaveFile` holds them in
   `data/saves/save.xml`, which works on every platform.
   `CSettings::loadFromXML()` reads it after `settings.cfg`; the native aspect
-  ratio still comes from `settings.cfg`. Resolution is the windowed size
+  ratio still comes from `settings.cfg`'s device resolution. Resolution is the windowed size
   (`getResolution()`); full screen fills the desktop. A save file of another
   version starts over.
 

@@ -97,7 +97,7 @@
         <control name="settings_dead_zone_slider" controlType="slider" defaultState="inactive" mouseSelectDown="true">
             <filePath file="data/objects/2d/menu/control/deadzone_slider.ctrl"/>
             <position x="0" y="-35" z="0"/>
-            <settings orientation="HORZ" minValue="0" maxValue="30" defValue="0" incValue="1" displayValueAsInt="true"/>
+            <settings orientation="HORZ" minValue="0" maxValue="70" defValue="0" incValue="1" displayValueAsInt="true"/>
             <fontStringList>
                 <string text="GPad Deadzone: %d%%"/>
             </fontStringList>

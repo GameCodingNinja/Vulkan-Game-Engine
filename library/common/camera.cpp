@@ -26,8 +26,8 @@ CCamera::CCamera() :
     m_angle(CSettings::Instance().getViewAngle()),
     m_minZDist(CSettings::Instance().getMinZdist()),
     m_maxZDist(CSettings::Instance().getMaxZdist()),
-    m_projWidth(CSettings::Instance().getDefaultSize().w),
-    m_projHeight(CSettings::Instance().getDefaultSize().h),
+    m_projWidth(CSettings::Instance().getDeviceSize().w),
+    m_projHeight(CSettings::Instance().getDeviceSize().h),
     m_cullType(CULL_NULL)
 {
     init();
@@ -38,8 +38,8 @@ CCamera::CCamera( const XMLNode & xmlNode ) :
     m_angle(CSettings::Instance().getViewAngle()),
     m_minZDist(CSettings::Instance().getMinZdist()),
     m_maxZDist(CSettings::Instance().getMaxZdist()),
-    m_projWidth(CSettings::Instance().getDefaultSize().w),
-    m_projHeight(CSettings::Instance().getDefaultSize().h),
+    m_projWidth(CSettings::Instance().getDeviceSize().w),
+    m_projHeight(CSettings::Instance().getDeviceSize().h),
     m_cullType(CULL_NULL)
 {
     loadFromXML( xmlNode );
@@ -51,8 +51,8 @@ CCamera::CCamera( float minZDist, float maxZDist ) :
     m_angle(0),
     m_minZDist(minZDist),
     m_maxZDist(maxZDist),
-    m_projWidth(CSettings::Instance().getDefaultSize().w),
-    m_projHeight(CSettings::Instance().getDefaultSize().h),
+    m_projWidth(CSettings::Instance().getDeviceSize().w),
+    m_projHeight(CSettings::Instance().getDeviceSize().h),
     m_cullType(CULL_NULL)
 {
     init();
@@ -63,8 +63,8 @@ CCamera::CCamera( float angle, float minZDist, float maxZDist ) :
     m_angle(angle),
     m_minZDist(minZDist),
     m_maxZDist(maxZDist),
-    m_projWidth(CSettings::Instance().getDefaultSize().w),
-    m_projHeight(CSettings::Instance().getDefaultSize().h),
+    m_projWidth(CSettings::Instance().getDeviceSize().w),
+    m_projHeight(CSettings::Instance().getDeviceSize().h),
     m_cullType(CULL_NULL)
 {
     init();
@@ -328,16 +328,16 @@ NDefs::EProjectionType CCamera::getProjectionType() const
 //
 bool CCamera::inView( const CPoint<float> & transPos, float radius ) const
 {
-    const CSize<float> & defSizeHalf = CSettings::Instance().getDefaultSizeHalf();
+    const CSize<float> & deviceSizeHalf = CSettings::Instance().getDeviceSizeHalf();
 
     if( m_projType == NDefs::EPT_ORTHOGRAPHIC )
     {
         // Check the right and left sides of the screen
-        if( std::abs(-getTransPos().x - (m_scale.x * transPos.x)) > (defSizeHalf.w + (m_scale.x * radius)) )
+        if( std::abs(-getTransPos().x - (m_scale.x * transPos.x)) > (deviceSizeHalf.w + (m_scale.x * radius)) )
             return false;
 
         // Check the top and bottom sides of the screen
-        if( std::abs(-getTransPos().y - (m_scale.y * transPos.y)) > (defSizeHalf.h + (m_scale.y * radius)) )
+        if( std::abs(-getTransPos().y - (m_scale.y * transPos.y)) > (deviceSizeHalf.h + (m_scale.y * radius)) )
             return false;
     }
     else
@@ -362,11 +362,11 @@ bool CCamera::inView( const CPoint<float> & transPos, float radius ) const
 //
 bool CCamera::inViewY( const CPoint<float> & transPos, float radius ) const
 {
-    const CSize<float> & defSizeHalf = CSettings::Instance().getDefaultSizeHalf();
+    const CSize<float> & deviceSizeHalf = CSettings::Instance().getDeviceSizeHalf();
 
     if( m_projType == NDefs::EPT_ORTHOGRAPHIC )
     {
-        if( std::abs(-getTransPos().y - (m_scale.y * transPos.y)) > (defSizeHalf.h + (m_scale.y * radius)) )
+        if( std::abs(-getTransPos().y - (m_scale.y * transPos.y)) > (deviceSizeHalf.h + (m_scale.y * radius)) )
             return false;
     }
     else
@@ -383,11 +383,11 @@ bool CCamera::inViewY( const CPoint<float> & transPos, float radius ) const
 //
 bool CCamera::inViewX( const CPoint<float> & transPos, float radius ) const
 {
-    const CSize<float> & defSizeHalf = CSettings::Instance().getDefaultSizeHalf();
+    const CSize<float> & deviceSizeHalf = CSettings::Instance().getDeviceSizeHalf();
 
     if( m_projType == NDefs::EPT_ORTHOGRAPHIC )
     {
-        if( std::abs(-getTransPos().x - (m_scale.x * transPos.x)) > (defSizeHalf.w + (m_scale.x * radius)) )
+        if( std::abs(-getTransPos().x - (m_scale.x * transPos.x)) > (deviceSizeHalf.w + (m_scale.x * radius)) )
             return false;
     }
     else

@@ -38,8 +38,10 @@ public:
     // Get game window size
     const CSize<float> & getSize() const;
     const CSize<float> & getSizeHalf() const;
-    const CSize<float> & getDefaultSize() const;
-    const CSize<float> & getDefaultSizeHalf() const;
+
+    // Get the device (2D design) size from settings.cfg, which sets the native aspect ratio
+    const CSize<float> & getDeviceSize() const;
+    const CSize<float> & getDeviceSizeHalf() const;
     void setSize( const CSize<float> & size );
 
     // Get the view angle
@@ -50,9 +52,6 @@ public:
 
     // Get the maximum z distance
     float getMaxZdist() const;
-
-    // Get the projection type
-    NDefs::EProjectionType getProjectionType() const;
 
     // Height and width screen ratio for orthographic objects
     const CSize<float> & getOrthoAspectRatio() const;
@@ -118,8 +117,10 @@ private:
     // with and height of game window
     CSize<float> m_size;
     CSize<float> m_size_half;
-    CSize<float> m_default_size;
-    CSize<float> m_default_size_half;
+
+    // Device (2D design) size and half of it
+    CSize<float> m_deviceSize;
+    CSize<float> m_deviceSizeHalf;
 
     // Height and width screen ratio for perspective projection
     CSize<float> m_screenAspectRatio;
@@ -128,10 +129,10 @@ private:
     CSize<float> m_orthoAspectRatio;
 
     // Ratio for devices (mice) to correctly calculate movement
-    // between the default height and actual height
+    // between the device height and actual height
     float m_deviceRatio;
 
-    // Native aspect ratio (w/h) from startup resolution — never changes
+    // Native aspect ratio (w/h) from the device resolution — never changes
     float m_nativeAspectRatio;
 
     // The windowed size the player picked
@@ -157,9 +158,6 @@ private:
 
     // maximum Z distance
     float m_maxZdist;
-
-    // The projection type
-    NDefs::EProjectionType m_projectionType;
 
     // Sound device settings
     int m_frequency;
