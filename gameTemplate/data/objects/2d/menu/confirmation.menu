@@ -52,6 +52,7 @@
             <scriptList>
                 <script active="Control_OnActive"/>
                 <script select="Control_OnSelect"/>
+                <script execute="ConfirmYesBtn_execute"/>
             </scriptList>
         </control>
 

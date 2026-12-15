@@ -19,7 +19,7 @@
     <objectList>
 
         <object name="pause_menu_bg">
-            <size width="355" height="395"/>
+            <size width="355" height="375"/>
         </object>
 
         <object name="settings_menu_bg">

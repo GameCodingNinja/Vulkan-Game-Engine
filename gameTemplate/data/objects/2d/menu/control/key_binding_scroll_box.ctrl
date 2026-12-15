@@ -249,10 +249,11 @@
             <fontStringList>
                 <string text="Reset To Default"/>
             </fontStringList>
+            <action actionType="to_menu" executionAction="confirmation_menu"/>
             <scriptList>
                 <script active="Control_OnActive"/>
                 <script select="Control_OnSelect"/>
-                <script execute="KeyBindBtn_reset"/>
+                <script execute="ConfirmBtn_execute"/>
             </scriptList>
         </control>
 

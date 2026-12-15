@@ -13,7 +13,7 @@
         <!-- Pause Label -->
         <control controlType="label" defaultState="inactive">
             <filePath file="data/objects/2d/menu/control/menu_label.ctrl"/>
-            <position x="0" y="150" z="0"/>
+            <position x="0" y="135" z="0"/>
             <fontStringList>
                 <string text="Pause"/>
             </fontStringList>
@@ -26,7 +26,7 @@
         <!-- mouse-only close Button -->
         <control name="close_btn" controlType="button" defaultState="inactive" mouseOnlyCtrl="true">
             <filePath file="data/objects/2d/menu/control/close_button.ctrl"/>
-            <position x="140" y="160" z="0"/>
+            <position x="140" y="135" z="0"/>
             <fontStringList>
                 <string text="x"/>
             </fontStringList>
@@ -46,7 +46,7 @@
         <!-- Resume Button -->
         <control name="resume_btn" controlType="button" defaultState="inactive">
             <filePath file="data/objects/2d/menu/control/button_275x55.ctrl"/>
-            <position x="0" y="90" z="0"/>
+            <position x="0" y="65" z="0"/>
             <fontStringList>
                 <string text="Resume"/>
             </fontStringList>
@@ -64,7 +64,7 @@
         <!-- Settings Button -->
         <control name="settings_btn" controlType="button" defaultState="inactive">
             <filePath file="data/objects/2d/menu/control/button_275x55.ctrl"/>
-            <position x="0" y="35" z="0"/>
+            <position x="0" y="5" z="0"/>
             <fontStringList>
                 <string text="Settings"/>
             </fontStringList>
@@ -82,7 +82,7 @@
         <!-- Key Bindings Button -->
         <control name="key_binding_btn" controlType="button" defaultState="inactive">
             <filePath file="data/objects/2d/menu/control/button_275x55.ctrl"/>
-            <position x="0" y="-20" z="0"/>
+            <position x="0" y="-55" z="0"/>
             <fontStringList>
                 <string text="Key Bindings"/>
             </fontStringList>
@@ -100,7 +100,7 @@
         <!-- Exit Game Button -->
         <control name="exit_btn" faction="decision_btn" controlType="button" defaultState="inactive">
             <filePath file="data/objects/2d/menu/control/button_275x55.ctrl"/>
-            <position x="0" y="-75" z="0"/>
+            <position x="0" y="-120" z="0"/>
             <fontStringList>
                 <string text="Exit Game"/>
             </fontStringList>

@@ -101,7 +101,7 @@ rasterizer with the Vulkan renderer.
   ```bash
   cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug
   cmake --build mingw
-  WINEPREFIX=$PWD/mingw/wineprefix WINEPATH='Z:\usr\x86_64-w64-mingw32\bin' \
+  WINEPREFIX=$HOME/.local/share/wineprefixes/gametemplate WINEPATH='Z:\usr\x86_64-w64-mingw32\bin' \
       "$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine" \
       mingw/source/gametemplate.exe
   ```

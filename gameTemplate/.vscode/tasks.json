@@ -92,7 +92,7 @@
             "options": {
                 "cwd": "${workspaceRoot}",
                 "env": {
-                    "WINEPREFIX": "${workspaceRoot}/mingw/wineprefix",
+                    "WINEPREFIX": "${env:HOME}/.local/share/wineprefixes/gametemplate",
                     "WINEPATH": "Z:\\usr\\x86_64-w64-mingw32\\bin"
                 }
             },

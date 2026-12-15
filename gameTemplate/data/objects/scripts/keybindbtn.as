@@ -102,7 +102,8 @@ void KeyBindBtn_bindButtonPress( uiControl & control, uint type, int deviceId, i
 }
 
 //
-//  Handle resettings of key bind buttons
+//  Handle resettings of key bind buttons, run by the confirmation
+//  menu's yes button after its back action
 //
 void KeyBindBtn_reset( uiControl & control )
 {
@@ -122,7 +123,4 @@ void KeyBindBtn_reset( uiControl & control )
         if( scrollCtrl.getFaction() == "key_binding_btn" )
             KeyBindBtn_init( scrollCtrl );
     }
-
-    // Dispatch the message to reactivate the menu
-    DispatchEvent( NMenuEvent::REACTIVATE );
 }

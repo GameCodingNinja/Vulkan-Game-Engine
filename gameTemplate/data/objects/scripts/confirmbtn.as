@@ -31,8 +31,24 @@ void ConfirmBtn_execute( uiControl & control )
         conformationMsg = "Are you sure you\nwant to go back to\nthe main menu?";
         executionAction = "title_screen_state";
     }
+    else if( control.getName() == "Key_Binding_reset_btn" )
+    {
+        actionType = "back";
+        conformationMsg = "Are you sure you want\nto reset keybinding back\nto the default settings?";
+        executionAction = "keybind_reset";
+    }
     
     yesBtn.setActionType( actionType );
     yesBtn.setExecutionAction( executionAction );
     msgLbl.createFontString( conformationMsg );
+}
+
+//
+//  Execution script for the confirmation menu's yes button,
+//  run after its action
+//
+void ConfirmYesBtn_execute( uiControl & control )
+{
+    if( control.getExecutionAction() == "keybind_reset" )
+        KeyBindBtn_reset( control );
 }
