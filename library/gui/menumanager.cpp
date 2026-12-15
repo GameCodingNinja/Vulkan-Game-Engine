@@ -79,6 +79,8 @@ void CMenuMgr::loadMenuAction( const std::string & filePath )
         {"tabRight",     &m_tabRight}
     };
 
+    uint64_t menuMask = 0;
+
     for( const auto & action : actionAry )
     {
         const XMLNode actionNode = xmlNode.getChildNode( action.first );
@@ -91,7 +93,12 @@ void CMenuMgr::loadMenuAction( const std::string & filePath )
         }
 
         *action.second = CActionMgr::Instance().getActionId( pText );
+        menuMask |= (uint64_t)1 << *action.second;
     }
+
+    // Toggle and escape are checked on every input; the other menu actions only while a menu is open
+    CActionMgr::Instance().setActionGroups(
+        menuMask, ((uint64_t)1 << m_toggleAction) | ((uint64_t)1 << m_escapeAction) );
 
     const XMLNode treeNode = xmlNode.getChildNode( "defaultTree" );
     if( !treeNode.isEmpty() && (treeNode.getText() != nullptr) )

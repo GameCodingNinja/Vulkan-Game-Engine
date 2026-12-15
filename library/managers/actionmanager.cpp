@@ -44,6 +44,8 @@ namespace
 CActionMgr::CActionMgr()
     : m_actionMask(0),
       m_actionPress(NDefs::EAP_IDLE),
+      m_menuActionMask(0),
+      m_exclusiveActionMask(0),
       m_lastDeviceUsed(NDefs::DEVICE_NULL),
       m_allowAction(true)
 {
@@ -640,13 +642,54 @@ std::string CActionMgr::getDeviceActionStr( NDefs::EDeviceId deviceId, const std
 
 
 //
-//  DESC: Bind a key or button to a player visible action. Binding the key
-//        it already has unbinds it ("---"). Returns the new name, or empty
-//        when the action can't be changed or the key has no name.
+//  DESC: Set the action groups, one bit per action ID. Menu actions are only
+//        checked while a menu is open, so they may share keys with gameplay
+//        actions. Exclusive actions (menu toggle and escape) are checked on
+//        every input, so they share keys with nothing.
 //
-std::string CActionMgr::resetAction( NDefs::EDeviceId deviceId, const std::string & actionName, int keyCode, bool & configurable )
+void CActionMgr::setActionGroups( uint64_t menuMask, uint64_t exclusiveMask )
+{
+    m_exclusiveActionMask = exclusiveMask;
+    m_menuActionMask = menuMask & ~exclusiveMask;
+}
+
+
+//
+//  DESC: Get the actions an action can't share a key with: every action for
+//        an exclusive one, else its own group and the exclusive actions
+//
+uint64_t CActionMgr::getConflictMask( int actionId ) const
+{
+    const uint64_t bit = (uint64_t)1 << actionId;
+    uint64_t mask = ~(uint64_t)0;
+
+    if( (m_exclusiveActionMask & bit) == 0 )
+    {
+        if( (m_menuActionMask & bit) != 0 )
+            mask = m_menuActionMask | m_exclusiveActionMask;
+        else
+            mask = ~m_menuActionMask;
+    }
+
+    return mask;
+}
+
+
+//
+//  DESC: Bind a key or button to a player visible action. Binding the key
+//        it already has unbinds it ("---"). An action of the same group
+//        whose configurable key this is loses it ("---"), and unboundAction
+//        names it; it's a move, not a swap. A key the action still can't
+//        share (an exclusive action's key in another group, or a hidden
+//        binding in the same group) is refused like a fixed binding.
+//        Returns the new name, or empty when the action can't be changed,
+//        the key is refused, or the key has no name.
+//
+std::string CActionMgr::resetAction( NDefs::EDeviceId deviceId, const std::string & actionName, int keyCode,
+                                     std::string & unboundAction, bool & configurable )
 {
     std::string componentId;
+    unboundAction.clear();
     configurable = false;
 
     SBinding * pBinding = findVisibleBinding( deviceId, actionName );
@@ -657,10 +700,56 @@ std::string CActionMgr::resetAction( NDefs::EDeviceId deviceId, const std::strin
         const std::string & keyName = getKeyName( deviceId, keyCode );
         if( configurable && !keyName.empty() )
         {
-            componentId = (keyName == pBinding->componentId) ? UNBOUND_KEYCODE_STR_ID : keyName;
-            pBinding->componentId = componentId;
+            SDevice & device = m_deviceAry[deviceId];
+            SBinding * pOwner = nullptr;
+            bool refused = false;
 
-            rebuildActionMasks( m_deviceAry[deviceId] );
+            if( keyName == pBinding->componentId )
+            {
+                componentId = UNBOUND_KEYCODE_STR_ID;
+            }
+            else
+            {
+                componentId = keyName;
+
+                // The action of the same group whose configurable key this is
+                const uint64_t bit = (uint64_t)1 << pBinding->actionId;
+                const uint64_t groupMask = getConflictMask( pBinding->actionId ) & ~m_exclusiveActionMask;
+                const uint64_t sameGroupMask = ((m_exclusiveActionMask & bit) != 0) ? m_exclusiveActionMask : groupMask;
+
+                for( auto & binding : device.bindingVec )
+                {
+                    if( (pOwner == nullptr) && binding.visible && binding.configurable &&
+                        (binding.actionId != pBinding->actionId) && (binding.componentId == keyName) &&
+                        ((sameGroupMask & ((uint64_t)1 << binding.actionId)) != 0) )
+                        pOwner = &binding;
+                }
+
+                // Any other action on the key that can't share it refuses the key
+                uint64_t otherMask = getActionMask( device, keyCode ) & ~bit;
+                if( pOwner != nullptr )
+                    otherMask &= ~((uint64_t)1 << pOwner->actionId);
+
+                refused = ((otherMask & getConflictMask( pBinding->actionId )) != 0);
+            }
+
+            if( refused )
+            {
+                componentId.clear();
+                configurable = false;
+            }
+            else
+            {
+                pBinding->componentId = componentId;
+
+                if( pOwner != nullptr )
+                {
+                    pOwner->componentId = UNBOUND_KEYCODE_STR_ID;
+                    unboundAction = m_actionNameVec[pOwner->actionId];
+                }
+
+                rebuildActionMasks( device );
+            }
         }
     }
 

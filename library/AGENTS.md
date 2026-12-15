@@ -680,6 +680,20 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   `resetKeyBindingsToDefault()` saves its reset. Only configurable player
   visible bindings go in the save file, and `loadFromFile()` copies them back
   onto the mapping, so mapping file changes still load.
+- Actions are in three groups, as in the JavaScript engine: exclusive
+  (menu toggle and escape, checked on every input), menu (the other
+  `menu_action.lst` actions, checked only while a menu is open), and
+  gameplay (the rest). `CMenuMgr::loadMenuAction()` sets them with
+  `CActionMgr::setActionGroups()`. A menu and a gameplay action may share
+  a key (gamepad A for menu select and shoot), but two actions of one
+  group can't: binding an action to the configurable key of another action
+  of its group on the same device moves the key, and the other action
+  becomes `---` (a move, not a swap). `resetAction()` names it in its
+  `unboundAction` out parameter, and `keybindbtn.as` redraws that row's
+  label. A key an exclusive action would share with another group, or that
+  another action of the group has as a hidden binding (ARROW UP for
+  `menu_up`), is refused: `resetAction()` returns empty with
+  `configurable` false and nothing changes.
 
 ## Vulkan
 

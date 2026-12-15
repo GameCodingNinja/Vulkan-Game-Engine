@@ -81,9 +81,15 @@ public:
     // Get the key or button name bound to a player visible action, and whether the player can change it
     std::string getDeviceActionStr( NDefs::EDeviceId deviceId, const std::string & actionName, bool & configurable ) const;
 
+    // Set the action groups, one bit per action ID: menu actions, and exclusive actions (checked on
+    // every input). Every other action is a gameplay action. Two actions of one group can't share a key.
+    void setActionGroups( uint64_t menuMask, uint64_t exclusiveMask );
+
     // Bind a key or button to a player visible action. Binding the key it already has unbinds it ("---").
-    // Returns the new name, or empty when the action can't be changed.
-    std::string resetAction( NDefs::EDeviceId deviceId, const std::string & actionName, int keyCode, bool & configurable );
+    // An action of the same group that has the key loses it ("---") and is named in unboundAction.
+    // Returns the new name, or empty when the action can't be changed or the key is refused.
+    std::string resetAction( NDefs::EDeviceId deviceId, const std::string & actionName, int keyCode,
+                             std::string & unboundAction, bool & configurable );
 
     // Reset all the configurable bindings to their defaults and save them
     void resetKeyBindingsToDefault();
@@ -134,6 +140,9 @@ private:
     // Get the actions a key code hits
     uint64_t getActionMask( const SDevice & device, int keyCode ) const;
 
+    // Get the actions an action can't share a key with: its group, or every action for an exclusive one
+    uint64_t getConflictMask( int actionId ) const;
+
     // Set a stick's position from the pad pushing it furthest. Returns true if this pad's stick is past the dead zone.
     bool updateStick( int stick, int padId );
 
@@ -148,6 +157,10 @@ private:
     // The current event's actions
     uint64_t m_actionMask;
     NDefs::EActionPress m_actionPress;
+
+    // Action groups, one bit per action ID
+    uint64_t m_menuActionMask;
+    uint64_t m_exclusiveActionMask;
 
     // Last device used
     NDefs::EDeviceId m_lastDeviceUsed;

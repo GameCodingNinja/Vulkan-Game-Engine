@@ -81,13 +81,32 @@ void KeyBindBtn_bindButtonPress( uiControl & control, uint type, int deviceId, i
     {
         // Reset the action
         bool configurable = false;
-        string componetIdStr = ActionMgr.resetAction( deviceId, control.getName(), code, configurable );
+        string unboundAction;
+        string componetIdStr = ActionMgr.resetAction( deviceId, control.getName(), code, unboundAction, configurable );
 
-        // Empty for a key this engine has no name for
+        // Empty for a key this engine has no name for, or a key refused
         if( configurable && !componetIdStr.isEmpty() )
         {
             // Reset the string Id
             control.findControl( labelStr ).createFontString( componetIdStr );
+
+            // The action of the same group that had this key is now unbound: show it on its button
+            if( !unboundAction.isEmpty() )
+            {
+                uiControl @scrollBoxCtrl = MenuMgr.getMenu( "key_bindings_menu" ).getControl( "key_binding_scroll_box" );
+                uint size = scrollBoxCtrl.size();
+
+                for( uint i = 0; i < size; ++i )
+                {
+                    uiControl @scrollCtrl = scrollBoxCtrl.getScrollBoxControl(i);
+                    if( scrollCtrl.getName() == unboundAction )
+                    {
+                        bool unboundConfigurable = false;
+                        scrollCtrl.findControl( labelStr ).createFontString(
+                            ActionMgr.getDeviceActionStr( deviceId, unboundAction, unboundConfigurable ) );
+                    }
+                }
+            }
 
             // Save the key binding changes to file
             ActionMgr.saveToFile();

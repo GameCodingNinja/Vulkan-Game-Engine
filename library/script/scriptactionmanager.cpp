@@ -32,10 +32,11 @@ namespace NScriptActionManager
         const int deviceId = static_cast<int>(pScriptGen->GetArgDWord(0));
         const std::string * pActionName = static_cast<const std::string *>(pScriptGen->GetArgAddress(1));
         const int keyCode = static_cast<int>(pScriptGen->GetArgDWord(2));
-        bool * pConfigurable = static_cast<bool *>(pScriptGen->GetArgAddress(3));
+        std::string * pUnboundAction = static_cast<std::string *>(pScriptGen->GetArgAddress(3));
+        bool * pConfigurable = static_cast<bool *>(pScriptGen->GetArgAddress(4));
 
         const std::string componentId = static_cast<CActionMgr *>(pScriptGen->GetObject())->resetAction(
-            NDefs::EDeviceId(deviceId), *pActionName, keyCode, *pConfigurable );
+            NDefs::EDeviceId(deviceId), *pActionName, keyCode, *pUnboundAction, *pConfigurable );
 
         new(pScriptGen->GetAddressOfReturnLocation()) std::string( componentId );
     }
@@ -58,7 +59,7 @@ namespace NScriptActionManager
         Throw( pEngine->RegisterObjectMethod("CActionMgr", "void enableAction(bool value = true)",                 WRAP_MFN(CActionMgr, enableAction),              asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CActionMgr", "bool isAction()",                                      WRAP_MFN(CActionMgr, isAction),                  asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CActionMgr", "string getDeviceActionStr(int, string &in, bool &out)", WRAP_OBJ_LAST(GetDeviceActionStr),           asCALL_GENERIC) );
-        Throw( pEngine->RegisterObjectMethod("CActionMgr", "string resetAction(int, string &in, int, bool &out)",  asFUNCTION(ResetAction),                     asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CActionMgr", "string resetAction(int, string &in, int, string &out, bool &out)",  asFUNCTION(ResetAction),                     asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CActionMgr", "void saveToFile()",                                    WRAP_MFN(CActionMgr, saveToFile),                asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CActionMgr", "void resetKeyBindingsToDefault()",                     WRAP_MFN(CActionMgr, resetKeyBindingsToDefault), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CActionMgr", "bool wasLastDeviceKeyboard()",                         WRAP_MFN(CActionMgr, wasLastDeviceKeyboard),     asCALL_GENERIC) );
