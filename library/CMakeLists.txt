@@ -106,6 +106,10 @@ set(LIBRARY_SOURCES
     script/scriptstrategy.cpp
     script/scriptcollision.cpp
     script/scriptphysics.cpp
+    script/scriptobjectdatamanager.cpp
+    script/scriptlightmanager.cpp
+    script/scriptfontmanager.cpp
+    script/scriptscriptmanager.cpp
     script/scriptvisual.cpp )
 
 # Linux-only source files

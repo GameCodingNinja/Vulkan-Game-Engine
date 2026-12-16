@@ -17,6 +17,7 @@
 
 // Game lib dependencies
 #include <strategy/strategymanager.h>
+#include <strategy/strategyloader.h>
 #include <strategy/strategy.h>
 #include <node/compositenode.h>
 #include <sprite/sprite.h>
@@ -98,6 +99,17 @@ namespace NScriptStrategy
     //  PARAM: const CScriptArray & nameAry - array<string> of strategy names
     //         CStrategyMgr & mgr - the strategy manager
     //
+    //
+    //  DESC: Load a list table
+    //  PARAM: const std::string & filePath - list table file
+    //         MGR & rMgr - the strategy manager or loader
+    //
+    template<typename MGR>
+    void LoadListTable( const std::string & filePath, MGR & rMgr )
+    {
+        rMgr.LoadListTable( filePath );
+    }
+
     template<auto FUNC>
     void ForEachStrategy( const CScriptArray & nameAry, CStrategyMgr & mgr )
     {
@@ -197,6 +209,17 @@ namespace NScriptStrategy
         Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void deleteStrategyLst(const array<string> &in)",     WRAP_OBJ_LAST(ForEachStrategy<&CStrategyMgr::deleteStrategy>),     asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void sort()",                                    WRAP_MFN(CStrategyMgr, sort),               asCALL_GENERIC) );
 
+        Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void loadListTable(const string &in)",           WRAP_OBJ_LAST(LoadListTable<CStrategyMgr>), asCALL_GENERIC) );
+
         Throw( pEngine->RegisterGlobalProperty("CStrategyMgr StrategyMgr", &CStrategyMgr::Instance()) );
+
+        // The strategy loader as the StrategyLoader global
+        Throw( pEngine->RegisterObjectType( "CStrategyLoader", 0, asOBJ_REF|asOBJ_NOCOUNT) );
+
+        Throw( pEngine->RegisterObjectMethod("CStrategyLoader", "void loadListTable(const string &in)", WRAP_OBJ_LAST(LoadListTable<CStrategyLoader>), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategyLoader", "void loadGroup(const string &in)",     WRAP_MFN(CStrategyLoader, loadGroup),           asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategyLoader", "void load(const string &in)",          WRAP_MFN(CStrategyLoader, load),                asCALL_GENERIC) );
+
+        Throw( pEngine->RegisterGlobalProperty("CStrategyLoader StrategyLoader", &CStrategyLoader::Instance()) );
     }
 }

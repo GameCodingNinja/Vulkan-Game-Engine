@@ -22,6 +22,16 @@
 namespace NScriptMenuManager
 {
     //
+    //  DESC: Load the list table
+    //  PARAM: const std::string & filePath - list table file
+    //         CMenuMgr & rMgr - the menu manager
+    //
+    void LoadListTable( const std::string & filePath, CMenuMgr & rMgr )
+    {
+        rMgr.LoadListTable( filePath );
+    }
+
+    //
     //  DESC: Register the class with AngelScript
     //
     void Register()
@@ -32,6 +42,12 @@ namespace NScriptMenuManager
 
         // Register type
         Throw( pEngine->RegisterObjectType( "CMenuMgr", 0, asOBJ_REF|asOBJ_NOCOUNT) );
+
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadListTable(const string &in)",       WRAP_OBJ_LAST(LoadListTable),         asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadMenuAction(const string &in)",      WRAP_MFN(CMenuMgr, loadMenuAction),   asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadGroup(const string &in, bool doInit = true)", WRAP_MFN(CMenuMgr, loadGroup), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void initGroup(const string &in)",           WRAP_MFN(CMenuMgr, initGroup),        asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void freeGroup(const string &in)",           WRAP_MFN(CMenuMgr, freeGroup),        asCALL_GENERIC) );
 
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void activateMenu(string &in, string &in)", WRAP_MFN(CMenuMgr, activateMenu),     asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void activateTree(string &in)",             WRAP_MFN(CMenuMgr, activateTree),     asCALL_GENERIC) );

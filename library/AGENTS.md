@@ -129,6 +129,20 @@ deliberately differs from them.
   throws. `getStrategy` and `activateStrategy` return `CStrategy@`.
   A `prepareOnInit` + `forceUpdate` script on a node loaded on the load
   thread must not activate strategies.
+- Loading bindings, for games written only in script: `ObjectDataMgr`
+  (`loadListTable`, `loadGroup`, `freeGroup`, and the `array<string>`
+  forms `loadGroupLst`, `freeGroupLst`), `LightMgr` (`loadListTable`,
+  `loadGroup`, `freeGroup`), `FontMgr.load`, `ScriptMgr`
+  (`loadListTable`, `loadGroup`, `freeGroup`, `setMaxPoolPercentage`),
+  `StrategyMgr.loadListTable`, the `StrategyLoader` global
+  (`loadListTable`, `loadGroup`, `load`), `MenuMgr` (`loadListTable`,
+  `loadMenuAction`, `loadGroup( group, doInit = true )`, `initGroup`,
+  `freeGroup`), and `ActionMgr.loadFromFile`. Each is a thin call into its
+  manager, so bad data throws as in C++. `ScriptMgr.clear()` isn't bound:
+  it releases every context, including the running one. Register
+  `NScriptObjectDataManager`, `NScriptLightManager`, `NScriptFontManager`,
+  and `NScriptScriptManager` after the script array; the strategy, menu,
+  and action calls register with their types.
 - `CSprite` and `CObject` share the `CObject` visibility and transform
   calls through `NScriptObject::Register()`.
 - `CNode`, `CObject`, `CSprite`, `CStrategy`, and `uiControl` handles are
@@ -1019,7 +1033,11 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 
   `../tools/convert_headers.py FILE...` converts old `/******` headers.
   Leave third-party code alone (`sound/dr_libs`, `sound/minimp3`,
-  `sound/stb`, `utilities/stb_image.h`, `utilities/xmlParser.*`).
+  `sound/stb`, `utilities/stb_image.h`, `utilities/xmlParser.*`). One
+  change is ours: `XMLNode::openFileHelper()` throws
+  `NExcept::CCriticalException` with the parser's message (file, error,
+  line, column) instead of printing it and calling `exit(255)`; keep it
+  through parser updates.
 - Name `XMLNode` parameters and variables `xmlNode` (or `childXMLNode` and
   the like), never `node`, which means a `CNode`. Functions that load from
   XML end in `FromXML`, such as `loadTransFromXML()`.

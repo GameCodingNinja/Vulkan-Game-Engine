@@ -81,6 +81,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <utilities/exceptionhandling.h>
 
 XMLCSTR XMLNode::getVersion() { return _CXML("v2.43"); }
 void freeXMLString(XMLSTR t){if(t)free(t);}
@@ -433,11 +434,8 @@ XMLNode XMLNode::openFileHelper(XMLCSTR filename, XMLCSTR tag)
 #endif
             ,filename,XMLNode::getError(pResults.error),pResults.nLine,pResults.nColumn,s1,s2,s3);
 
-        // display message
-        // Display the error message
-        printf("%s",message);
-
-        exit(255);
+        // Throw so the error reaches the game's error handling instead of exiting
+        throw NExcept::CCriticalException( "XML Parse Error!", message );
     }
     return xnode;
 }

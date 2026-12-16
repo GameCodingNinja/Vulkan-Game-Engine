@@ -1,0 +1,35 @@
+Fully Scripted Game Development - Summary
+
+What it is:
+Add the script calls the library is still missing, so a game in another
+project can be written entirely in script. All changes are in the
+library. Setting up a script game is left to the project that uses it.
+
+What's missing, compared with the old Vulkan engine's library: loading
+object data, fonts, scripts, lights, strategies, and menus from script;
+cameras; running strategy and menu updates and drawing each frame;
+reading events; the frame timer and stat counter; loading on another
+thread; and the dictionary and math add-ons.
+
+Phases (each ends with testing and your review and commit):
+
+1. Loading calls - scripts can load and free data, fonts, scripts,
+   lights, strategies, menus, and key bindings.
+2. Cameras and per-frame calls - cameras, strategy and menu updates,
+   drawing, the frame timer, and the stat counter.
+3. Events - scripts can read the frame's key, mouse, gamepad, and game
+   events.
+4. Background loading, add-ons, and random number calls.
+
+Testing:
+Each phase is checked by building the library and running the current
+game template, which must work as before. The new calls get their real
+test afterward in a separate scriptGameTemplate written entirely in
+script.
+
+Decisions:
+- One Device.render() call, as in the Vulkan engine.
+- SpawnByThread is ported.
+- Window polling stays at game level.
+
+Full plan: scripted_game_plan.md

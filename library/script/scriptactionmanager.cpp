@@ -56,6 +56,7 @@ namespace NScriptActionManager
         // Register type
         Throw( pEngine->RegisterObjectType( "CActionMgr", 0, asOBJ_REF|asOBJ_NOCOUNT) );
 
+        Throw( pEngine->RegisterObjectMethod("CActionMgr", "void loadFromFile(const string &in)",                  WRAP_MFN(CActionMgr, loadFromFile),              asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CActionMgr", "void enableAction(bool value = true)",                 WRAP_MFN(CActionMgr, enableAction),              asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CActionMgr", "bool isAction()",                                      WRAP_MFN(CActionMgr, isAction),                  asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CActionMgr", "string getDeviceActionStr(int, string &in, bool &out)", WRAP_OBJ_LAST(GetDeviceActionStr),           asCALL_GENERIC) );
