@@ -167,6 +167,17 @@ namespace NScriptActionManager
     }
 
     //
+    //  DESC: Throw unless an action ID could come from getActionId(): an
+    //        action is one bit of a 64 bit mask
+    //
+    void CheckActionId( int actionId )
+    {
+        if( (actionId < 0) || (actionId >= 64) )
+            throw NExcept::CCriticalException( "Script Event Error!",
+                NGenFunc::FormatString( "Action ID %d isn't from getActionId().", actionId ) );
+    }
+
+    //
     //  DESC: Did an event press or release an action
     //  PARAM: const SEvent & rEvent - the event
     //         int actionId - from getActionId()
@@ -174,6 +185,8 @@ namespace NScriptActionManager
     //
     bool WasAction( const SEvent & rEvent, int actionId, int actionPress, CActionMgr & )
     {
+        CheckActionId( actionId );
+
         return ((rEvent.actionMask & (uint64_t(1) << actionId)) != 0) &&
                (rEvent.actionPress == NDefs::EActionPress(actionPress));
     }
@@ -194,7 +207,7 @@ namespace NScriptActionManager
 
     bool IsQueueEmpty( CActionMgr & rMgr )
     {
-        // pollEvent() would return null, so peek by size instead
+        // Did this frame queue no events, read or not
         return rMgr.getEventQueue().empty();
     }
 
@@ -203,6 +216,8 @@ namespace NScriptActionManager
     //
     bool WasActionEvent( int actionId, int actionPress, CActionMgr & rMgr )
     {
+        CheckActionId( actionId );
+
         bool result = false;
 
         for( const auto & rEvent : rMgr.getEventQueue() )

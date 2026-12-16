@@ -79,7 +79,7 @@ void CScriptMgr::cleanup()
         // A script collision signal holds a script function
         CCollisionComponent2D::clearSignal();
 
-        joinThreads( true );
+        waitForThreads();
 
         clear();
 
@@ -690,6 +690,15 @@ void CScriptMgr::spawnByThread( const std::string & funcName, const std::string 
     } );
 
     m_spawnThreadVec.push_back( std::move(pSpawn) );
+}
+
+
+//
+//  DESC: Wait for the spawnByThread() threads to finish
+//
+void CScriptMgr::waitForThreads()
+{
+    joinThreads( true );
 }
 
 

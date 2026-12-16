@@ -105,8 +105,10 @@ deliberately differs from them.
   the context pool isn't thread safe; the function is found on the main
   thread, without a group in the caller's module. Its error, or a
   `Suspend()`, is kept with the call stack and rethrown by the next
-  `CScriptMgr::update()` on the main thread, and `cleanup()` joins any
-  still running. It's for loading.
+  `CScriptMgr::update()` on the main thread. A game that uses it calls
+  `CScriptMgr::waitForThreads()` first when it shuts down, before freeing
+  the managers a thread loads into; `cleanup()` also joins any still
+  running. It's for loading.
   There is no bytecode cache. Script groups may be built on the load
   thread, before any object whose script list names them, while nothing
   runs a script on the main thread.
@@ -178,7 +180,7 @@ deliberately differs from them.
   `getMousePos`, `getMouseRelPos`, `getWheel`, `getPadId`, `getAxis`,
   `getAxisValue`, `getResize`), the `EEventType` and `EActionPress`
   enums, and on `ActionMgr`: `pollEvent( CEvent &out )` (false when every
-  event was read), `isQueueEmpty`, `clearQueue`, `getActionId`,
+  event was read), `isQueueEmpty` (no events this frame, read or not), `clearQueue`, `getActionId`,
   `wasAction( event, actionId, press = EAP_DOWN )`, the frame-wide
   `wasActionEvent`, `wasEvent`, `wasGameEvent( type, code = 0 )`, and
   `wasKeyboardEvent`, `wasMouseBtnEvent`, `wasGamepadBtnEvent` by the key

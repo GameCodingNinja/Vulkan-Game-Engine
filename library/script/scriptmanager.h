@@ -125,6 +125,10 @@ public:
     // update() rethrows its error, or a Suspend(), on the main thread.
     void spawnByThread( const std::string & funcName, const std::string & group = "" );
 
+    // Wait for the spawnByThread() threads to finish. A game calls this
+    // first when it shuts down, before freeing what the threads load into.
+    void waitForThreads();
+
     // Set the max pool percentage
     void setMaxPoolPercentage( float poolPercentage );
 
