@@ -2,7 +2,8 @@
 //
 //  FILE:  scriptmanager.h
 //  DESC:  Class to manage AngelScripts. Every call runs on
-//         the main thread.
+//         the main thread, except the function a
+//         spawnByThread() thread runs.
 //
 
 #ifndef __script_manager_h__
@@ -19,6 +20,10 @@
 #include <vector>
 #include <map>
 #include <span>
+#include <memory>
+#include <thread>
+#include <atomic>
+#include <mutex>
 
 // Forward declaration(s)
 class asIScriptEngine;
@@ -115,6 +120,11 @@ public:
     // Prepare the spawn script function to run
     void prepareSpawn( const std::string & funcName, const std::string & group = "" );
 
+    // Run a script function to its end on a new thread, on its own context.
+    // Without a group, it uses the module of the script that calls it.
+    // update() rethrows its error, or a Suspend(), on the main thread.
+    void spawnByThread( const std::string & funcName, const std::string & group = "" );
+
     // Set the max pool percentage
     void setMaxPoolPercentage( float poolPercentage );
 
@@ -141,6 +151,12 @@ private:
     // Execute the script
     void executeScript( asIScriptContext * pContext );
 
+    // Get a failed context's error with its call stack
+    std::string getErrorStr( asIScriptContext * pContext ) const;
+
+    // Join the spawnByThread() threads that are done, or all of them
+    void joinThreads( bool all );
+
 private:
 
     // AngelScript script engine. Owned between init() and cleanup().
@@ -166,6 +182,18 @@ private:
 
     // Maximum pool percentage
     float m_maxPoolPercentage = 0.25f;
+
+    // A spawnByThread() thread and whether its function finished
+    struct SSpawnThread
+    {
+        std::jthread thread;
+        std::atomic<bool> done = false;
+    };
+    std::vector<std::unique_ptr<SSpawnThread>> m_spawnThreadVec;
+
+    // The first spawnByThread() error, for update() to rethrow
+    std::mutex m_threadErrorMutex;
+    std::string m_threadErrorStr;
 };
 
 #endif

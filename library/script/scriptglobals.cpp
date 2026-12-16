@@ -98,6 +98,19 @@ namespace NScriptGlobals
     }
 
     //
+    //  DESC: SpawnByThread Wrapper. Runs the function to its end on a new
+    //        thread.
+    //  PARAM: const std::string & funcName, const std::string & group
+    //
+    void SpawnByThread( asIScriptGeneric * pScriptGen )
+    {
+        const std::string *funcName = reinterpret_cast<std::string*>(pScriptGen->GetArgAddress(0));
+        const std::string *group = reinterpret_cast<std::string*>(pScriptGen->GetArgAddress(1));
+
+        CScriptMgr::Instance().spawnByThread( *funcName, *group );
+    }
+
+    //
     //  DESC: Register the global functions. Register the string add-on first.
     //
     void Register()
@@ -111,5 +124,6 @@ namespace NScriptGlobals
         // NGenFunc::DispatchEvent also takes two data pointers, which scripts can't pass
         Throw( pEngine->RegisterGlobalFunction("int DispatchEvent(int type, int code = 0)", asFUNCTION(DispatchEvent), asCALL_GENERIC) );
         Throw( pEngine->RegisterGlobalFunction("void Spawn(string &in, string &in = '')", asFUNCTION(Spawn), asCALL_GENERIC) );
+        Throw( pEngine->RegisterGlobalFunction("void SpawnByThread(string &in, string &in = '')", asFUNCTION(SpawnByThread), asCALL_GENERIC) );
     }
 }

@@ -79,6 +79,8 @@ void CScriptMgr::cleanup()
         // A script collision signal holds a script function
         CCollisionComponent2D::clearSignal();
 
+        joinThreads( true );
+
         clear();
 
         m_scriptFunctMapMap.clear();
@@ -527,6 +529,21 @@ void CScriptMgr::prepareSpawn( const std::string & funcName, const std::string &
 //
 bool CScriptMgr::update()
 {
+    // Rethrow a spawnByThread() error here, on the main thread
+    if( !m_spawnThreadVec.empty() )
+    {
+        joinThreads( false );
+
+        std::string errorStr;
+        {
+            std::lock_guard<std::mutex> lock( m_threadErrorMutex );
+            errorStr.swap( m_threadErrorStr );
+        }
+
+        if( !errorStr.empty() )
+            throw NExcept::CCriticalException( "Error Calling Script!", errorStr );
+    }
+
     if( !m_pActiveContextVec.empty() )
         update( m_pActiveContextVec );
 
@@ -580,26 +597,119 @@ void CScriptMgr::executeScript( asIScriptContext * pContext )
         const int execReturnCode = pContext->Execute();
         if( execReturnCode == asEXECUTION_ERROR || execReturnCode == asEXECUTION_EXCEPTION )
         {
-            // There's no exception string when Execute() itself failed
-            const char * pExceptionStr = pContext->GetExceptionString();
-            std::string errorStr = NGenFunc::FormatString( "ERROR executing script (%s).",
-                (pExceptionStr != nullptr) ? pExceptionStr : "execution error" );
+            throw NExcept::CCriticalException( "Error Calling Script!", getErrorStr( pContext ) );
+        }
+    }
+}
 
-            for( asUINT i = 0; i < pContext->GetCallstackSize(); i++ )
+
+//
+//  DESC: Get a failed context's error with its call stack
+//  PARAM: asIScriptContext * pContext - the context that failed
+//  RET: std::string - the error
+//
+std::string CScriptMgr::getErrorStr( asIScriptContext * pContext ) const
+{
+    // There's no exception string when Execute() itself failed
+    const char * pExceptionStr = pContext->GetExceptionString();
+    std::string errorStr = NGenFunc::FormatString( "ERROR executing script (%s).",
+        (pExceptionStr != nullptr) ? pExceptionStr : "execution error" );
+
+    for( asUINT i = 0; i < pContext->GetCallstackSize(); i++ )
+    {
+        const char * scriptSection = nullptr;
+        int column = 0;
+        asIScriptFunction * func = pContext->GetFunction( i );
+        const int line = pContext->GetLineNumber( i, &column, &scriptSection );
+
+        errorStr += NGenFunc::FormatString( "\n  %s; %s; %d, %d",
+            (scriptSection != nullptr) ? scriptSection : "",
+            func->GetDeclaration(),
+            line,
+            column );
+    }
+
+    return errorStr;
+}
+
+
+//
+//  DESC: Run a script function to its end on a new thread, on its own
+//        context, since the context pool isn't thread safe. The function
+//        is found here, on the main thread.
+//  PARAM: const std::string & funcName - the function
+//         const std::string & group - its group, or empty for the module
+//                                     of the script that calls this
+//
+void CScriptMgr::spawnByThread( const std::string & funcName, const std::string & group )
+{
+    std::string grp = group;
+    asIScriptContext * pCaller = asGetActiveContext();
+    if( grp.empty() && (pCaller != nullptr) )
+        grp = pCaller->GetFunction()->GetModuleName();
+
+    asIScriptFunction * pScriptFunc = getPtrToFunc( grp, funcName );
+
+    auto pSpawn = std::make_unique<SSpawnThread>();
+    SSpawnThread * pRaw = pSpawn.get();
+
+    pSpawn->thread = std::jthread( [this, pScriptFunc, pRaw]()
+    {
+        std::string errorStr;
+        asIScriptContext * pContext = m_pEngine->CreateContext();
+
+        if( pContext == nullptr )
+            errorStr = NGenFunc::FormatString( "Couldn't create a context for %s.", pScriptFunc->GetDeclaration() );
+
+        else
+        {
+            const int execReturnCode = (pContext->Prepare( pScriptFunc ) < 0) ? asEXECUTION_ERROR : pContext->Execute();
+
+            if( (execReturnCode == asEXECUTION_ERROR) || (execReturnCode == asEXECUTION_EXCEPTION) )
+                errorStr = getErrorStr( pContext );
+
+            else if( execReturnCode == asEXECUTION_SUSPENDED )
             {
-                const char * scriptSection = nullptr;
-                int column = 0;
-                asIScriptFunction * func = pContext->GetFunction( i );
-                const int line = pContext->GetLineNumber( i, &column, &scriptSection );
-
-                errorStr += NGenFunc::FormatString( "\n  %s; %s; %d, %d",
-                    (scriptSection != nullptr) ? scriptSection : "",
-                    func->GetDeclaration(),
-                    line,
-                    column );
+                pContext->Abort();
+                errorStr = NGenFunc::FormatString( "%s can't Suspend(): it runs on a thread and has to finish.",
+                    pScriptFunc->GetDeclaration() );
             }
 
-            throw NExcept::CCriticalException( "Error Calling Script!", errorStr );
+            pContext->Release();
+        }
+
+        if( !errorStr.empty() )
+        {
+            std::lock_guard<std::mutex> lock( m_threadErrorMutex );
+            if( m_threadErrorStr.empty() )
+                m_threadErrorStr = errorStr;
+        }
+
+        asThreadCleanup();
+        pRaw->done = true;
+    } );
+
+    m_spawnThreadVec.push_back( std::move(pSpawn) );
+}
+
+
+//
+//  DESC: Join the spawnByThread() threads that are done, or all of them
+//  PARAM: bool all - wait for the ones still running too
+//
+void CScriptMgr::joinThreads( bool all )
+{
+    auto iter = m_spawnThreadVec.begin();
+    while( iter != m_spawnThreadVec.end() )
+    {
+        if( all || (*iter)->done )
+        {
+            (*iter)->thread.join();
+            iter = m_spawnThreadVec.erase( iter );
+        }
+        else
+        {
+            ++iter;
         }
     }
 }

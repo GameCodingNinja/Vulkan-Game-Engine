@@ -74,15 +74,15 @@ deliberately differs from them.
 - AngelScript 2.39.0 lives unmodified in `../angelscript/`. The game
   template's CMake builds it with upstream's CMake file plus an
   `angelscript_addons` target (`scriptstdstring`, `scriptstdstring_utils`,
-  `scriptarray`), compiled with `-fno-strict-aliasing` as AngelScript
+  `scriptarray`, `scriptdictionary`, `scriptmath`), compiled with `-fno-strict-aliasing` as AngelScript
   requires. The library links `angelscript_addons`.
 - Scripts add behavior to game objects such as GUI controls, menus, and
   sprites, like the Vulkan engine's `data/objects/scripts/applybtn.as`.
-  Games may also be written entirely in script, like the Vulkan engine's
-  `scriptGameTemplate`, which drives the game loop and states from script.
-  Bindings that script-only games need (camera, camera manager, object data
-  manager, script manager, stat counter, and the dictionary and math
-  add-ons) may be ported from it.
+  Games may also be written entirely in script: the loading, per-frame,
+  camera, and event queue bindings below, `SpawnByThread`, and the
+  dictionary and math add-ons (a script game registers them with
+  `RegisterScriptDictionary` and `RegisterScriptMath`) give a game's
+  scripts its loop, states, and loading.
 - The game's startup state calls `CScriptMgr::init()` and registers what
   its fade scripts use: `RegisterStdString`, globals, color, visual, the
   high resolution timer, and easing. Its load thread then registers
@@ -97,9 +97,16 @@ deliberately differs from them.
   recycle their contexts first and worlds release their contact scripts.
 - Script-visible names match the Vulkan engine. Never port anything that
   depends on SDL3, boost, or another system this engine removed.
-- Scripts run on the main thread, with one exception: menus init on the
+- Scripts run on the main thread, with two exceptions. Menus init on the
   load thread, so a menu control's `prepareOnInit` + `forceUpdate` script
   runs there and must not play sounds or touch other main-thread state.
+  `SpawnByThread( func, group = '' )` (`CScriptMgr::spawnByThread()`)
+  runs a function to its end on a new thread, on its own context, since
+  the context pool isn't thread safe; the function is found on the main
+  thread, without a group in the caller's module. Its error, or a
+  `Suspend()`, is kept with the call stack and rethrown by the next
+  `CScriptMgr::update()` on the main thread, and `cleanup()` joins any
+  still running. It's for loading.
   There is no bytecode cache. Script groups may be built on the load
   thread, before any object whose script list names them, while nothing
   runs a script on the main thread.

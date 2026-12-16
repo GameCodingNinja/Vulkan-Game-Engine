@@ -78,14 +78,22 @@
   each world's contact scripts, and scripts move bodies with Vulkan's
   names.
 
+- **Script-only game support:** the library has what a game written
+  entirely in AngelScript needs: loading object data, lights, fonts,
+  scripts, strategies, menus, and bindings; cameras; strategy and menu
+  updates and `Device.render()`; the frame timer and stat counter; an
+  event queue on `ActionMgr`; `SpawnByThread` for loading; and the
+  dictionary and math add-ons. A bad XML file throws instead of exiting.
+
 ## In progress
 
-- Nothing. Howard tests the Vulkan renderer on Windows.
+- scriptGameTemplate: a separate template game written entirely in
+  script, which tests the script-only game support
+  (`scripted_game_plan.md`). Howard tests the Vulkan renderer on Windows.
 
 ## Deferred until needed
 
 - AI
-- Fully scripted game development (angelscript)
 - Attached controls with mouse input. Buttons and other UI controls as node
   payloads attached to game objects (such as a button on a ship). The game
   passes mouse events to the strategy, which hit tests its active, visible
@@ -123,3 +131,4 @@
 - Collision system (phases 1–4): https://ampcode.com/threads/T-01a26f32-79a7-75a3-b026-168f9dbb4a42
 - Counted script handles (phases 1–4): https://ampcode.com/threads/T-01a26fd9-472b-7001-8f3e-6a322c8c80b4
 - Box2D 2D physics (phases 1–5): https://ampcode.com/threads/T-01a2701f-f731-7124-83ee-a4ff3ca7e958
+- Script-only game support (phases 1–4): https://ampcode.com/threads/T-01a27f35-0ffa-7736-938d-c5bbfbb539a5

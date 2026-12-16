@@ -28,7 +28,6 @@ these, and a script-only game needs each one:
 | Frame | `HighResTimer.calcElapsedTime`; `StatCounter.incCycle`; `Device.render()` |
 | Threads | `SpawnByThread` |
 | Add-ons | AngelScript dictionary and math add-ons |
-| Globals | `UniformRandomInt`, `UniformRandomFloat` |
 
 ## Phase 1: Loading bindings
 
@@ -88,14 +87,18 @@ these, and a script-only game needs each one:
 - Test: the library builds and `gameTemplate` runs unchanged, with
   input and menus working as before. Howard reviews and commits.
 
-## Phase 4: Load thread, add-ons, and globals
+## Phase 4: Load thread and add-ons
 
 - `SpawnByThread( func, group )` runs a script function on a new thread
   and posts its error to the main thread, as the startup load does. It
   makes its own context instead of taking one from `CScriptMgr`'s pool,
-  which has no lock, and frees it when the thread ends.
-- Build the dictionary and math add-ons into `angelscript_addons` and
-  register them, and bind `UniformRandomInt` and `UniformRandomFloat`.
+  which has no lock, and frees it when the thread ends. The function is
+  found on the main thread, `CScriptMgr::update()` rethrows an error or
+  a `Suspend()` there, and `cleanup()` joins threads still running.
+- Build the dictionary and math add-ons into `angelscript_addons` (in
+  the game template's CMake, which builds that target); a script game
+  registers them. `UniformRandomInt` and `UniformRandomFloat` aren't
+  ported: nothing uses them, and `RandInt` and `RandFloat` cover them.
 - Update `library/AGENTS.md` and the roadmap, noting that the
   scriptGameTemplate comes next.
 - Test: the library builds and `gameTemplate` runs unchanged. Howard
