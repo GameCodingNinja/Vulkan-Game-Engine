@@ -27,6 +27,14 @@ class CActionMgr
 {
 public:
 
+    // An event kept for scripts, with the actions it hit
+    struct SQueuedEvent
+    {
+        CEvent event;
+        uint64_t actionMask;
+        NDefs::EActionPress actionPress;
+    };
+
     // Get the instance of the singleton class
     static CActionMgr & Instance()
     {
@@ -93,6 +101,21 @@ public:
 
     // Reset all the configurable bindings to their defaults and save them
     void resetKeyBindingsToDefault();
+
+    // Get the key or button code of a key name, such as "LEFT SHIFT". Throws if unknown.
+    int getKeyCode( NDefs::EDeviceId deviceId, const std::string & keyName ) const;
+
+    // Keep each handled event, with its actions, for scripts that read the
+    // frame's events. Off by default; a game that turns it on calls
+    // clearQueue() before it polls each frame.
+    void enableEventQueue( bool value = true );
+    void clearQueue();
+
+    // The next unread queued event, or null when every event was read
+    const SQueuedEvent * pollEvent();
+
+    // The frame's queued events
+    const std::vector<SQueuedEvent> & getEventQueue() const;
 
 private:
 
@@ -176,6 +199,11 @@ private:
 
     // Flag to allow action handling
     bool m_allowAction;
+
+    // The frame's events for scripts, the next one to read, and whether to keep them
+    std::vector<SQueuedEvent> m_eventQueueVec;
+    size_t m_pollIndex;
+    bool m_queueEvents;
 
     // Empty string returned for unnamed keys
     const std::string m_emptyStr;

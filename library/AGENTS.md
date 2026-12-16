@@ -160,6 +160,24 @@ deliberately differs from them.
   `CameraMgr.clear()` isn't bound: strategies and scripts keep camera
   references. Register it after `CPoint`, and `NScriptStatCounter` with
   it.
+- Event queue, for games written only in script: once the game's C++
+  calls `CActionMgr::enableEventQueue()` (off by default, so a game that
+  never clears it doesn't grow it), `handleEvent()` also keeps each
+  event with the actions it hit, and the game's own `PollEvents()` calls
+  `clearQueue()` before it polls each frame. The queue keeps its
+  capacity. Scripts get `CEvent` (a value type: `type`, plus getters
+  that throw on another event type: `getCode` for game events,
+  `getKeyCode`, `isRepeat`, `getButton` for mouse and gamepad,
+  `getMousePos`, `getMouseRelPos`, `getWheel`, `getPadId`, `getAxis`,
+  `getAxisValue`, `getResize`), the `EEventType` and `EActionPress`
+  enums, and on `ActionMgr`: `pollEvent( CEvent &out )` (false when every
+  event was read), `isQueueEmpty`, `clearQueue`, `getActionId`,
+  `wasAction( event, actionId, press = EAP_DOWN )`, the frame-wide
+  `wasActionEvent`, `wasEvent`, `wasGameEvent( type, code = 0 )`, and
+  `wasKeyboardEvent`, `wasMouseBtnEvent`, `wasGamepadBtnEvent` by the key
+  names of `controllerMapping.cfg` (unknown names throw; OS key repeats
+  don't count), plus `getMouseAbsolutePos`, `getMouseRelativePos`, and
+  `resetLastUsedDevice`.
 - `CSprite` and `CObject` share the `CObject` visibility and transform
   calls through `NScriptObject::Register()`.
 - `CNode`, `CObject`, `CSprite`, `CStrategy`, and `uiControl` handles are

@@ -47,7 +47,9 @@ CActionMgr::CActionMgr()
       m_menuActionMask(0),
       m_exclusiveActionMask(0),
       m_lastDeviceUsed(NDefs::DEVICE_NULL),
-      m_allowAction(true)
+      m_allowAction(true),
+      m_pollIndex(0),
+      m_queueEvents(false)
 {
     SDevice & keyboard = m_deviceAry[NDefs::KEYBOARD];
 
@@ -435,6 +437,75 @@ void CActionMgr::handleEvent( const CEvent & rEvent )
         updateStick( 0, -1 );
         updateStick( 1, -1 );
     }
+
+    if( m_queueEvents )
+        m_eventQueueVec.push_back( {rEvent, m_actionMask, m_actionPress} );
+}
+
+
+//
+//  DESC: Get the key or button code of a key name
+//  PARAM: NDefs::EDeviceId deviceId - keyboard, mouse, or gamepad
+//         const std::string & keyName - the name, such as "LEFT SHIFT"
+//  RET: int - the key or button code
+//
+int CActionMgr::getKeyCode( NDefs::EDeviceId deviceId, const std::string & keyName ) const
+{
+    if( (deviceId < NDefs::KEYBOARD) || (deviceId >= NDefs::MAX_UNIQUE_DEVICES) )
+        throw NExcept::CCriticalException("Action Manager Error!",
+            NGenFunc::FormatString("Unknown device ID (%d).\n\n%s\nLine: %d", deviceId, __FUNCTION__, __LINE__));
+
+    auto iter = m_deviceAry[deviceId].keyCodeMap.find( keyName );
+    if( iter == m_deviceAry[deviceId].keyCodeMap.end() )
+        throw NExcept::CCriticalException("Action Manager Error!",
+            NGenFunc::FormatString("Unknown key name (%s).\n\n%s\nLine: %d", keyName.c_str(), __FUNCTION__, __LINE__));
+
+    return iter->second;
+}
+
+
+//
+//  DESC: Keep each handled event for scripts, or stop and clear the queue
+//  PARAM: bool value - keep events
+//
+void CActionMgr::enableEventQueue( bool value )
+{
+    m_queueEvents = value;
+    clearQueue();
+}
+
+
+//
+//  DESC: Clear the queued events. The queue keeps its capacity.
+//
+void CActionMgr::clearQueue()
+{
+    m_eventQueueVec.clear();
+    m_pollIndex = 0;
+}
+
+
+//
+//  DESC: Get the next unread queued event
+//  RET: const SQueuedEvent * - the event, or null when every event was read
+//
+const CActionMgr::SQueuedEvent * CActionMgr::pollEvent()
+{
+    const SQueuedEvent * pEvent = nullptr;
+
+    if( m_pollIndex < m_eventQueueVec.size() )
+        pEvent = &m_eventQueueVec[m_pollIndex++];
+
+    return pEvent;
+}
+
+
+//
+//  DESC: Get the frame's queued events
+//
+const std::vector<CActionMgr::SQueuedEvent> & CActionMgr::getEventQueue() const
+{
+    return m_eventQueueVec;
 }
 
 

@@ -24,7 +24,7 @@ these, and a script-only game needs each one:
 | Lights | `LightMgr`: `loadListTable`, `loadGroup`, `freeGroup` (this engine only) |
 | Strategies | `StrategyMgr`: `loadListTable`, `update`, `transform`, `clear`; `StrategyLoader` (`loadListTable`, `loadGroup`, `load`), standing in for Vulkan's `loadStrategy` |
 | Menus | `MenuMgr`: `loadListTable`, `loadMenuAction`, `loadGroup`, `initGroup`, `freeGroup`, `update`, `transform` |
-| Input | `ActionMgr.loadFromFile`; the event queue: `clearQueue`, `CEvent`, `pollEvent`, `isQueueEmpty`, `wasActionEvent`, `wasGameEvent`, `wasKeyboardEvent`, `wasMouseBtnEvent`, `wasGamepadBtnEvent`, `wasEvent`, `getMouseAbsolutePos`, `resetLastUsedDevice` |
+| Input | `ActionMgr.loadFromFile`; the event queue: `clearQueue`, `CEvent`, `pollEvent`, `isQueueEmpty`, `getActionId`, `wasAction`, `wasActionEvent`, `wasGameEvent`, `wasKeyboardEvent`, `wasMouseBtnEvent`, `wasGamepadBtnEvent`, `wasEvent`, `getMouseAbsolutePos`, `resetLastUsedDevice` |
 | Frame | `HighResTimer.calcElapsedTime`; `StatCounter.incCycle`; `Device.render()` |
 | Threads | `SpawnByThread` |
 | Add-ons | AngelScript dictionary and math add-ons |
@@ -68,13 +68,20 @@ these, and a script-only game needs each one:
 
 ## Phase 3: Events from script
 
-- `CActionMgr::handleEvent()` also keeps each event in a queue, which
-  `ActionMgr.clearQueue()` empties. The game's own `PollEvents()` (game
-  level, not in the library) clears it before polling, as Vulkan's does. Bind a
-  `CEvent` value type with this engine's event fields (type, code, key,
-  mouse button and position, wheel, gamepad button and axis, resize, and
-  user events), `pollEvent`, `isQueueEmpty`, and the `was*Event` and
-  mouse calls from the table.
+- `CActionMgr::handleEvent()` also keeps each event, with the actions it
+  hit, in a queue that fills only after the game's C++ calls
+  `enableEventQueue()`, so `gameTemplate`, which never clears it, doesn't
+  grow it. The game's own `PollEvents()` (game level, not in the
+  library) calls `clearQueue()` before polling, as Vulkan's does.
+- Bind a `CEvent` value type with this engine's event data (type, game
+  event code, key, mouse button and position, wheel, gamepad button and
+  axis, resize), whose getters throw on another event type, the
+  `EEventType` and `EActionPress` enums, and on `ActionMgr`: `pollEvent`,
+  `isQueueEmpty`, `clearQueue`, `getActionId`, `wasAction` on a polled
+  event, the frame-wide `wasActionEvent`, `wasEvent`, `wasGameEvent`,
+  `wasKeyboardEvent`, `wasMouseBtnEvent`, `wasGamepadBtnEvent`, and
+  `getMouseAbsolutePos`, `getMouseRelativePos`, `resetLastUsedDevice`.
+  Actions are tested by ID, as in C++, instead of Vulkan's name.
 - The queue keeps its capacity between frames, so a frame allocates
   nothing once it has grown.
 - Update `library/AGENTS.md`.
