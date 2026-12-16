@@ -110,6 +110,22 @@ namespace NScriptStrategy
         rMgr.LoadListTable( filePath );
     }
 
+    //
+    //  DESC: Call a strategy manager function that walks or frees the
+    //        active strategies. Throws during a pass, which a script
+    //        running from a strategy's update is in.
+    //  PARAM: CStrategyMgr & rMgr - the strategy manager
+    //
+    template<void (CStrategyMgr::*FUNC)()>
+    void OutsidePass( CStrategyMgr & rMgr )
+    {
+        if( rMgr.isInPass() )
+            throw NExcept::CCriticalException( "Strategy Manager Error!",
+                "StrategyMgr update(), transform(), clear(), and Device.render() can't be called during a strategy pass." );
+
+        (rMgr.*FUNC)();
+    }
+
     template<auto FUNC>
     void ForEachStrategy( const CScriptArray & nameAry, CStrategyMgr & mgr )
     {
@@ -210,6 +226,9 @@ namespace NScriptStrategy
         Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void sort()",                                    WRAP_MFN(CStrategyMgr, sort),               asCALL_GENERIC) );
 
         Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void loadListTable(const string &in)",           WRAP_OBJ_LAST(LoadListTable<CStrategyMgr>), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void update()",                                  WRAP_OBJ_LAST(OutsidePass<&CStrategyMgr::update>),    asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void transform()",                               WRAP_OBJ_LAST(OutsidePass<&CStrategyMgr::transform>), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void clear()",                                   WRAP_OBJ_LAST(OutsidePass<&CStrategyMgr::clear>),     asCALL_GENERIC) );
 
         Throw( pEngine->RegisterGlobalProperty("CStrategyMgr StrategyMgr", &CStrategyMgr::Instance()) );
 

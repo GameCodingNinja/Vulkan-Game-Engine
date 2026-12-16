@@ -49,6 +49,9 @@ namespace NScriptMenuManager
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void initGroup(const string &in)",           WRAP_MFN(CMenuMgr, initGroup),        asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void freeGroup(const string &in)",           WRAP_MFN(CMenuMgr, freeGroup),        asCALL_GENERIC) );
 
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void update()",                              WRAP_MFN(CMenuMgr, update),           asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void transform()",                           WRAP_MFN(CMenuMgr, transform),        asCALL_GENERIC) );
+
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void activateMenu(string &in, string &in)", WRAP_MFN(CMenuMgr, activateMenu),     asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void activateTree(string &in)",             WRAP_MFN(CMenuMgr, activateTree),     asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void deactivateTree(string &in)",           WRAP_MFN(CMenuMgr, deactivateTree),   asCALL_GENERIC) );

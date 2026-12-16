@@ -63,6 +63,9 @@ public:
     void transform();
     void render();
 
+    // Is a pass walking the active strategies?
+    bool isInPass() const { return m_inPass; }
+
 private:
 
     // A strategy change requested during a pass

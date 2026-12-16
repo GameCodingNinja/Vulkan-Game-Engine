@@ -20,12 +20,12 @@ these, and a script-only game needs each one:
 | Object data | `ObjectDataMgr`: `loadListTable`, `loadGroup`, `loadGroupLst`, `freeGroup`, `freeGroupLst` (this engine's `Lst` names, as on `StrategyMgr`) |
 | Fonts | `FontMgr.load` |
 | Scripts | `ScriptMgr`: `loadListTable`, `loadGroup`, `freeGroup`, `setMaxPoolPercentage` (`clear` isn't bound: it releases the running context) |
-| Cameras | `CCamera` (position, rotation, scale, `toOrthoCoord`, `transform`), `CameraMgr` (`getDefault`, `get`, trans list, `transform`, `rebuildProjectionMatrix`) |
+| Cameras | `CCamera` (position, rotation, scale, `toOrthoCoord`, `toScreenCoord`, `transform`), `CameraMgr` (`getDefault`, `get`, trans list, `transform`, `rebuildProjectionMatrix`) |
 | Lights | `LightMgr`: `loadListTable`, `loadGroup`, `freeGroup` (this engine only) |
-| Strategies | `StrategyMgr`: `loadListTable`, `update`, `transform`, `render`, `clear`; `StrategyLoader` (`loadListTable`, `loadGroup`, `load`), standing in for Vulkan's `loadStrategy` |
+| Strategies | `StrategyMgr`: `loadListTable`, `update`, `transform`, `clear`; `StrategyLoader` (`loadListTable`, `loadGroup`, `load`), standing in for Vulkan's `loadStrategy` |
 | Menus | `MenuMgr`: `loadListTable`, `loadMenuAction`, `loadGroup`, `initGroup`, `freeGroup`, `update`, `transform` |
 | Input | `ActionMgr.loadFromFile`; the event queue: `clearQueue`, `CEvent`, `pollEvent`, `isQueueEmpty`, `wasActionEvent`, `wasGameEvent`, `wasKeyboardEvent`, `wasMouseBtnEvent`, `wasGamepadBtnEvent`, `wasEvent`, `getMouseAbsolutePos`, `resetLastUsedDevice` |
-| Frame | `HighResTimer.calcElapsedTime`, `timerStart`, `timerStop`; `StatCounter.incCycle`; `Device.render()` |
+| Frame | `HighResTimer.calcElapsedTime`; `StatCounter.incCycle`; `Device.render()` |
 | Threads | `SpawnByThread` |
 | Add-ons | AngelScript dictionary and math add-ons |
 | Globals | `UniformRandomInt`, `UniformRandomFloat` |
@@ -48,17 +48,20 @@ these, and a script-only game needs each one:
 
 ## Phase 2: Cameras and per-frame calls
 
-- Add `scriptcamera.cpp` and `scriptcameramanager.cpp`. Camera handles
-  are references to managed cameras, never copies, so projection rebuilds
-  stay visible (the rule in Window Resize and Projection).
+- `scriptcamera.cpp` binds `CCamera` and the `CameraMgr` global. The
+  game's C++ loads the cameras. Camera handles are
+  references to managed cameras, never copies, so projection rebuilds
+  stay visible. `CameraMgr.clear()` isn't bound, since strategies and
+  scripts keep camera references.
 - Bind `StrategyMgr.update`, `transform`, `clear`, and `MenuMgr.update`,
   `transform`, plus `Device.render()`, as in Vulkan: it begins the frame
   (`CVulkanRender::beginFrame()`), renders the active strategies and then
   the menus, and ends the frame.
-- Bind `HighResTimer.calcElapsedTime`, `timerStart`, `timerStop`, and
-  add `scriptstatcounter.cpp` with `StatCounter.incCycle()`.
-- Calling `StrategyMgr.clear()` or `Device.render()` from inside a
-  strategy pass throws, since both are unsafe during the pass.
+- Bind `HighResTimer.calcElapsedTime`; `scriptstatcounter.cpp` binds
+  `StatCounter.incCycle()`.
+- The three `StrategyMgr` calls and `Device.render()` throw during a
+  strategy pass (`CStrategyMgr::isInPass()`), since a script there would
+  re-enter or free the active list.
 - Update `library/AGENTS.md`.
 - Test: the library builds and `gameTemplate` runs unchanged. Howard
   reviews and commits.

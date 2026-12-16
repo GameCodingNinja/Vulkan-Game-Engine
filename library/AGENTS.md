@@ -143,6 +143,23 @@ deliberately differs from them.
   `NScriptObjectDataManager`, `NScriptLightManager`, `NScriptFontManager`,
   and `NScriptScriptManager` after the script array; the strategy, menu,
   and action calls register with their types.
+- Per-frame bindings, for games written only in script:
+  `StrategyMgr.update`, `transform`, `clear`; `MenuMgr.update`,
+  `transform`; `Device.render()`, which begins the frame, renders the
+  active strategies and then the menus, and ends it, as Vulkan's does;
+  `HighResTimer.calcElapsedTime`; and `StatCounter.incCycle()`. A game whose C++ loop does these must not
+  call them from script too. The three `StrategyMgr` calls and
+  `Device.render()` throw during a strategy pass
+  (`CStrategyMgr::isInPass()`), where a script would re-enter or free the
+  active list.
+- `NScriptCamera` binds `CCamera` (the `CObject` visibility and transform
+  calls, `toOrthoCoord`, `toScreenCoord`, `transform`) as references to
+  the manager's cameras, and the `CameraMgr` global (`getDefault`,
+  `get`, `addToTransList`, `removeFromTransList`, `clearTransList`,
+  `transform`, `rebuildProjectionMatrix`).
+  `CameraMgr.clear()` isn't bound: strategies and scripts keep camera
+  references. Register it after `CPoint`, and `NScriptStatCounter` with
+  it.
 - `CSprite` and `CObject` share the `CObject` visibility and transform
   calls through `NScriptObject::Register()`.
 - `CNode`, `CObject`, `CSprite`, `CStrategy`, and `uiControl` handles are

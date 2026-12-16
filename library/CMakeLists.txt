@@ -110,6 +110,8 @@ set(LIBRARY_SOURCES
     script/scriptlightmanager.cpp
     script/scriptfontmanager.cpp
     script/scriptscriptmanager.cpp
+    script/scriptcamera.cpp
+    script/scriptstatcounter.cpp
     script/scriptvisual.cpp )
 
 # Linux-only source files
