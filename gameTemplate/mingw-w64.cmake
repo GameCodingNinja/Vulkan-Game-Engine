@@ -1,7 +1,7 @@
 # Cross-compile the game for 64-bit Windows with MinGW-w64 on Linux, for a
 # smoke test under Wine or Proton before running it on Windows.
 #
-#   cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug
+#   cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug
 #   cmake --build mingw
 #
 # MinGW has no Vulkan headers or vulkan-1 import library, so this copies the

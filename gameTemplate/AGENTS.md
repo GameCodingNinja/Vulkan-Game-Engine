@@ -94,12 +94,12 @@ rasterizer with the Vulkan renderer.
 - Debug: `mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=Debug .. && make`
 - Release: `mkdir release && cd release && cmake -DCMAKE_BUILD_TYPE=Release .. && make`
 - Windows smoke test on Linux: cross-build with MinGW-w64 through
-  `cmake/mingw-w64.cmake`, which makes the `vulkan-1` import library and
+  `mingw-w64.cmake`, which makes the `vulkan-1` import library and
   copies the system Vulkan headers, then run the `.exe` under Steam's
   Proton, whose Wine passes Vulkan to the host driver. From `gameTemplate/`:
 
   ```bash
-  cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug
+  cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug
   cmake --build mingw
   WINEPREFIX=$HOME/.local/share/wineprefixes/gametemplate WINEPATH='Z:\usr\x86_64-w64-mingw32\bin' \
       "$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine" \

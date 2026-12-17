@@ -97,10 +97,10 @@
             "options": {
                 "cwd": "${workspaceRoot}"
             },
-            "command": "rm -rf build release mingw",
+            "command": "rm -rf build release mingw mingw-release",
             "problemMatcher": [],
             "windows": {
-                "command": "foreach ($dir in 'build', 'release', 'mingw') { if (Test-Path $dir) { Remove-Item -Recurse -Force $dir } }"
+                "command": "foreach ($dir in 'build', 'release', 'mingw', 'mingw-release') { if (Test-Path $dir) { Remove-Item -Recurse -Force $dir } }"
             }
         },
         {
@@ -128,12 +128,39 @@
             }
         },
         {
+            "label": "CMake Windows (MinGW)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "rm -rf mingw; cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug",
+            "problemMatcher": []
+        },
+        {
             "label": "Build Windows (MinGW)",
             "type": "shell",
             "options": {
                 "cwd": "${workspaceRoot}"
             },
-            "command": "cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug && cmake --build mingw --parallel 10",
+            "command": "cmake --build mingw --parallel 10",
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake Windows Release (MinGW)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "cmake -S . -B mingw-release -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake -DCMAKE_BUILD_TYPE=Release",
+            "problemMatcher": []
+        },
+        {
+            "label": "Build Windows Release (MinGW)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "cmake --build mingw-release --parallel 10",
             "problemMatcher": []
         },
         {
@@ -147,6 +174,19 @@
                 }
             },
             "command": "\"$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine\" mingw/source/gametemplate.exe",
+            "problemMatcher": []
+        },
+        {
+            "label": "Run Windows Release on Proton",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}",
+                "env": {
+                    "WINEPREFIX": "${env:HOME}/.local/share/wineprefixes/gametemplate",
+                    "WINEPATH": "Z:\\usr\\x86_64-w64-mingw32\\bin"
+                }
+            },
+            "command": "\"$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine\" mingw-release/source/gametemplate.exe",
             "problemMatcher": []
         }
     ]
