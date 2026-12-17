@@ -1,0 +1,20 @@
+<strategy defaultGroup="(startup)">
+
+    <node name="logo">
+        
+        <sprite objectName="logo">
+            <position x="0" y="10" z="-20"/>
+        </sprite>
+
+    </node>
+
+    <!-- The loading bar under the logo. Its max is the load step count. -->
+    <node name="loading_bar">
+        <uiProgressBar defaultState="inactive">
+            <filePath file="data/objects/2d/startup/loadingbar.ctrl"/>
+            <position x="0" y="-270"/>
+            <orentation type="horz" alignment="left"/>
+        </uiProgressBar>
+    </node>
+
+</strategy>

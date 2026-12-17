@@ -8,3 +8,14 @@
 /gameTemplate/data/saves/
 /gameTemplate/mingw/
 /gameTemplate/mingw-release/
+
+/scriptGameTemplate/Win32/
+/scriptGameTemplate/AS_DEBUG/
+/scriptGameTemplate/.vs/
+/scriptGameTemplate/gameTemplate.sdf
+/scriptGameTemplate/gameTemplate.VC.opendb
+/scriptGameTemplate/build/
+/scriptGameTemplate/release/
+/scriptGameTemplate/data/saves/
+/scriptGameTemplate/mingw/
+/scriptGameTemplate/mingw-release/
