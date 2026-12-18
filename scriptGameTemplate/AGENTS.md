@@ -63,7 +63,10 @@ plan that moved the game into script; the SDL2 engine's
     when assets change. On `ESE_THREAD_LOAD_COMPLETE` (0x9003, sent at
     the end of the thread function) it loads the sounds, turns actions
     on, and spawns `State_FadeOut`; on `ESE_FADE_OUT_COMPLETE` it changes
-    to the run state. State event IDs are in `state_defs.as`.
+    to the run state. State event IDs are in `state_defs.as`. A quit
+    during the load skips its `destroy()` frees, since `~CGame()` waits
+    for the thread before it frees the managers; `CGame` stops passing
+    events to the state after a quit.
   - `LoadStartUpAssets()` loads the fonts, bindings, light and menu list
     tables, builds the `(menu)` and `(run)` script groups, calls
     `LoadRunAssets()` (`runstate.as`: object data, lights, and the `-run-`

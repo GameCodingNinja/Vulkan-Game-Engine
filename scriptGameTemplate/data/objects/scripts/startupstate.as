@@ -18,6 +18,9 @@ final class CStartUpState : iGameState
     // The library's file load count when the load started
     int mLoadCountStart = 0;
 
+    // Is the load thread running?
+    bool mLoading = false;
+
     //
     //  DESC: Load and show the startup screen, then fade it in
     //
@@ -50,11 +53,16 @@ final class CStartUpState : iGameState
 
     //
     //  DESC: Free the startup screen. Its sprites go before their data.
+    //  NOTE: A quit during the load leaves them to the C++ host, which
+    //        waits for the load thread before it frees the managers.
     //
     void destroy() override
     {
-        StrategyMgr.deleteStrategy( "_startup_" );
-        ObjectDataMgr.freeGroup( "(startup)" );
+        if( !mLoading )
+        {
+            StrategyMgr.deleteStrategy( "_startup_" );
+            ObjectDataMgr.freeGroup( "(startup)" );
+        }
     }
 
     //
@@ -65,12 +73,15 @@ final class CStartUpState : iGameState
         // Load the rest while the game loop draws the startup screen
         if( event.type == NStateDefs::ESE_FADE_IN_COMPLETE )
         {
+            mLoading = true;
             SpawnByThread( "LoadStartUpAssets" );
         }
         // Sent from the load thread when it's done. An error on the thread
         // is rethrown by the C++ host instead.
         else if( event.type == NStateDefs::ESE_THREAD_LOAD_COMPLETE )
         {
+            mLoading = false;
+
             // The real file count, for LOAD_FILE_COUNT
             Print( "StartUp State load complete!: " + (GetLoadCount() - mLoadCountStart) + " files" );
 

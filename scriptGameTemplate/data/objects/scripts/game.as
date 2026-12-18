@@ -64,7 +64,8 @@ class CGame
                 // Hide the window to give the impression of a quick exit
                 Device.showWindow( false );
             }
-            else
+            // Events after a quit could start work during the shutdown
+            else if( mGameRunning )
             {
                 mGameState.handleEvent( event );
             }
