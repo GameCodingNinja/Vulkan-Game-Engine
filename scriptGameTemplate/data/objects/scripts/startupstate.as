@@ -5,7 +5,152 @@
 //         of the assets load on a thread.
 //
 
-//  NOTE: A black screen until the startup state is ported.
+// The number of files LoadStartUpAssets() loads, which fill the loading
+// bar, as the JavaScript engine's STARTUP_ASSET_COUNT does. The load logs
+// the real count when it's done; update this when it changes.
+const int LOAD_FILE_COUNT = 133;
+
 final class CStartUpState : iGameState
 {
+    // The loading bar node's control in the _startup_ strategy
+    uiControl @mLoadBar;
+
+    // The library's file load count when the load started
+    int mLoadCountStart = 0;
+
+    //
+    //  DESC: Load and show the startup screen, then fade it in
+    //
+    void init() override
+    {
+        // Load the startup screen assets
+        ObjectDataMgr.loadListTable( "data/objects/2d/objectDataList/dataListTable.lst" );
+        ObjectDataMgr.loadGroup( "(startup)" );
+
+        // The strategy and loader list tables. The load thread only reads them.
+        StrategyMgr.loadListTable( "data/objects/strategy/strategyListTable.lst" );
+        StrategyLoader.loadListTable( "data/objects/strategy/loaderListTable.lst" );
+
+        // The startup screen is the _startup_ strategy: the logo and the loading bar
+        StrategyLoader.load( "data/objects/strategy/state/startup.loader" );
+
+        @mLoadBar = StrategyMgr.getStrategy( "_startup_" ).getNode( "loading_bar" ).getControl();
+        mLoadBar.setProgressBarMaxValue( LOAD_FILE_COUNT );
+        mLoadBar.setProgressBarValue( 0 );
+
+        // No actions until the load thread has the key and mouse bindings
+        ActionMgr.enableAction( false );
+
+        // The loading bar counts the files loaded from here on
+        mLoadCountStart = GetLoadCount();
+
+        // The load thread starts when the fade in is done
+        Spawn( "State_StartUpFadeIn" );
+    }
+
+    //
+    //  DESC: Free the startup screen. Its sprites go before their data.
+    //
+    void destroy() override
+    {
+        StrategyMgr.deleteStrategy( "_startup_" );
+        ObjectDataMgr.freeGroup( "(startup)" );
+    }
+
+    //
+    //  DESC: Handle the fade and load events
+    //
+    void handleEvent( const CEvent &in event ) override
+    {
+        // Load the rest while the game loop draws the startup screen
+        if( event.type == NStateDefs::ESE_FADE_IN_COMPLETE )
+        {
+            SpawnByThread( "LoadStartUpAssets" );
+        }
+        // Sent from the load thread when it's done. An error on the thread
+        // is rethrown by the C++ host instead.
+        else if( event.type == NStateDefs::ESE_THREAD_LOAD_COMPLETE )
+        {
+            // The real file count, for LOAD_FILE_COUNT
+            Print( "StartUp State load complete!: " + (GetLoadCount() - mLoadCountStart) + " files" );
+
+            // Sounds load on the main thread because the C++ host's
+            // sound update walks the sound groups every frame. The music
+            // group starts the title music through playOnLoad.
+            SoundMgr.loadListTable( "data/sound/soundListTable.lst" );
+            SoundMgr.loadGroup( "(menu)" );
+            SoundMgr.loadGroup( "(music)" );
+
+            // The bindings are loaded
+            ActionMgr.enableAction( true );
+
+            Spawn( "State_FadeOut" );
+        }
+        else if( event.type == NStateDefs::ESE_FADE_OUT_COMPLETE )
+        {
+            mChangeState = true;
+        }
+    }
+
+    //
+    //  DESC: Set the loading bar from the files loaded so far and
+    //        update the strategies
+    //
+    void update() override
+    {
+        const int count = GetLoadCount() - mLoadCountStart;
+        if( count != int(mLoadBar.getProgressBarValue()) )
+            mLoadBar.setProgressBarValue( count );
+
+        StrategyMgr.update();
+    }
+
+    //
+    //  DESC: Transform the strategies
+    //
+    void transform() override
+    {
+        StrategyMgr.transform();
+    }
+
+    //
+    //  DESC: The run state follows
+    //
+    iGameState @ getNextState() override
+    {
+        return CRunState();
+    }
 };
+
+//
+//  DESC: Load the assets. Runs on the load thread.
+//  NOTE: Only load what the main thread doesn't touch while it runs.
+//        Sounds load on the main thread when this is done.
+//
+void LoadStartUpAssets()
+{
+    // Load the fonts first; menus and text need them
+    FontMgr.load( "data/textures/fonts/font.lst" );
+
+    // Load the key and mouse bindings
+    ActionMgr.loadFromFile( "data/settings/controllerMapping.cfg" );
+
+    // Load the list tables
+    LightMgr.loadListTable( "data/objects/lightDataList/dataListTable.lst" );
+    MenuMgr.loadListTable( "data/objects/2d/menu/menuListTable.lst" );
+
+    // Build the scripts before the objects whose script lists name them
+    ScriptMgr.loadGroup( "(menu)" );
+    ScriptMgr.loadGroup( "(run)" );
+
+    // Load the run state assets
+    LoadRunAssets();
+
+    // Load and init the menus. Init prepares the controls' scripts; none
+    // run on the main thread until the load is done.
+    MenuMgr.loadMenuAction( "data/objects/2d/menu/menu_action.lst" );
+    MenuMgr.loadGroup( "(menu)" );
+
+    // Let the main thread know the load is done
+    DispatchEvent( NStateDefs::ESE_THREAD_LOAD_COMPLETE );
+}
