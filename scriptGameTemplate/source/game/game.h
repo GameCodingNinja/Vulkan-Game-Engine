@@ -1,7 +1,9 @@
 
 //
 //  FILE:  game.h
-//  DESC:  CGame class
+//  DESC:  CGame class. Hosts the script game: starts the engine,
+//         registers the script bindings, polls the window, and runs
+//         the script's main() once per frame.
 //
 
 #ifndef __game_h__
@@ -13,12 +15,13 @@
 
 // Standard lib dependencies
 #include <string>
-#include <memory>
+#include <vector>
 #include <optional>
 
 // Forward declaration(s)
 class IWindow;
-class iGameState;
+class asIScriptContext;
+class asIScriptGeneric;
 
 class CGame
 {
@@ -30,63 +33,41 @@ public:
     // Destructor
     ~CGame();
 
-    // Load the settings and cameras, start the systems, and create the window
+    // Load the settings and cameras, start the systems, create the window,
+    // and prepare the script's main()
     void Create();
 
-    // Main game loop
+    // Run one frame of the scripts. False once the script's main() returns.
     bool GameLoop();
 
     // Display error massage
     void DisplayErrorMsg( const std::string & title, const std::string & msg );
 
-    // Is the game running?
-    bool IsGameRunning() const;
-
 private:
 
-    // Game start init
-    void Init();
+    // Register the script bindings
+    void RegisterScripts();
+
+    // Poll for game events. Bound for script as PollEvents().
+    void PollEvents();
+
+    // PollEvents() script wrapper
+    static void PollEventsScript( asIScriptGeneric * pScriptGen );
 
     // Handle events
-    bool HandleEvent( const CEvent & rEvent );
-
-    // Handle the state change
-    void DoStateChange();
-
-    // Check for collision and react to it
-    void ReactToCollision();
-
-    // Update animations, Move sprites, Check for collision
-    void Update();
-
-    // Transform game objects
-    void Transform();
-
-    // Start the game
-    void StartGame();
-
-    // Stop the game
-    void StopGame();
-
-    // Do the rendering
-    void render();
-
-    // Poll for game events
-    void PollEvents();
+    void HandleEvent( const CEvent & rEvent );
 
 private:
 
     // The window we'll be rendering to
     IWindow * m_pWindow;
 
-    // flag to indicate the game is running
-    bool m_gameRunning;
-
     // The newest window size the frame's events sent, if any
     std::optional<CSize<int>> m_pendingResize;
 
-    // scoped pointer Game State
-    std::unique_ptr<iGameState> spGameState;
+    // The script's main() runs in its own context list, so the loop ends
+    // when it returns even while spawned scripts still run
+    std::vector<asIScriptContext *> m_pMainContextVec;
 
 };
 

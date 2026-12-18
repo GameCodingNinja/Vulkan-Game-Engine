@@ -125,5 +125,6 @@ namespace NScriptGlobals
         Throw( pEngine->RegisterGlobalFunction("int DispatchEvent(int type, int code = 0)", asFUNCTION(DispatchEvent), asCALL_GENERIC) );
         Throw( pEngine->RegisterGlobalFunction("void Spawn(string &in, string &in = '')", asFUNCTION(Spawn), asCALL_GENERIC) );
         Throw( pEngine->RegisterGlobalFunction("void SpawnByThread(string &in, string &in = '')", asFUNCTION(SpawnByThread), asCALL_GENERIC) );
+        Throw( pEngine->RegisterGlobalFunction("int GetLoadCount()", WRAP_FN(NGenFunc::GetLoadCount), asCALL_GENERIC) );
     }
 }

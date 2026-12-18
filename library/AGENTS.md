@@ -226,6 +226,7 @@ deliberately differs from them.
   directly, so they count; textures, OBJ meshes, sounds
   (`NCodecFactory`), and `NGenFunc::FileToBuf()` (scripts) count where
   they read the file. A new kind of file load must count too.
+- Scripts read it with the global `GetLoadCount()` (`scriptglobals.cpp`).
 
 ## Easing
 

@@ -1,0 +1,28 @@
+Script Game Template - Summary
+
+What it is:
+Turn scriptGameTemplate into a game written entirely in AngelScript that
+does the same thing as gameTemplate: the startup screen with its fade
+and loading bar, then the run state behind the pause menu. The SDL2
+engine's scriptGameTemplate is the model.
+
+What stays in C++: a small host that starts the engine, registers the
+script calls, reads the window and gamepads, passes each event to the
+key bindings and menus, keeps sound running, and runs the script's
+main() once per frame until main() returns. It also shuts everything
+down in the right order.
+
+What moves to script: the game loop, the startup state with its
+background load, and the run state.
+
+The library needs one small addition: the file load count, so the
+script can fill the loading bar.
+
+Phases (each ends with testing and your review and commit):
+
+1. C++ host and the game loop in script, showing a black window that
+   closes cleanly.
+2. Startup state in script: fade in, loading bar, background load,
+   sounds, fade out.
+3. Run state in script; the old C++ states are deleted.
+4. Update the docs and roadmap; you test on Windows.

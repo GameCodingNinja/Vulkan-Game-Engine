@@ -1,5 +1,14 @@
 <listTable>
 
+    <!-- The game: main(), its loop, and the states. The C++ host builds it at startup. -->
+    <groupList groupName="(main)">
+        <file path="data/objects/scripts/state_defs.as"/>
+        <file path="data/objects/scripts/igamestate.as"/>
+        <file path="data/objects/scripts/startupstate.as"/>
+        <file path="data/objects/scripts/game.as"/>
+        <file path="data/objects/scripts/main.as"/>
+    </groupList>
+
     <!-- State scripts: the screen fades -->
     <groupList groupName="(state)">
         <file path="data/objects/scripts/state_defs.as"/>

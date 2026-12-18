@@ -7,9 +7,6 @@
 // Physical component dependency
 #include "game.h"
 
-// Standard lib dependencies
-#include <stdio.h>
-
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -20,7 +17,6 @@
 #include <utilities/genfunc.h>
 #include <utilities/settings.h>
 #include <utilities/highresolutiontimer.h>
-#include <utilities/statcounter.h>
 #include <utilities/threadpool.h>
 #include <system/device.h>
 #include <system/iwindow.h>
@@ -31,21 +27,49 @@
 #include <managers/cameramanager.h>
 #include <managers/actionmanager.h>
 #include <sound/soundmanager.h>
-#include <script/scriptmanager.h>
 #include <gui/menumanager.h>
 #include <physics/physicsworldmanager2d.h>
 #include <strategy/strategymanager.h>
+#include <script/scriptmanager.h>
+#include <script/scriptglobals.h>
+#include <script/scriptsize.h>
+#include <script/scriptpoint.h>
+#include <script/scriptcolor.h>
+#include <script/scriptvisual.h>
+#include <script/scriptbitmask.h>
+#include <script/scripttimer.h>
+#include <script/scripthighresolutiontimer.h>
+#include <script/scripteasing.h>
+#include <script/scriptsettings.h>
+#include <script/scriptdevice.h>
+#include <script/scriptactionmanager.h>
+#include <script/scriptsound.h>
+#include <script/scriptsprite.h>
+#include <script/scriptuicontrol.h>
+#include <script/scriptmenu.h>
+#include <script/scriptmenumanager.h>
+#include <script/scriptstrategy.h>
+#include <script/scriptcollision.h>
+#include <script/scriptphysics.h>
+#include <script/scriptcamera.h>
+#include <script/scriptstatcounter.h>
+#include <script/scriptobjectdatamanager.h>
+#include <script/scriptlightmanager.h>
+#include <script/scriptfontmanager.h>
+#include <script/scriptscriptmanager.h>
 
-// Game dependencies
-#include "../state/startupstate.h"
-#include "../state/runstate.h"
+// AngelScript lib dependencies
+#include <angelscript.h>
+#include <scriptstdstring/scriptstdstring.h>
+#include <scriptarray/scriptarray.h>
+#include <scriptdictionary/scriptdictionary.h>
+#include <scriptmath/scriptmath.h>
 
 //
 //  DESC: Constructer
 //
 CGame::CGame()
-    : m_pWindow(nullptr),
-      m_gameRunning(false)
+    : m_pWindow(nullptr)
 {
 }   // constructor
 
@@ -55,9 +79,20 @@ CGame::CGame()
 //
 CGame::~CGame()
 {
-    // Free the state, the strategies, and the menus first so their sprites
+    // Wait for any load threads before freeing the managers they load into
+    CScriptMgr::Instance().waitForThreads();
+
+    // An error can stop the script's main() mid run
+    for( auto pContext : m_pMainContextVec )
+    {
+        pContext->Abort();
+        CScriptMgr::Instance().recycleContext( pContext );
+    }
+
+    m_pMainContextVec.clear();
+
+    // Free the strategies and the menus first so their sprites
     // recycle their script contexts
-    spGameState.reset();
     CStrategyMgr::Instance().clear();
     CMenuMgr::Instance().clear();
 
@@ -83,9 +118,9 @@ CGame::~CGame()
 
 
 //
-//  DESC: Load the settings and cameras, start the systems, and create
-//        the game window. Runs inside main()'s try block so a load error
-//        reaches DisplayErrorMsg().
+//  DESC: Load the settings and cameras, start the systems, create the
+//        game window, and prepare the script's main(). Runs inside
+//        main()'s try block so a load error reaches DisplayErrorMsg().
 //
 void CGame::Create()
 {
@@ -110,17 +145,6 @@ void CGame::Create()
     // Get local copy of the window handle
     m_pWindow = CDevice::Instance().GetNativeWindow();
 
-    // Game start init
-    Init();
-
-}   // Create
-
-
-//
-//  DESC: Init the game
-//
-void CGame::Init()
-{
     // Show the window
     CDevice::Instance().ShowWindow( true );
 
@@ -128,36 +152,89 @@ void CGame::Init()
     CVulkanRender::Instance().beginFrame();
     CVulkanRender::Instance().endFrame();
 
-    // Create the startup state
-    spGameState.reset( new CStartUpState );
-    spGameState->Init();
+    // Keep each event for the scripts' ActionMgr.pollEvent()
+    CActionMgr::Instance().enableEventQueue();
 
-    // Let the games begin
-    StartGame();
+    // Create the script engine and register the bindings
+    CScriptMgr::Instance().init();
+    RegisterScripts();
 
-}	// Init
+    // Build the main script group and prepare the script's main()
+    CScriptMgr::Instance().LoadListTable( "data/objects/scripts/scriptListTable.lst" );
+    CScriptMgr::Instance().loadGroup( "(main)" );
+    CScriptMgr::Instance().prepare( "(main)", "main", m_pMainContextVec );
+
+    // Reset the elapsed time before entering the game loop
+    CHighResTimer::Instance().CalcElapsedTime();
+
+}   // Create
 
 
 //
-//  DESC: Handle the state change
+//  DESC: Register the script bindings in dependency order
 //
-void CGame::DoStateChange()
+void CGame::RegisterScripts()
 {
-    // The startup state is the only one that changes state
-    if( spGameState->DoStateChange() )
-    {
-        spGameState.reset( new CRunState );
-        spGameState->Init();
-    }
+    asIScriptEngine * pEngine = CScriptMgr::Instance().getEnginePtr();
 
-}   // DoStateChange */
+    RegisterStdString( pEngine );
+    RegisterScriptArray( pEngine, true );
+    RegisterStdStringUtils( pEngine );
+    RegisterScriptDictionary( pEngine );
+    RegisterScriptMath( pEngine );
+    NScriptGlobals::Register();
+    NScriptColor::Register();
+    NScriptVisual::Register();
+    NScriptHighResolutionTimer::Register();
+    NScriptEasing::Register();
+    NScriptSize::Register();
+    NScriptPoint::Register();
+    NScriptBitmask::Register();
+    NScriptTimer::Register();
+    NScriptSettings::Register();
+    NScriptDevice::Register();
+    NScriptActionManager::Register();
+    NScriptSound::Register();
+    NScriptSprite::Register();
+    NScriptUIControl::Register();
+    NScriptMenu::Register();
+    NScriptMenuManager::Register();
+    NScriptStrategy::Register();
+    NScriptCollision::Register();
+    NScriptPhysics::Register();
+    NScriptCamera::Register();
+    NScriptStatCounter::Register();
+    NScriptObjectDataManager::Register();
+    NScriptLightManager::Register();
+    NScriptFontManager::Register();
+    NScriptScriptManager::Register();
+
+    // The game's own call
+    NScriptGlobals::Throw( pEngine->RegisterGlobalFunction(
+        "void PollEvents()", asFUNCTION(PollEventsScript), asCALL_GENERIC, this ) );
+
+}   // RegisterScripts
 
 
 //
-//  DESC: Poll for game events
+//  DESC: PollEvents() script wrapper. The game is the auxiliary pointer.
+//
+void CGame::PollEventsScript( asIScriptGeneric * pScriptGen )
+{
+    static_cast<CGame *>(pScriptGen->GetAuxiliary())->PollEvents();
+
+}   // PollEventsScript
+
+
+//
+//  DESC: Poll for game events. The scripts read them with
+//        ActionMgr.pollEvent().
 //
 void CGame::PollEvents()
 {
+    // The scripts read only this frame's events
+    CActionMgr::Instance().clearQueue();
+
     // Poll native events
     m_pWindow->PollEvents();
 
@@ -167,20 +244,7 @@ void CGame::PollEvents()
     // Handle events on queue
     CEvent event;
     while( CEventQueue::Instance().PollEvent(event) )
-    {
-        // let the game handle the event
-        // turns true on quit
-        if( HandleEvent( event ) )
-        {
-            // Stop the game
-            m_gameRunning = false;
-
-            // Hide the window to give the impression of a quick exit
-            CDevice::Instance().ShowWindow( false );
-
-            break;
-        }
-    }
+        HandleEvent( event );
 
     // A drag resize sends many sizes; only the last one matters
     if( m_pendingResize.has_value() )
@@ -188,17 +252,18 @@ void CGame::PollEvents()
         CDevice::Instance().HandleResolutionChange( m_pendingResize->w, m_pendingResize->h );
         m_pendingResize.reset();
     }
+
+    // Advance timed sound behavior before the scripts react to this frame
+    CSoundMgr::Instance().update();
+
 }   // PollEvents
 
 
 //
 //  DESC: Handle events
 //
-bool CGame::HandleEvent( const CEvent & rEvent )
+void CGame::HandleEvent( const CEvent & rEvent )
 {
-    if( rEvent.type == EVENT_QUIT )
-        return true;
-
     // Keep the newest size; PollEvents() handles it once after the events,
     // between frames, since recreating the swapchain waits for the GPU
     if( rEvent.type == EVENT_WINDOW_RESIZE )
@@ -218,103 +283,30 @@ bool CGame::HandleEvent( const CEvent & rEvent )
         CGamepadMgr::Instance().setFocus( true );
     }
 
-    // Find the actions the event hit before the state asks about them
+    // Find the actions the event hit and queue it for the scripts
     CActionMgr::Instance().handleEvent( rEvent );
 
-    // Handle events
-    spGameState->HandleEvent( rEvent );
-
-    return false;
+    // The menus see each event in order
+    CMenuMgr::Instance().handleEvent( rEvent );
 
 }	// HandleEvent
 
 
 //
-//  DESC: Main game loop
+//  DESC: Run one frame of the scripts: the spawned ones, then the
+//        script's main() up to its next Suspend()
+//  RET: bool - false once the script's main() returns
 //
 bool CGame::GameLoop()
 {
-    // Handle the state change
-    DoStateChange();
-
-    // Poll for game events
-    PollEvents();
-
-    // First thing we need to do is get our elapsed time
-    CHighResTimer::Instance().CalcElapsedTime();
-
-    if( m_gameRunning )
-    {
-        // Check for collision and react to it
-        ReactToCollision();
-
-        // Update animations, Move sprites, Check for collision
-        Update();
-
-        // Transform game objects
-        Transform();
-
-        // Do the rendering
-        render();
-
-        // Inc the cycle
-        CStatCounter::Instance().IncCycle( m_pWindow );
-    }
-
-    return m_gameRunning;
-
-}   // GameLoop
-
-
-//
-//  DESC: Check for collision and react to it.
-//
-void CGame::ReactToCollision()
-{
-
-}	// ReactToCollision
-
-
-//
-//  DESC: Update animations
-//
-void CGame::Update()
-{
-    // Advance timed sound behavior before the state reacts to this frame
-    CSoundMgr::Instance().update();
-
-    // Run the scripts the manager owns, such as spawned ones
+    // Also rethrows a load thread's error
     CScriptMgr::Instance().update();
 
-    spGameState->Update();
+    CScriptMgr::Instance().update( m_pMainContextVec );
 
-}	// Update
+    return !m_pMainContextVec.empty();
 
-
-//
-//  DESC: Transform game objects
-//
-void CGame::Transform()
-{
-    spGameState->Transform();
-
-}	// Transform
-
-
-//
-//  DESC: Do the rendering
-//
-void CGame::render()
-{
-    CVulkanRender::Instance().beginFrame();
-
-    // Render game content
-    spGameState->render();
-
-    // Record, submit, and present the frame
-    CVulkanRender::Instance().endFrame();
-
-}   // Render
+}   // GameLoop
 
 
 //
@@ -329,34 +321,3 @@ void CGame::DisplayErrorMsg( const std::string & title, const std::string & msg 
     #endif
 
 }   // DisplayErrorMsg
-
-
-//
-//  DESC: Start the game
-//
-void CGame::StartGame()
-{
-    m_gameRunning = true;
-
-}   // StartGame
-
-
-//
-//  DESC: Stop the game
-//
-void CGame::StopGame()
-{
-    m_gameRunning = false;
-
-}   // StopGame
-
-
-//
-//  DESC: Is the game running?
-//  RET: bool - true or false if game is running
-//
-bool CGame::IsGameRunning() const
-{
-    return m_gameRunning;
-
-}   // IsGameRunning
