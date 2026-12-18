@@ -26,3 +26,5 @@ Phases (each ends with testing and your review and commit):
    sounds, fade out.
 3. Run state in script; the old C++ states are deleted.
 4. Update the docs and roadmap; you test on Windows.
+
+All four phases are done.
