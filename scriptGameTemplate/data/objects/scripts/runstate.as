@@ -4,9 +4,57 @@
 //  DESC:  CRunState class. Runs the game for the rest of the session.
 //
 
-//  NOTE: A black screen until the run state is ported.
 final class CRunState : iGameState
 {
+    //
+    //  DESC: Activate the strategies and open the pause menu
+    //
+    void init() override
+    {
+        StrategyMgr.activateStrategyLst( {"_run_"} );
+
+        // One update moves the new nodes into the active lists, so they show
+        // behind the pause menu while the strategy updates are paused
+        StrategyMgr.update();
+
+        // Start paused behind the pause menu. The gameplay starts when it closes.
+        MenuMgr.activateTree( "pause_tree" );
+        MenuMgr.transitionMenu( "pause_tree" );
+        MenuMgr.allow();
+
+        // Fade in from the startup screen's black
+        Spawn( "State_FadeIn" );
+    }
+
+    //
+    //  DESC: The window lost the focus: pause the game behind the pause
+    //        menu. The C++ host already passed the event to the menus.
+    //
+    void handleEvent( const CEvent &in event ) override
+    {
+        if( (event.type == EVENT_WINDOW_FOCUS_LOST) && !MenuMgr.isActive() )
+            MenuMgr.transitionMenu( "pause_tree" );
+    }
+
+    //
+    //  DESC: Update the menus, and the gameplay while no menu is up
+    //
+    void update() override
+    {
+        MenuMgr.update();
+
+        if( !MenuMgr.isActive() )
+            StrategyMgr.update();
+    }
+
+    //
+    //  DESC: Transform the strategies, then the menus
+    //
+    void transform() override
+    {
+        StrategyMgr.transform();
+        MenuMgr.transform();
+    }
 };
 
 //

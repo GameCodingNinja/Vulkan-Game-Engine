@@ -4,16 +4,12 @@ if(WIN32)
     add_executable(
         scriptgametemplate WIN32
         game/game.cpp
-        game/main.cpp
-        state/startupstate.cpp
-        state/runstate.cpp )
+        game/main.cpp )
 else()
     add_executable(
         scriptgametemplate
         game/game.cpp
-        game/main.cpp
-        state/startupstate.cpp
-        state/runstate.cpp )
+        game/main.cpp )
 endif()
 
 # List all the libraries to link against
