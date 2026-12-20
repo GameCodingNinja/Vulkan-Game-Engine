@@ -167,7 +167,7 @@ void CStartUpState::AssetLoad()
         CFontMgr::Instance().loadFromJSON( "data/textures/fonts/font.lst" );
 
         // Load the key and mouse bindings
-        CActionMgr::Instance().loadFromFile( "data/settings/controllerMapping.cfg" );
+        CActionMgr::Instance().loadFromJSON( "data/settings/controllerMapping.cfg" );
 
 
         // Register the rest of the script bindings in dependency order.

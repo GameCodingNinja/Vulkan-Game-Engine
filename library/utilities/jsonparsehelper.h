@@ -40,6 +40,14 @@ namespace NJsonParseHelper
     // Get a member that must be there
     const Json & getMember( const Json & json, const char * name, const std::string & context );
 
+    // Get an optional object member, or null when it isn't there.
+    // Throws if it's there but not an object.
+    const Json * getOptionalObject( const Json & json, const char * name, const std::string & context );
+
+    // Get an optional array member, or null when it isn't there.
+    // Throws if it's there but not an array.
+    const Json * getOptionalArray( const Json & json, const char * name, const std::string & context );
+
     // Load a string member
     std::string loadString( const Json & json, const char * name, const std::string & context );
 

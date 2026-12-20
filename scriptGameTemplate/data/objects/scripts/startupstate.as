@@ -144,7 +144,7 @@ void LoadStartUpAssets()
     FontMgr.loadFromJSON( "data/textures/fonts/font.lst" );
 
     // Load the key and mouse bindings
-    ActionMgr.loadFromFile( "data/settings/controllerMapping.cfg" );
+    ActionMgr.loadFromJSON( "data/settings/controllerMapping.cfg" );
 
     // Load the list tables
     LightMgr.loadListTableFromJSON( "data/objects/lightDataList/dataListTable.lst" );

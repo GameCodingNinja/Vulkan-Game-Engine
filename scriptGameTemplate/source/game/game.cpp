@@ -125,7 +125,7 @@ CGame::~CGame()
 void CGame::Create()
 {
     // Load the settings file
-    CSettings::Instance().loadFromXML("data/settings/settings.cfg");
+    CSettings::Instance().loadFromJSON("data/settings/settings.cfg");
 
     // Load the camera data early because many objects init the default camera in their constructor
     CCameraMgr::Instance().load( "data/objects/camera.lst" );

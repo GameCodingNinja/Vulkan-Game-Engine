@@ -8,7 +8,7 @@
 #include <utilities/settings.h>
 
 // Game lib dependencies
-#include <utilities/xmlparsehelper.h>
+#include <utilities/jsonparsehelper.h>
 #include <utilities/exceptionhandling.h>
 #include <utilities/genfunc.h>
 #include <utilities/savefile.h>
@@ -55,129 +55,125 @@ CSettings::~CSettings()
 
 
 //
-//  DESC: Load settings data from xml file
+//  DESC: Load settings data from a JSON file, as the JavaScript engine's
+//        settings object with this engine's settings added
 //
-void CSettings::loadFromXML( const std::string & filePath )
+void CSettings::loadFromJSON( const std::string & filePath )
 {
-    // this open and parse the XML file:
-    const XMLNode mainNode = NParseHelper::openFile( filePath.c_str(), "settings" );
+    const NJsonParseHelper::Json json = NJsonParseHelper::openFile( filePath );
 
-    if( !mainNode.isEmpty() )
+    if( !json.is_object() )
     {
-        const XMLNode displayListNode = mainNode.getChildNode("display");
-        if( !displayListNode.isEmpty() )
-        {
-            // Get the attributes from the "resolution" node
-            const XMLNode resolutionNode = displayListNode.getChildNode("resolution");
-            if( !resolutionNode.isEmpty() )
-            {
-                m_size.w = std::atoi(resolutionNode.getAttribute("width"));
-                m_size.h = std::atoi(resolutionNode.getAttribute("height"));
-
-                if( resolutionNode.isAttributeSet("fullscreen") )
-                    m_fullScreen = ( std::strcmp( resolutionNode.getAttribute("fullscreen"), "true" ) == 0 );
-            }
-        }
-
-        const XMLNode deviceNode = mainNode.getChildNode("device");
-        if( !deviceNode.isEmpty() )
-        {
-            // The device (2D design) resolution, which sets the native aspect ratio
-            const XMLNode deviceResNode = deviceNode.getChildNode("resolution");
-            if( !deviceResNode.isEmpty() )
-            {
-                m_deviceSize.w = std::atoi(deviceResNode.getAttribute("width"));
-                m_deviceSize.h = std::atoi(deviceResNode.getAttribute("height"));
-            }
-
-            // Get the gamepad dead zone default
-            const XMLNode joypadNode = deviceNode.getChildNode("joypad");
-            if( !joypadNode.isEmpty() && joypadNode.isAttributeSet("stickDeadZone") )
-                m_gamePadStickDeadZone = std::atoi(joypadNode.getAttribute("stickDeadZone"));
-
-            // Get the projection info
-            const XMLNode projectionNode = deviceNode.getChildNode("projection");
-            if( !projectionNode.isEmpty() )
-            {
-                if( projectionNode.isAttributeSet("minZDist") )
-                    m_minZdist = std::atof(projectionNode.getAttribute("minZDist"));
-
-                if( projectionNode.isAttributeSet("maxZDist") )
-                    m_maxZdist = std::atof(projectionNode.getAttribute("maxZDist"));
-
-                if( projectionNode.isAttributeSet("view_angle") )
-                    m_viewAngle = std::atof(projectionNode.getAttribute("view_angle"));
-            }
-
-            // Convert to radians
-            m_viewAngle *= (float)defs_DEG_TO_RAD;
-
-            // Get the VSync setting from the backbuffer node
-            const XMLNode backBufferNode = deviceNode.getChildNode("backbuffer");
-            if( !backBufferNode.isEmpty() )
-            {
-                if( backBufferNode.isAttributeSet("VSync") )
-                    m_vSync = ( std::strcmp( backBufferNode.getAttribute("VSync"), "true" ) == 0 );
-            }
-
-            // Multisample anti-aliasing: 1 (off), 2, 4, or 8
-            const XMLNode antiAliasingNode = deviceNode.getChildNode("antiAliasing");
-            if( !antiAliasingNode.isEmpty() && antiAliasingNode.isAttributeSet("msaa") )
-            {
-                const std::string msaa( antiAliasingNode.getAttribute("msaa") );
-
-                if( (msaa != "1") && (msaa != "2") && (msaa != "4") && (msaa != "8") )
-                    throw NExcept::CCriticalException( "Settings Error!",
-                        NGenFunc::FormatString( "<antiAliasing msaa> must be 1, 2, 4, or 8, not (%s).", msaa.c_str() ) );
-
-                m_msaaSamples = std::stoi( msaa );
-            }
-        }
-
-        const XMLNode soundNode = mainNode.getChildNode("sound");
-        if( !soundNode.isEmpty() )
-        {
-            if( soundNode.isAttributeSet("frequency") )
-                m_frequency = std::atoi(soundNode.getAttribute("frequency"));
-
-            if( soundNode.isAttributeSet("sound_channels") )
-                m_soundChannels = std::atoi(soundNode.getAttribute("sound_channels"));
-
-            if( soundNode.isAttributeSet("chunksize") )
-                m_chunkSize = std::atoi(soundNode.getAttribute("chunksize"));
-
-            // Mixer channels per sound type, kept within 0-255
-            const XMLNode channelsNode = soundNode.getChildNode("channels");
-            if( !channelsNode.isEmpty() )
-            {
-                if( channelsNode.isAttributeSet("music") )
-                    m_musicChannels = std::clamp(std::atoi(channelsNode.getAttribute("music")), 0, 255);
-
-                if( channelsNode.isAttributeSet("ambient") )
-                    m_ambientChannels = std::clamp(std::atoi(channelsNode.getAttribute("ambient")), 0, 255);
-
-                if( channelsNode.isAttributeSet("dialog") )
-                    m_dialogChannels = std::clamp(std::atoi(channelsNode.getAttribute("dialog")), 0, 255);
-
-                if( channelsNode.isAttributeSet("effect") )
-                    m_effectChannels = std::clamp(std::atoi(channelsNode.getAttribute("effect")), 0, 255);
-            }
-        }
-
-        // The native aspect ratio comes only from the device resolution, so the
-        // window size, saved or resized, doesn't change the 2D layout
-        m_nativeAspectRatio = m_deviceSize.w / m_deviceSize.h;
-        m_deviceSizeHalf = m_deviceSize / 2.f;
-
-        // The player's choices in the save file replace the defaults above
-        CSaveFile::Instance().load();
-        loadFromSaveFile();
+        throw NExcept::CCriticalException( "Settings Error!",
+            NGenFunc::FormatString( "JSON settings is not an object (%s).", filePath.c_str() ) );
     }
+
+    // Display resolution, the starting window size
+    const NJsonParseHelper::Json * pDisplay = NJsonParseHelper::getOptionalObject( json, "display", filePath );
+    if( pDisplay != nullptr )
+    {
+        const NJsonParseHelper::Json * pResolution = NJsonParseHelper::getOptionalObject( *pDisplay, "resolution", filePath );
+        if( pResolution != nullptr )
+        {
+            m_size.w = (float)NJsonParseHelper::loadInt( *pResolution, "width", (int)m_size.w, 1, 32768, filePath );
+            m_size.h = (float)NJsonParseHelper::loadInt( *pResolution, "height", (int)m_size.h, 1, 32768, filePath );
+            m_fullScreen = NJsonParseHelper::loadBool( *pResolution, "fullscreen", m_fullScreen, filePath );
+        }
+    }
+
+    const NJsonParseHelper::Json * pDevice = NJsonParseHelper::getOptionalObject( json, "device", filePath );
+    if( pDevice != nullptr )
+    {
+        // The device (2D design) resolution, which sets the native aspect ratio
+        const NJsonParseHelper::Json * pResolution = NJsonParseHelper::getOptionalObject( *pDevice, "resolution", filePath );
+        if( pResolution != nullptr )
+        {
+            m_deviceSize.w = (float)NJsonParseHelper::loadInt( *pResolution, "width", (int)m_deviceSize.w, 1, 32768, filePath );
+            m_deviceSize.h = (float)NJsonParseHelper::loadInt( *pResolution, "height", (int)m_deviceSize.h, 1, 32768, filePath );
+        }
+
+        const NJsonParseHelper::Json * pProjection = NJsonParseHelper::getOptionalObject( *pDevice, "projection", filePath );
+        if( pProjection != nullptr )
+        {
+            m_minZdist = NJsonParseHelper::loadFloat( *pProjection, "minZDist", m_minZdist, 0.f, 1.0e9f, filePath );
+            m_maxZdist = NJsonParseHelper::loadFloat( *pProjection, "maxZDist", m_maxZdist, 0.f, 1.0e9f, filePath );
+
+            if( pProjection->contains( "view_angle" ) )
+            {
+                m_viewAngle = NJsonParseHelper::loadFloat( *pProjection, "view_angle", m_viewAngle, 0.f, 360.f, filePath );
+                m_viewAngle *= (float)defs_DEG_TO_RAD;
+            }
+        }
+
+        const NJsonParseHelper::Json * pBackbuffer = NJsonParseHelper::getOptionalObject( *pDevice, "backbuffer", filePath );
+        if( pBackbuffer != nullptr )
+            m_vSync = NJsonParseHelper::loadBool( *pBackbuffer, "VSync", m_vSync, filePath );
+
+        // Multisample anti-aliasing: 1 (off), 2, 4, or 8
+        const NJsonParseHelper::Json * pAntiAliasing = NJsonParseHelper::getOptionalObject( *pDevice, "antiAliasing", filePath );
+        if( (pAntiAliasing != nullptr) && pAntiAliasing->contains( "msaa" ) )
+        {
+            const int msaa = NJsonParseHelper::loadInt( *pAntiAliasing, "msaa", m_msaaSamples, 1, 8, filePath );
+
+            if( (msaa != 1) && (msaa != 2) && (msaa != 4) && (msaa != 8) )
+            {
+                throw NExcept::CCriticalException( "Settings Error!",
+                    NGenFunc::FormatString( "<antiAliasing msaa> must be 1, 2, 4, or 8, not (%d).", msaa ) );
+            }
+
+            m_msaaSamples = msaa;
+        }
+
+        // The JavaScript engine's dead zone is a 0-1 fraction, this engine's a percentage
+        const NJsonParseHelper::Json * pGamepad = NJsonParseHelper::getOptionalObject( *pDevice, "gamepad", filePath );
+        if( (pGamepad != nullptr) && pGamepad->contains( "stickDeadZone" ) )
+        {
+            const float fraction = NJsonParseHelper::loadFloat( *pGamepad, "stickDeadZone", 0.f, 0.f, 1.f, filePath );
+            m_gamePadStickDeadZone = (int)std::lround( fraction * 100.f );
+        }
+    }
+
+    const NJsonParseHelper::Json * pSound = NJsonParseHelper::getOptionalObject( json, "sound", filePath );
+    if( pSound != nullptr )
+    {
+        m_frequency = NJsonParseHelper::loadInt( *pSound, "frequency", m_frequency, 1000, 384000, filePath );
+        m_soundChannels = NJsonParseHelper::loadInt( *pSound, "sound_channels", m_soundChannels, 1, 2, filePath );
+        m_chunkSize = NJsonParseHelper::loadInt( *pSound, "chunksize", m_chunkSize, 1, 65536, filePath );
+
+        // Mixer channels per sound type, kept within 0-255
+        const NJsonParseHelper::Json * pChannels = NJsonParseHelper::getOptionalObject( *pSound, "channels", filePath );
+        if( pChannels != nullptr )
+        {
+            m_musicChannels = std::clamp( NJsonParseHelper::loadInt( *pChannels, "music", m_musicChannels, 0, 255, filePath ), 0, 255 );
+            m_ambientChannels = std::clamp( NJsonParseHelper::loadInt( *pChannels, "ambient", m_ambientChannels, 0, 255, filePath ), 0, 255 );
+            m_dialogChannels = std::clamp( NJsonParseHelper::loadInt( *pChannels, "dialog", m_dialogChannels, 0, 255, filePath ), 0, 255 );
+            m_effectChannels = std::clamp( NJsonParseHelper::loadInt( *pChannels, "effect", m_effectChannels, 0, 255, filePath ), 0, 255 );
+        }
+    }
+
+    postLoad();
 
     // The windowed size the player picks in the settings menu
     m_resolution = m_size;
 
     calcRatio();
+}
+
+
+//
+//  DESC: Finish a load: the aspect ratio from the device size, then the
+//        player's choices from the save file
+//
+void CSettings::postLoad()
+{
+    // The native aspect ratio comes only from the device resolution, so the
+    // window size, saved or resized, doesn't change the 2D layout
+    m_nativeAspectRatio = m_deviceSize.w / m_deviceSize.h;
+    m_deviceSizeHalf = m_deviceSize / 2.f;
+
+    // The player's choices in the save file replace the defaults above
+    CSaveFile::Instance().load();
+    loadFromSaveFile();
 }
 
 

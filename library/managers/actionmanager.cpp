@@ -9,7 +9,7 @@
 #include <managers/actionmanager.h>
 
 // Game lib dependencies
-#include <utilities/xmlparsehelper.h>
+#include <utilities/jsonparsehelper.h>
 #include <utilities/xmlParser.h>
 #include <utilities/exceptionhandling.h>
 #include <utilities/genfunc.h>
@@ -172,24 +172,69 @@ void CActionMgr::addKeyName( SDevice & device, const std::string & name, int key
 
 
 //
-//  DESC: Load the keyboard, mouse, and gamepad mappings
+//  DESC: Load the keyboard, mouse, and gamepad mappings from JSON, as the
+//        JavaScript engine's controller mapping
 //
-void CActionMgr::loadFromFile( const std::string & filePath )
+void CActionMgr::loadFromJSON( const std::string & filePath )
 {
-    const XMLNode mainNode = NParseHelper::openFile( filePath.c_str(), "controllerMapping" );
+    const NJsonParseHelper::Json json = NJsonParseHelper::openFile( filePath );
 
-    const XMLNode keyboardNode = mainNode.getChildNode( "keyboardMapping" );
-    loadBindings( keyboardNode.getChildNode( "playerHidden" ), m_deviceAry[NDefs::KEYBOARD], false );
-    loadBindings( keyboardNode.getChildNode( "playerVisible" ), m_deviceAry[NDefs::KEYBOARD], true );
+    if( !json.is_object() )
+    {
+        throw NExcept::CCriticalException("Action Manager Error!",
+            NGenFunc::FormatString("JSON controller mapping is not an object (%s).\n\n%s\nLine: %d", filePath.c_str(), __FUNCTION__, __LINE__));
+    }
 
-    const XMLNode mouseNode = mainNode.getChildNode( "mouseMapping" );
-    loadBindings( mouseNode.getChildNode( "playerHidden" ), m_deviceAry[NDefs::MOUSE], false );
-    loadBindings( mouseNode.getChildNode( "playerVisible" ), m_deviceAry[NDefs::MOUSE], true );
+    const std::pair<const char *, NDefs::EDeviceId> deviceAry[] =
+    {
+        { "keyboardMapping", NDefs::KEYBOARD },
+        { "mouseMapping",    NDefs::MOUSE },
+        { "gamepadMapping",  NDefs::GAMEPAD }
+    };
 
-    const XMLNode gamepadNode = mainNode.getChildNode( "gamepadMapping" );
-    loadBindings( gamepadNode.getChildNode( "playerHidden" ), m_deviceAry[NDefs::GAMEPAD], false );
-    loadBindings( gamepadNode.getChildNode( "playerVisible" ), m_deviceAry[NDefs::GAMEPAD], true );
+    for( const auto & deviceEntry : deviceAry )
+    {
+        const NJsonParseHelper::Json * pDevice = NJsonParseHelper::getOptionalObject( json, deviceEntry.first, filePath );
+        if( pDevice != nullptr )
+        {
+            SDevice & device = m_deviceAry[deviceEntry.second];
 
+            const std::pair<const char *, bool> listAry[] =
+            {
+                { "playerHidden",  false },
+                { "playerVisible", true }
+            };
+
+            for( const auto & listEntry : listAry )
+            {
+                const NJsonParseHelper::Json * pList = NJsonParseHelper::getOptionalArray( *pDevice, listEntry.first, filePath );
+                if( pList != nullptr )
+                {
+                    for( const auto & action : *pList )
+                    {
+                        SBinding binding;
+                        binding.actionId = addAction( NJsonParseHelper::loadString( action, "action", filePath ) );
+                        binding.componentId = NJsonParseHelper::loadString( action, "componetId", filePath );
+                        binding.defaultId = action.contains( "defaultId" ) ? NJsonParseHelper::loadString( action, "defaultId", filePath ) : "";
+                        binding.configurable = NJsonParseHelper::loadBool( action, "configurable", false, filePath );
+                        binding.visible = listEntry.second;
+
+                        device.bindingVec.push_back( binding );
+                    }
+                }
+            }
+        }
+    }
+
+    postLoad();
+}
+
+
+//
+//  DESC: Finish a load: the player's saved keys, then the action masks
+//
+void CActionMgr::postLoad()
+{
     loadFromSaveFile();
 
     for( auto & device : m_deviceAry )
@@ -257,29 +302,6 @@ void CActionMgr::saveToFile()
     }
 
     CSaveFile::Instance().save();
-}
-
-
-//
-//  DESC: Load the bindings of a playerHidden or playerVisible node
-//
-void CActionMgr::loadBindings( const XMLNode & xmlNode, SDevice & device, bool visible )
-{
-    const int count = xmlNode.isEmpty() ? 0 : xmlNode.nChildNode( "actionMap" );
-
-    for( int i = 0; i < count; ++i )
-    {
-        const XMLNode actionNode = xmlNode.getChildNode( "actionMap", i );
-
-        SBinding binding;
-        binding.actionId = addAction( actionNode.getAttribute( "action" ) );
-        binding.componentId = actionNode.getAttribute( "componetId" );
-        binding.defaultId = actionNode.isAttributeSet( "defaultId" ) ? actionNode.getAttribute( "defaultId" ) : "";
-        binding.configurable = actionNode.isAttributeSet( "configurable" ) && (std::strcmp( actionNode.getAttribute( "configurable" ), "true" ) == 0);
-        binding.visible = visible;
-
-        device.bindingVec.push_back( binding );
-    }
 }
 
 

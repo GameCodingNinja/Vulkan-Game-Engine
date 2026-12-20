@@ -20,9 +20,6 @@
 #include <map>
 #include <cstdint>
 
-// Forward declaration(s)
-struct XMLNode;
-
 class CActionMgr
 {
 public:
@@ -42,8 +39,8 @@ public:
         return actionMgr;
     }
 
-    // Load the keyboard, mouse, and gamepad mappings, then the player's saved keys from the save file
-    void loadFromFile( const std::string & filePath );
+    // Load the keyboard, mouse, and gamepad mappings from JSON, then the player's saved keys from the save file
+    void loadFromJSON( const std::string & filePath );
 
     // Save the player's keys (the configurable player visible bindings) to the save file
     void saveToFile();
@@ -144,8 +141,8 @@ private:
     // Add a key name
     void addKeyName( SDevice & device, const std::string & name, int keyCode );
 
-    // Load the bindings of a playerHidden or playerVisible node
-    void loadBindings( const XMLNode & xmlNode, SDevice & device, bool visible );
+    // Finish a load: the player's saved keys, then the action masks
+    void postLoad();
 
     // Copy the player's saved keys onto the configurable player visible bindings
     void loadFromSaveFile();

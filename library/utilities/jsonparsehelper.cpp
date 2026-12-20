@@ -137,6 +137,42 @@ namespace NJsonParseHelper
 
 
     //
+    //  DESC: Get an optional object member, or null when it isn't there
+    //  PARAM: const Json & json - document to read
+    //         const char * name - member name
+    //         const std::string & context - what is being loaded, for the error
+    //  RET: the member, or null
+    //
+    const Json * getOptionalObject( const Json & json, const char * name, const std::string & context )
+    {
+        const Json * pMember = findMember( json, name, context );
+
+        if( (pMember != nullptr) && !pMember->is_object() )
+            ThrowMemberError( context, name, "Member is not an object" );
+
+        return pMember;
+    }
+
+
+    //
+    //  DESC: Get an optional array member, or null when it isn't there
+    //  PARAM: const Json & json - document to read
+    //         const char * name - member name
+    //         const std::string & context - what is being loaded, for the error
+    //  RET: the member, or null
+    //
+    const Json * getOptionalArray( const Json & json, const char * name, const std::string & context )
+    {
+        const Json * pMember = findMember( json, name, context );
+
+        if( (pMember != nullptr) && !pMember->is_array() )
+            ThrowMemberError( context, name, "Member is not an array" );
+
+        return pMember;
+    }
+
+
+    //
     //  DESC: Load a string member
     //  PARAM: const Json & json - document to read
     //         const char * name - member name

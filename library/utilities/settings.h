@@ -31,9 +31,9 @@ public:
     // Save the player's choices (resolution, full screen, and dead zone) to the save file
     void saveSettings();
 
-    // Load settings data from xml file, then the player's choices from the
-    // save file
-    void loadFromXML( const std::string & filePath );
+    // Load settings data from a JSON file, then the player's choices from
+    // the save file
+    void loadFromJSON( const std::string & filePath );
 
     // Get game window size
     const CSize<float> & getSize() const;
@@ -111,6 +111,10 @@ private:
 
     // Load the player's choices from the save file
     void loadFromSaveFile();
+
+    // Finish a load: the aspect ratio from the device size, then the
+    // player's choices from the save file
+    void postLoad();
 
 private:
 
