@@ -8,9 +8,7 @@ a small C++ host, the game's scripts, and its runtime assets. It does what
 `../gameTemplate` does (the startup screen with its load thread, then the
 run state behind the pause menu) and tests the library's script-only game
 support. The shared engine lives in `../library/`, in the same repository.
-`script_template_plan.md` (summary in `script_template_plan.txt`) is the
-plan that moved the game into script; the SDL2 engine's
-`scriptGameTemplate` was its model.
+The game moved into script following the SDL2 engine's `scriptGameTemplate`.
 
 ## Architecture
 - **`source/game/`** — The C++ host: `main.cpp` and `CGame`. There are no
@@ -108,8 +106,8 @@ plan that moved the game into script; the SDL2 engine's
 
 ## Strategy and Menu Usage
 - The game's sprites are defined in XML under `data/objects/strategy/`.
-  `strategyListTable.json` maps a strategy to its `.strategy` templates and
-  `loaderListTable.json` maps a load group to `.loader` files.
+  `strategyListTable.lst` maps a strategy to its `.strategy` templates and
+  `loaderListTable.lst` maps a load group to `.loader` files.
   `state/startup.loader` (loaded by file on the main thread, and the only
   loader that activates) builds `_startup_`. The `-run-` group's
   `run/run.loader`, loaded on the load thread by `LoadRunAssets()`,

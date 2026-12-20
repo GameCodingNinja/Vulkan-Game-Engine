@@ -27,9 +27,8 @@ project that uses it. Follow them before any other guidance.
 ## Project Overview
 This directory is the shared C++26 engine library for the game template in
 `../gameTemplate/`. It renders with Vulkan 1.3 and no other graphics API. The
-move from the software rasterizer, which this engine started with, followed
-`../gameTemplate/vulkan_plan.md`: 2D and 3D draw on the GPU (see Vulkan
-below).
+move from the software rasterizer, which this engine started with, brought
+2D and 3D to the GPU (see Vulkan below).
 
 Every rule in this file also applies to any project that uses this library,
 including work done only in that project's own files.
@@ -1089,7 +1088,8 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 
   `../tools/convert_headers.py FILE...` converts old `/******` headers.
   Leave third-party code alone (`sound/dr_libs`, `sound/minimp3`,
-  `sound/stb`, `utilities/stb_image.h`, `utilities/xmlParser.*`). One
+  `sound/stb`, `utilities/stb_image.h`, `utilities/xmlParser.*`,
+  `utilities/json.hpp`, `utilities/vk_mem_alloc.h`). One
   change is ours: `XMLNode::openFileHelper()` throws
   `NExcept::CCriticalException` with the parser's message (file, error,
   line, column) instead of printing it and calling `exit(255)`; keep it

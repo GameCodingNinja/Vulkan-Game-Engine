@@ -5,9 +5,8 @@
 ## Project Overview
 This repository contains the game executable, states, strategies, and runtime
 assets for a C++26 Vulkan game. The shared engine implementation lives in
-`../library/`, in the same repository. `vulkan_plan.md` (summary in
-`vulkan_plan.txt`) is the plan that replaced the engine's original software
-rasterizer with the Vulkan renderer.
+`../library/`, in the same repository. It renders with Vulkan, replacing the
+engine's original software rasterizer.
 
 ## Architecture
 - **`source/game/`** — Main game loop, entry point (`main.cpp`), and game class.
