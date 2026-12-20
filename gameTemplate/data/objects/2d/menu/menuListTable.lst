@@ -1,7 +1,5 @@
-<listTable>
-
-    <groupList groupName="(menu)">
-        <file path="data/objects/2d/menu/main_menu.cfg"/>
-    </groupList>
-  
-</listTable>
+{
+    "(menu)": [
+        "data/objects/2d/menu/main_menu.cfg"
+    ]
+}

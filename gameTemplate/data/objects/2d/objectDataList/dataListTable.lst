@@ -1,17 +1,13 @@
-<listTable>
-
-    <groupList groupName="(startup)">
-          <file path="data/objects/2d/objectDataList/startupDataList.lst"/>
-      </groupList>
-      
-    <groupList groupName="(run)">
-      <file path="data/objects/2d/objectDataList/runData.lst"/>
-    </groupList>
-
-    <groupList groupName="(menu)">
-      <file path="data/objects/2d/objectDataList/menuBackgrounds.lst"/>
-      <file path="data/objects/2d/objectDataList/menuButtonFrames.lst"/>
-      <file path="data/objects/2d/objectDataList/menuMisc.lst"/>
-    </groupList>
-  
-</listTable>
+{
+    "(startup)": [
+        "data/objects/2d/objectDataList/startupDataList.lst"
+    ],
+    "(run)": [
+        "data/objects/2d/objectDataList/runData.lst"
+    ],
+    "(menu)": [
+        "data/objects/2d/objectDataList/menuBackgrounds.lst",
+        "data/objects/2d/objectDataList/menuButtonFrames.lst",
+        "data/objects/2d/objectDataList/menuMisc.lst"
+    ]
+}

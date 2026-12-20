@@ -1,11 +1,8 @@
-<listTable>
-
-    <groupList groupName="(menu)">
-        <file path="data/sound/menuSound.lst"/>
-    </groupList>
-
-    <groupList groupName="(music)">
-        <file path="data/sound/music.lst"/>
-    </groupList>
-
-</listTable>
+{
+    "(menu)": [
+        "data/sound/menuSound.lst"
+    ],
+    "(music)": [
+        "data/sound/music.lst"
+    ]
+}

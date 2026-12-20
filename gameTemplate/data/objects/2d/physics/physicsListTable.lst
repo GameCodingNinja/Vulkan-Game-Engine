@@ -1,11 +1,5 @@
-<listTable>
-
-  <!-- Example only: the game template loads no physics worlds.
-       A game loads this table with CPhysicsWorldMgr2D::LoadListTable() and a world
-       with LoadGroup( "(game)" ). Each group takes one world file, and an object
-       joins a world with <physics world="(game)"> in its object data. -->
-  <groupList groupName="(game)">
-    <file path="data/objects/2d/physics/gamePhysics.cfg"/>
-  </groupList>
-
-</listTable>
+{
+    "(game)": [
+        "data/objects/2d/physics/gamePhysics.cfg"
+    ]
+}

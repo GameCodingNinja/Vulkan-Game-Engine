@@ -1,7 +1,5 @@
-<listTable>
-
-  <groupList groupName="(3d)">
-    <file path="data/objects/3d/objectDataList/runData.lst"/>
-  </groupList>
-  
-</listTable>
+{
+    "(3d)": [
+        "data/objects/3d/objectDataList/runData.lst"
+    ]
+}

@@ -79,13 +79,13 @@ CStartUpState::CStartUpState()
 void CStartUpState::Init()
 {
     // Load the startup screen assets
-    CObjectDataMgr::Instance().LoadListTableFromXML( "data/objects/2d/objectDataList/dataListTable.lst" );
+    CObjectDataMgr::Instance().LoadListTableFromJSON( "data/objects/2d/objectDataList/dataListTable.lst" );
     CObjectDataMgr::Instance().LoadGroup( "(startup)" );
     m_startupLoaded = true;
 
     // The strategy and loader list tables. The load thread only reads them.
-    CStrategyMgr::Instance().LoadListTableFromXML( "data/objects/strategy/strategyListTable.lst" );
-    CStrategyLoader::Instance().LoadListTableFromXML( "data/objects/strategy/loaderListTable.lst" );
+    CStrategyMgr::Instance().LoadListTableFromJSON( "data/objects/strategy/strategyListTable.lst" );
+    CStrategyLoader::Instance().LoadListTableFromJSON( "data/objects/strategy/loaderListTable.lst" );
 
     // Create the script engine and register only what the fade scripts
     // use. The load thread registers the rest.
@@ -99,7 +99,7 @@ void CStartUpState::Init()
 
     // Load the state scripts for the fades. The load thread builds the other
     // groups; no script runs on this thread while it does.
-    CScriptMgr::Instance().LoadListTableFromXML( "data/objects/scripts/scriptListTable.lst" );
+    CScriptMgr::Instance().LoadListTableFromJSON( "data/objects/scripts/scriptListTable.lst" );
     CScriptMgr::Instance().loadGroup( "(state)" );
 
     // The startup screen is the _startup_ strategy: the logo and the loading
@@ -191,8 +191,8 @@ void CStartUpState::AssetLoad()
         NScriptPhysics::Register();
 
         // Load the list tables
-        CLightMgr::Instance().LoadListTableFromXML( "data/objects/lightDataList/dataListTable.lst" );
-        CMenuMgr::Instance().LoadListTableFromXML( "data/objects/2d/menu/menuListTable.lst" );
+        CLightMgr::Instance().LoadListTableFromJSON( "data/objects/lightDataList/dataListTable.lst" );
+        CMenuMgr::Instance().LoadListTableFromJSON( "data/objects/2d/menu/menuListTable.lst" );
 
         // Build the scripts before the objects whose script lists name them
         CScriptMgr::Instance().loadGroupLst( {"(menu)", "(run)"} );
@@ -256,7 +256,7 @@ void CStartUpState::HandleEvent( const CEvent & rEvent )
 
         // Load the sound list table and initial sound groups.
         // The music group starts the title music through playOnLoad.
-        CSoundMgr::Instance().LoadListTableFromXML( "data/sound/soundListTable.lst" );
+        CSoundMgr::Instance().LoadListTableFromJSON( "data/sound/soundListTable.lst" );
         CSoundMgr::Instance().loadGroup( "(menu)" );
         CSoundMgr::Instance().loadGroup( "(music)" );
 
