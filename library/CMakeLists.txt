@@ -16,6 +16,7 @@ set(LIBRARY_SOURCES
     vulkan/vulkandevice.cpp
     vulkan/vulkanrender.cpp
     utilities/xmlparsehelper.cpp
+    utilities/jsonparsehelper.cpp
     utilities/statcounter.cpp
     utilities/genfunc.cpp
     utilities/settings.cpp
@@ -139,10 +140,6 @@ add_library(library STATIC ${LIBRARY_SOURCES})
 # AngelScript and its add-ons, and Box2D, defined by the consuming game's
 # CMakeLists.txt, and the Vulkan loader
 target_link_libraries(library PUBLIC angelscript_addons box2d Vulkan::Vulkan)
-
-# Vulkan Memory Allocator, a single header kept unmodified in ../vma. A
-# system include, so its code doesn't add warnings.
-target_include_directories(library SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../vma/include)
 
 # Suppress -Wclass-memaccess for third-party xmlParser.cpp (GCC/Clang only)
 if(NOT MSVC)

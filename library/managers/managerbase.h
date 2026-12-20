@@ -19,8 +19,11 @@ class CManagerBase
 {
 public:
 
-    // Load the data list table
-    void LoadListTable( const std::string & filePath );
+    // Load the data list table from an XML file
+    void LoadListTableFromXML( const std::string & filePath );
+
+    // Load the data list table from a JSON file
+    void LoadListTableFromJSON( const std::string & filePath );
 
 protected:
 

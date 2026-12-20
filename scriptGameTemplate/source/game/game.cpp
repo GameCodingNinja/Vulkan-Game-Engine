@@ -160,7 +160,7 @@ void CGame::Create()
     RegisterScripts();
 
     // Build the main script group and prepare the script's main()
-    CScriptMgr::Instance().LoadListTable( "data/objects/scripts/scriptListTable.lst" );
+    CScriptMgr::Instance().LoadListTableFromJSON( "data/objects/scripts/scriptListTable.lst" );
     CScriptMgr::Instance().loadGroup( "(main)" );
     CScriptMgr::Instance().prepare( "(main)", "main", m_pMainContextVec );
 

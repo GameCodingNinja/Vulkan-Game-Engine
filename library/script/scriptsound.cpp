@@ -49,9 +49,14 @@ namespace NScriptSound
     //
     //  DESC: CSoundMgr wrappers
     //
-    void LoadListTable( const std::string & filePath, CSoundMgr & rSoundMgr )
+    void LoadListTableFromXML( const std::string & filePath, CSoundMgr & rSoundMgr )
     {
-        rSoundMgr.LoadListTable( filePath );
+        rSoundMgr.LoadListTableFromXML( filePath );
+    }
+
+    void LoadListTableFromJSON( const std::string & filePath, CSoundMgr & rSoundMgr )
+    {
+        rSoundMgr.LoadListTableFromJSON( filePath );
     }
 
     // The autowrapper takes at most four arguments, so these read theirs
@@ -188,7 +193,8 @@ namespace NScriptSound
         Throw( pEngine->RegisterObjectType( "CSoundMgr", 0, asOBJ_REF|asOBJ_NOCOUNT) );
 
         // Groups
-        Throw( pEngine->RegisterObjectMethod("CSoundMgr", "void loadListTable(string &in)",        WRAP_OBJ_LAST(LoadListTable),                 asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSoundMgr", "void loadListTableFromXML(string &in)",   WRAP_OBJ_LAST(LoadListTableFromXML),          asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSoundMgr", "void loadListTableFromJSON(string &in)",  WRAP_OBJ_LAST(LoadListTableFromJSON),         asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CSoundMgr", "void loadGroup(string &in)",            WRAP_MFN(CSoundMgr, loadGroup),               asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CSoundMgr", "void freeGroup(string &in)",            WRAP_MFN(CSoundMgr, freeGroup),               asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CSoundMgr", "bool isGroupLoaded(string &in) const",  WRAP_MFN(CSoundMgr, isGroupLoaded),           asCALL_GENERIC) );

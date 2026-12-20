@@ -108,8 +108,8 @@ plan that moved the game into script; the SDL2 engine's
 
 ## Strategy and Menu Usage
 - The game's sprites are defined in XML under `data/objects/strategy/`.
-  `strategyListTable.lst` maps a strategy to its `.strategy` templates and
-  `loaderListTable.lst` maps a load group to `.loader` files.
+  `strategyListTable.json` maps a strategy to its `.strategy` templates and
+  `loaderListTable.json` maps a load group to `.loader` files.
   `state/startup.loader` (loaded by file on the main thread, and the only
   loader that activates) builds `_startup_`. The `-run-` group's
   `run/run.loader`, loaded on the load thread by `LoadRunAssets()`,

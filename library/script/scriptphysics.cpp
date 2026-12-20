@@ -86,7 +86,8 @@ namespace NScriptPhysics
     //
     //  DESC: World manager wrappers
     //
-    void LoadListTable( const std::string & filePath, CPhysicsWorldMgr2D & rMgr )    { rMgr.LoadListTable( filePath ); }
+    void LoadListTableFromXML( const std::string & filePath, CPhysicsWorldMgr2D & rMgr )    { rMgr.LoadListTableFromXML( filePath ); }
+    void LoadListTableFromJSON( const std::string & filePath, CPhysicsWorldMgr2D & rMgr )    { rMgr.LoadListTableFromJSON( filePath ); }
 
     //
     //  DESC: Register the physics calls
@@ -124,7 +125,8 @@ namespace NScriptPhysics
 
         // The world manager
         Throw( pEngine->RegisterObjectType("CPhysicsWorldManager2D", 0, asOBJ_REF|asOBJ_NOCOUNT) );
-        Throw( pEngine->RegisterObjectMethod("CPhysicsWorldManager2D", "void loadListTable(const string &in)",         WRAP_OBJ_LAST(LoadListTable),               asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CPhysicsWorldManager2D", "void loadListTableFromXML(const string &in)",  WRAP_OBJ_LAST(LoadListTableFromXML),  asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CPhysicsWorldManager2D", "void loadListTableFromJSON(const string &in)", WRAP_OBJ_LAST(LoadListTableFromJSON), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CPhysicsWorldManager2D", "void createWorld(const string &in)",           WRAP_MFN(CPhysicsWorldMgr2D, LoadGroup),    asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CPhysicsWorldManager2D", "void destroyWorld(const string &in)",          WRAP_MFN(CPhysicsWorldMgr2D, FreeGroup),    asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CPhysicsWorldManager2D", "CPhysicsWorld2D & getWorld(const string &in)", WRAP_MFN(CPhysicsWorldMgr2D, getWorld),     asCALL_GENERIC) );

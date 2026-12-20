@@ -20,13 +20,23 @@
 namespace NScriptObjectDataManager
 {
     //
-    //  DESC: Load the list table
+    //  DESC: Load the XML list table
     //  PARAM: const std::string & filePath - list table file
     //         CObjectDataMgr & rMgr - the object data manager
     //
-    void LoadListTable( const std::string & filePath, CObjectDataMgr & rMgr )
+    void LoadListTableFromXML( const std::string & filePath, CObjectDataMgr & rMgr )
     {
-        rMgr.LoadListTable( filePath );
+        rMgr.LoadListTableFromXML( filePath );
+    }
+
+    //
+    //  DESC: Load the JSON list table
+    //  PARAM: const std::string & filePath - list table file
+    //         CObjectDataMgr & rMgr - the object data manager
+    //
+    void LoadListTableFromJSON( const std::string & filePath, CObjectDataMgr & rMgr )
+    {
+        rMgr.LoadListTableFromJSON( filePath );
     }
 
     //
@@ -53,7 +63,8 @@ namespace NScriptObjectDataManager
         // Register type
         Throw( pEngine->RegisterObjectType( "CObjectDataMgr", 0, asOBJ_REF|asOBJ_NOCOUNT) );
 
-        Throw( pEngine->RegisterObjectMethod("CObjectDataMgr", "void loadListTable(const string &in)",         WRAP_OBJ_LAST(LoadListTable),                                asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CObjectDataMgr", "void loadListTableFromXML(const string &in)",  WRAP_OBJ_LAST(LoadListTableFromXML),                         asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CObjectDataMgr", "void loadListTableFromJSON(const string &in)", WRAP_OBJ_LAST(LoadListTableFromJSON),                        asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CObjectDataMgr", "void loadGroup(const string &in)",             WRAP_MFN(CObjectDataMgr, LoadGroup),                         asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CObjectDataMgr", "void loadGroupLst(const array<string> &in)",   WRAP_OBJ_LAST(ForEachGroup<&CObjectDataMgr::LoadGroup>),     asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CObjectDataMgr", "void freeGroup(const string &in)",             WRAP_MFN(CObjectDataMgr, FreeGroup),                         asCALL_GENERIC) );

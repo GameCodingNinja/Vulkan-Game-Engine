@@ -18,13 +18,23 @@
 namespace NScriptScriptManager
 {
     //
-    //  DESC: Load the list table
+    //  DESC: Load the XML list table
     //  PARAM: const std::string & filePath - list table file
     //         CScriptMgr & rMgr - the script manager
     //
-    void LoadListTable( const std::string & filePath, CScriptMgr & rMgr )
+    void LoadListTableFromXML( const std::string & filePath, CScriptMgr & rMgr )
     {
-        rMgr.LoadListTable( filePath );
+        rMgr.LoadListTableFromXML( filePath );
+    }
+
+    //
+    //  DESC: Load the JSON list table
+    //  PARAM: const std::string & filePath - list table file
+    //         CScriptMgr & rMgr - the script manager
+    //
+    void LoadListTableFromJSON( const std::string & filePath, CScriptMgr & rMgr )
+    {
+        rMgr.LoadListTableFromJSON( filePath );
     }
 
     //
@@ -39,7 +49,8 @@ namespace NScriptScriptManager
         // Register type
         Throw( pEngine->RegisterObjectType( "CScriptMgr", 0, asOBJ_REF|asOBJ_NOCOUNT) );
 
-        Throw( pEngine->RegisterObjectMethod("CScriptMgr", "void loadListTable(const string &in)",   WRAP_OBJ_LAST(LoadListTable),                    asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CScriptMgr", "void loadListTableFromXML(const string &in)",   WRAP_OBJ_LAST(LoadListTableFromXML),              asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CScriptMgr", "void loadListTableFromJSON(const string &in)",  WRAP_OBJ_LAST(LoadListTableFromJSON),             asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CScriptMgr", "void loadGroup(const string &in)",       WRAP_MFN(CScriptMgr, loadGroup),                 asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CScriptMgr", "void freeGroup(const string &in)",       WRAP_MFN(CScriptMgr, freeGroup),                 asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CScriptMgr", "void setMaxPoolPercentage(float)",       WRAP_MFN(CScriptMgr, setMaxPoolPercentage),      asCALL_GENERIC) );

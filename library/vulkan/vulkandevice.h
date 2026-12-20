@@ -10,7 +10,15 @@
 
 // Physical component dependency
 #include <vulkan/vulkan.h>
-#include <vk_mem_alloc.h>
+// VMA is third-party code: its unused variable is only read with stats on
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-variable"
+#endif
+#include <utilities/vk_mem_alloc.h>
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
 
 // Game lib dependencies
 #include <common/size.h>

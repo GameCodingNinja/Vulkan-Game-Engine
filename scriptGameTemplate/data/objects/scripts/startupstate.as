@@ -27,12 +27,12 @@ final class CStartUpState : iGameState
     void init() override
     {
         // Load the startup screen assets
-        ObjectDataMgr.loadListTable( "data/objects/2d/objectDataList/dataListTable.lst" );
+        ObjectDataMgr.loadListTableFromJSON( "data/objects/2d/objectDataList/dataListTable.lst" );
         ObjectDataMgr.loadGroup( "(startup)" );
 
         // The strategy and loader list tables. The load thread only reads them.
-        StrategyMgr.loadListTable( "data/objects/strategy/strategyListTable.lst" );
-        StrategyLoader.loadListTable( "data/objects/strategy/loaderListTable.lst" );
+        StrategyMgr.loadListTableFromJSON( "data/objects/strategy/strategyListTable.lst" );
+        StrategyLoader.loadListTableFromJSON( "data/objects/strategy/loaderListTable.lst" );
 
         // The startup screen is the _startup_ strategy: the logo and the loading bar
         StrategyLoader.load( "data/objects/strategy/state/startup.loader" );
@@ -88,7 +88,7 @@ final class CStartUpState : iGameState
             // Sounds load on the main thread because the C++ host's
             // sound update walks the sound groups every frame. The music
             // group starts the title music through playOnLoad.
-            SoundMgr.loadListTable( "data/sound/soundListTable.lst" );
+            SoundMgr.loadListTableFromJSON( "data/sound/soundListTable.lst" );
             SoundMgr.loadGroup( "(menu)" );
             SoundMgr.loadGroup( "(music)" );
 
@@ -147,8 +147,8 @@ void LoadStartUpAssets()
     ActionMgr.loadFromFile( "data/settings/controllerMapping.cfg" );
 
     // Load the list tables
-    LightMgr.loadListTable( "data/objects/lightDataList/dataListTable.lst" );
-    MenuMgr.loadListTable( "data/objects/2d/menu/menuListTable.lst" );
+    LightMgr.loadListTableFromJSON( "data/objects/lightDataList/dataListTable.lst" );
+    MenuMgr.loadListTableFromJSON( "data/objects/2d/menu/menuListTable.lst" );
 
     // Build the scripts before the objects whose script lists name them
     ScriptMgr.loadGroup( "(menu)" );

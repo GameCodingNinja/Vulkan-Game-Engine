@@ -22,13 +22,23 @@
 namespace NScriptMenuManager
 {
     //
-    //  DESC: Load the list table
+    //  DESC: Load the XML list table
     //  PARAM: const std::string & filePath - list table file
     //         CMenuMgr & rMgr - the menu manager
     //
-    void LoadListTable( const std::string & filePath, CMenuMgr & rMgr )
+    void LoadListTableFromXML( const std::string & filePath, CMenuMgr & rMgr )
     {
-        rMgr.LoadListTable( filePath );
+        rMgr.LoadListTableFromXML( filePath );
+    }
+
+    //
+    //  DESC: Load the JSON list table
+    //  PARAM: const std::string & filePath - list table file
+    //         CMenuMgr & rMgr - the menu manager
+    //
+    void LoadListTableFromJSON( const std::string & filePath, CMenuMgr & rMgr )
+    {
+        rMgr.LoadListTableFromJSON( filePath );
     }
 
     //
@@ -43,7 +53,8 @@ namespace NScriptMenuManager
         // Register type
         Throw( pEngine->RegisterObjectType( "CMenuMgr", 0, asOBJ_REF|asOBJ_NOCOUNT) );
 
-        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadListTable(const string &in)",       WRAP_OBJ_LAST(LoadListTable),         asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadListTableFromXML(const string &in)",   WRAP_OBJ_LAST(LoadListTableFromXML),   asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadListTableFromJSON(const string &in)",  WRAP_OBJ_LAST(LoadListTableFromJSON),  asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadMenuAction(const string &in)",      WRAP_MFN(CMenuMgr, loadMenuAction),   asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadGroup(const string &in, bool doInit = true)", WRAP_MFN(CMenuMgr, loadGroup), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void initGroup(const string &in)",           WRAP_MFN(CMenuMgr, initGroup),        asCALL_GENERIC) );

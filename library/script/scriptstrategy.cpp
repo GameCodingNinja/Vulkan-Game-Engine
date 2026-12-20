@@ -105,9 +105,15 @@ namespace NScriptStrategy
     //         MGR & rMgr - the strategy manager or loader
     //
     template<typename MGR>
-    void LoadListTable( const std::string & filePath, MGR & rMgr )
+    void LoadListTableFromXML( const std::string & filePath, MGR & rMgr )
     {
-        rMgr.LoadListTable( filePath );
+        rMgr.LoadListTableFromXML( filePath );
+    }
+
+    template<typename MGR>
+    void LoadListTableFromJSON( const std::string & filePath, MGR & rMgr )
+    {
+        rMgr.LoadListTableFromJSON( filePath );
     }
 
     //
@@ -225,7 +231,8 @@ namespace NScriptStrategy
         Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void deleteStrategyLst(const array<string> &in)",     WRAP_OBJ_LAST(ForEachStrategy<&CStrategyMgr::deleteStrategy>),     asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void sort()",                                    WRAP_MFN(CStrategyMgr, sort),               asCALL_GENERIC) );
 
-        Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void loadListTable(const string &in)",           WRAP_OBJ_LAST(LoadListTable<CStrategyMgr>), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void loadListTableFromXML(const string &in)",    WRAP_OBJ_LAST(LoadListTableFromXML<CStrategyMgr>),  asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void loadListTableFromJSON(const string &in)",   WRAP_OBJ_LAST(LoadListTableFromJSON<CStrategyMgr>), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void update()",                                  WRAP_OBJ_LAST(OutsidePass<&CStrategyMgr::update>),    asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void transform()",                               WRAP_OBJ_LAST(OutsidePass<&CStrategyMgr::transform>), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void clear()",                                   WRAP_OBJ_LAST(OutsidePass<&CStrategyMgr::clear>),     asCALL_GENERIC) );
@@ -235,7 +242,8 @@ namespace NScriptStrategy
         // The strategy loader as the StrategyLoader global
         Throw( pEngine->RegisterObjectType( "CStrategyLoader", 0, asOBJ_REF|asOBJ_NOCOUNT) );
 
-        Throw( pEngine->RegisterObjectMethod("CStrategyLoader", "void loadListTable(const string &in)", WRAP_OBJ_LAST(LoadListTable<CStrategyLoader>), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategyLoader", "void loadListTableFromXML(const string &in)",  WRAP_OBJ_LAST(LoadListTableFromXML<CStrategyLoader>),  asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategyLoader", "void loadListTableFromJSON(const string &in)", WRAP_OBJ_LAST(LoadListTableFromJSON<CStrategyLoader>), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CStrategyLoader", "void loadGroup(const string &in)",     WRAP_MFN(CStrategyLoader, loadGroup),           asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CStrategyLoader", "void load(const string &in)",          WRAP_MFN(CStrategyLoader, load),                asCALL_GENERIC) );
 

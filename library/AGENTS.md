@@ -67,7 +67,7 @@ deliberately differs from them.
 - `system/` contains platform windows, devices, gamepads, and events.
 - `sound/` contains the custom audio engine, codecs, and platform backends.
 - `script/` contains the AngelScript manager and the script bindings.
-- `utilities/` contains settings, timing, threading, XML, and helper code.
+- `utilities/` contains settings, timing, threading, XML/JSON, and helper code.
 
 ## AngelScript
 
@@ -142,12 +142,16 @@ deliberately differs from them.
   A `prepareOnInit` + `forceUpdate` script on a node loaded on the load
   thread must not activate strategies.
 - Loading bindings, for games written only in script: `ObjectDataMgr`
-  (`loadListTable`, `loadGroup`, `freeGroup`, and the `array<string>`
-  forms `loadGroupLst`, `freeGroupLst`), `LightMgr` (`loadListTable`,
-  `loadGroup`, `freeGroup`), `FontMgr.load`, `ScriptMgr`
-  (`loadListTable`, `loadGroup`, `freeGroup`, `setMaxPoolPercentage`),
-  `StrategyMgr.loadListTable`, the `StrategyLoader` global
-  (`loadListTable`, `loadGroup`, `load`), `MenuMgr` (`loadListTable`,
+  (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `freeGroup`,
+  and the `array<string>` forms `loadGroupLst`, `freeGroupLst`), `LightMgr`
+  (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `freeGroup`),
+  `FontMgr.load`, `ScriptMgr`
+  (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `freeGroup`,
+  `setMaxPoolPercentage`),
+  `StrategyMgr.loadListTableFromXML`/`loadListTableFromJSON`, the
+  `StrategyLoader` global
+  (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `load`),
+  `MenuMgr` (`loadListTableFromXML`/`loadListTableFromJSON`,
   `loadMenuAction`, `loadGroup( group, doInit = true )`, `initGroup`,
   `freeGroup`), and `ActionMgr.loadFromFile`. Each is a thin call into its
   manager, so bad data throws as in C++. `ScriptMgr.clear()` isn't bound:
@@ -226,7 +230,9 @@ deliberately differs from them.
   JavaScript engine's `broadcast_loadComplete()` does, and
   `GetLoadCount()` reads it from any thread for a loading bar. XML opens go
   through `NParseHelper::openFile()`, never `XMLNode::openFileHelper()`
-  directly, so they count; textures, OBJ meshes, sounds
+  directly, so they count; JSON opens go through
+  `NJsonParseHelper::openFile()`, which reads with
+  `NGenFunc::FileToBuf()`, so they count once; textures, OBJ meshes, sounds
   (`NCodecFactory`), and `NGenFunc::FileToBuf()` (scripts) count where
   they read the file. A new kind of file load must count too.
 - Scripts read it with the global `GetLoadCount()` (`scriptglobals.cpp`).
@@ -589,7 +595,8 @@ deliberately differs from them.
   object data, a body lives as long as its node, and `update()` applies
   poses. `CPhysicsWorld2D` binds `fixedTimeStep`,
   `variableTimeStep`, `setActive`, and `isActive`; the
-  `PhysicsWorldManager2D` global binds `loadListTable`, `createWorld`,
+  `PhysicsWorldManager2D` global binds `loadListTableFromXML` and
+  `loadListTableFromJSON`, `createWorld`,
   `destroyWorld`, `getWorld`, and `clear`. A world handle is good only
   until its group is destroyed.
 
@@ -675,7 +682,8 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   screen.
 - `CSprite::render(const CCamera &)` passes the model matrix and camera to
   `CVisualComponent3d`, which builds the MVP and world matrices internally.
-- `CLightMgr` follows the `CManagerBase` `LoadListTable`/`LoadGroup` pattern.
+- `CLightMgr` follows the `CManagerBase`
+  `LoadListTableFromXML`/`LoadListTableFromJSON`/`LoadGroup` pattern.
   Light XML uses `<lightList>` as its root.
 - `CSprite::setLights()` stores a raw pointer on `CVisualComponent3d`. The light
   vector must outlive the sprite. Capture manager results using `const auto &`,
@@ -785,7 +793,7 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   retired, not destroyed: device idle doesn't cover a present's wait, so
   they're freed `MAX_FRAMES_IN_FLIGHT` + 1 frames later.
 - Memory comes from Vulkan Memory Allocator 3.5.0, its single header kept
-  unmodified in `../vma/include` (`VMA_IMPLEMENTATION` is in
+  unmodified in `utilities/vk_mem_alloc.h` (`VMA_IMPLEMENTATION` is in
   `vulkandevice.cpp`). The device's GPU must also have the descriptor
   indexing a bindless texture array needs (partially bound, update after
   bind, update unused while pending, nonuniform sampled image indexing).
@@ -1088,7 +1096,8 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   through parser updates.
 - Name `XMLNode` parameters and variables `xmlNode` (or `childXMLNode` and
   the like), never `node`, which means a `CNode`. Functions that load from
-  XML end in `FromXML`, such as `loadTransFromXML()`.
+  XML end in `FromXML`, such as `loadTransFromXML()`, and ones that load
+  from JSON end in `FromJSON`, such as `LoadListTableFromJSON()`.
 - Prefer a single exit point. Avoid guard-clause and mid-function returns when a
   positive conditional block is practical.
 - Prefer `if (ptr != nullptr) { ... }` over

@@ -1,9 +1,5 @@
-<listTable>
-
-    <!-- A strategy name maps to the .strategy files that hold its templates.
-         A strategy with no files is still made; its nodes come from object data. -->
-    <groupList groupName="_startup_">
-        <file path="data/objects/strategy/state/startup.strategy"/>
-    </groupList>
-
-</listTable>
+{
+    "_startup_": [
+        "data/objects/strategy/state/startup.strategy"
+    ]
+}
