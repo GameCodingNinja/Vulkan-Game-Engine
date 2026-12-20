@@ -144,14 +144,14 @@ deliberately differs from them.
   (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `freeGroup`,
   and the `array<string>` forms `loadGroupLst`, `freeGroupLst`), `LightMgr`
   (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `freeGroup`),
-  `FontMgr.load`, `ScriptMgr`
+  `FontMgr.loadFromXML`/`loadFromJSON`, `ScriptMgr`
   (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `freeGroup`,
   `setMaxPoolPercentage`),
   `StrategyMgr.loadListTableFromXML`/`loadListTableFromJSON`, the
   `StrategyLoader` global
   (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `load`),
   `MenuMgr` (`loadListTableFromXML`/`loadListTableFromJSON`,
-  `loadMenuAction`, `loadGroup( group, doInit = true )`, `initGroup`,
+  `loadMenuActionFromXML`/`loadMenuActionFromJSON`, `loadGroup( group, doInit = true )`, `initGroup`,
   `freeGroup`), and `ActionMgr.loadFromFile`. Each is a thin call into its
   manager, so bad data throws as in C++. `ScriptMgr.clear()` isn't bound:
   it releases every context, including the running one. Register
@@ -752,7 +752,8 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 - Actions are in three groups, as in the JavaScript engine: exclusive
   (menu toggle and escape, checked on every input), menu (the other
   `menu_action.lst` actions, checked only while a menu is open), and
-  gameplay (the rest). `CMenuMgr::loadMenuAction()` sets them with
+  gameplay (the rest). `CMenuMgr::loadMenuActionFromXML()` and
+  `loadMenuActionFromJSON()` set them with
   `CActionMgr::setActionGroups()`. A menu and a gameplay action may share
   a key (gamepad A for menu select and shoot), but two actions of one
   group can't: binding an action to the configurable key of another action

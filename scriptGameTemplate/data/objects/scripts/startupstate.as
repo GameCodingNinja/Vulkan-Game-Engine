@@ -141,7 +141,7 @@ final class CStartUpState : iGameState
 void LoadStartUpAssets()
 {
     // Load the fonts first; menus and text need them
-    FontMgr.load( "data/textures/fonts/font.lst" );
+    FontMgr.loadFromJSON( "data/textures/fonts/font.lst" );
 
     // Load the key and mouse bindings
     ActionMgr.loadFromFile( "data/settings/controllerMapping.cfg" );
@@ -159,7 +159,7 @@ void LoadStartUpAssets()
 
     // Load and init the menus. Init prepares the controls' scripts; none
     // run on the main thread until the load is done.
-    MenuMgr.loadMenuAction( "data/objects/2d/menu/menu_action.lst" );
+    MenuMgr.loadMenuActionFromJSON( "data/objects/2d/menu/menu_action.lst" );
     MenuMgr.loadGroup( "(menu)" );
 
     // Let the main thread know the load is done

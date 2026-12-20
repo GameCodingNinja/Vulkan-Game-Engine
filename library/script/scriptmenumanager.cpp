@@ -55,7 +55,8 @@ namespace NScriptMenuManager
 
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadListTableFromXML(const string &in)",   WRAP_OBJ_LAST(LoadListTableFromXML),   asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadListTableFromJSON(const string &in)",  WRAP_OBJ_LAST(LoadListTableFromJSON),  asCALL_GENERIC) );
-        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadMenuAction(const string &in)",      WRAP_MFN(CMenuMgr, loadMenuAction),   asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadMenuActionFromXML(const string &in)",  WRAP_MFN(CMenuMgr, loadMenuActionFromXML),  asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadMenuActionFromJSON(const string &in)", WRAP_MFN(CMenuMgr, loadMenuActionFromJSON), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void loadGroup(const string &in, bool doInit = true)", WRAP_MFN(CMenuMgr, loadGroup), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void initGroup(const string &in)",           WRAP_MFN(CMenuMgr, initGroup),        asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void freeGroup(const string &in)",           WRAP_MFN(CMenuMgr, freeGroup),        asCALL_GENERIC) );

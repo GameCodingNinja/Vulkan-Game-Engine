@@ -30,7 +30,8 @@ namespace NScriptFontManager
         // Register type
         Throw( pEngine->RegisterObjectType( "CFontMgr", 0, asOBJ_REF|asOBJ_NOCOUNT) );
 
-        Throw( pEngine->RegisterObjectMethod("CFontMgr", "void load(const string &in)", WRAP_MFN(CFontMgr, load), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CFontMgr", "void loadFromXML(const string &in)",  WRAP_MFN(CFontMgr, loadFromXML),  asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CFontMgr", "void loadFromJSON(const string &in)", WRAP_MFN(CFontMgr, loadFromJSON), asCALL_GENERIC) );
 
         // Set this object registration as a global property to simulate a singleton
         Throw( pEngine->RegisterGlobalProperty("CFontMgr FontMgr", &CFontMgr::Instance()) );

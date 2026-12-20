@@ -10,6 +10,7 @@
 
 // Game lib dependencies
 #include <utilities/xmlparsehelper.h>
+#include <utilities/jsonparsehelper.h>
 #include <gui/messagecracker.h>
 #include <gui/scrollparam.h>
 #include <managers/actionmanager.h>
@@ -58,10 +59,10 @@ CMenuMgr::~CMenuMgr()
 
 
 //
-//  DESC: Load the menu actions and the default tree. Action names become
-//        CActionMgr IDs here, so events are tested with a bit check.
+//  DESC: Load the menu actions and the default tree from XML. Action names
+//        become CActionMgr IDs here, so events are tested with a bit check.
 //
-void CMenuMgr::loadMenuAction( const std::string & filePath )
+void CMenuMgr::loadMenuActionFromXML( const std::string & filePath )
 {
     const XMLNode xmlNode = NParseHelper::openFile( filePath.c_str(), "menuActionList" );
 
@@ -104,6 +105,51 @@ void CMenuMgr::loadMenuAction( const std::string & filePath )
     if( !treeNode.isEmpty() && (treeNode.getText() != nullptr) )
     {
         m_defaultTree = treeNode.getText();
+        m_defaultTreeCrc = NGenFunc::CalcCRC16( m_defaultTree );
+    }
+}
+
+
+//
+//  DESC: Load the menu actions and the default tree from JSON, as the
+//        JavaScript engine's flat menu_action object. Action names become
+//        CActionMgr IDs here, so events are tested with a bit check.
+//
+void CMenuMgr::loadMenuActionFromJSON( const std::string & filePath )
+{
+    const NJsonParseHelper::Json json = NJsonParseHelper::openFile( filePath );
+
+    const std::pair<const char *, int *> actionAry[] =
+    {
+        {"backAction",   &m_backAction},
+        {"toggleAction", &m_toggleAction},
+        {"escapeAction", &m_escapeAction},
+        {"selectAction", &m_selectAction},
+        {"upAction",     &m_upAction},
+        {"downAction",   &m_downAction},
+        {"leftAction",   &m_leftAction},
+        {"rightAction",  &m_rightAction},
+        {"tabLeft",      &m_tabLeft},
+        {"tabRight",     &m_tabRight}
+    };
+
+    uint64_t menuMask = 0;
+
+    for( const auto & action : actionAry )
+    {
+        const std::string actionName = NJsonParseHelper::loadString( json, action.first, filePath );
+
+        *action.second = CActionMgr::Instance().getActionId( actionName );
+        menuMask |= (uint64_t)1 << *action.second;
+    }
+
+    // Toggle and escape are checked on every input; the other menu actions only while a menu is open
+    CActionMgr::Instance().setActionGroups(
+        menuMask, ((uint64_t)1 << m_toggleAction) | ((uint64_t)1 << m_escapeAction) );
+
+    if( json.contains( "defaultTree" ) )
+    {
+        m_defaultTree = NJsonParseHelper::loadString( json, "defaultTree", filePath );
         m_defaultTreeCrc = NGenFunc::CalcCRC16( m_defaultTree );
     }
 }

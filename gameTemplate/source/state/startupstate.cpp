@@ -164,7 +164,7 @@ void CStartUpState::AssetLoad()
     try
     {
         // Load the fonts first; menus and text need them
-        CFontMgr::Instance().load( "data/textures/fonts/font.lst" );
+        CFontMgr::Instance().loadFromJSON( "data/textures/fonts/font.lst" );
 
         // Load the key and mouse bindings
         CActionMgr::Instance().loadFromFile( "data/settings/controllerMapping.cfg" );
@@ -202,7 +202,7 @@ void CStartUpState::AssetLoad()
 
         // Load and init the menus. Init prepares the controls' scripts; none
         // run on the main thread until the load is done.
-        CMenuMgr::Instance().loadMenuAction( "data/objects/2d/menu/menu_action.lst" );
+        CMenuMgr::Instance().loadMenuActionFromJSON( "data/objects/2d/menu/menu_action.lst" );
         CMenuMgr::Instance().loadGroup( "(menu)" );
     }
     catch( NExcept::CCriticalException & ex )

@@ -1,16 +1,13 @@
-<menuActionList>
-
-    <backAction>menu_back</backAction>
-    <toggleAction>menu_toggle</toggleAction>
-    <escapeAction>menu_escape</escapeAction>
-    <selectAction>menu_select</selectAction>
-    <upAction>menu_up</upAction>
-    <downAction>menu_down</downAction>
-    <leftAction>menu_left</leftAction>
-    <rightAction>menu_right</rightAction>
-    <tabLeft>menu_tab_left</tabLeft>
-    <tabRight>menu_tab_right</tabRight>
-    <defaultTree>pause_tree</defaultTree>
-
-</menuActionList>
-
+{
+    "backAction": "menu_back",
+    "toggleAction": "menu_toggle",
+    "escapeAction": "menu_escape",
+    "selectAction": "menu_select",
+    "upAction": "menu_up",
+    "downAction": "menu_down",
+    "leftAction": "menu_left",
+    "rightAction": "menu_right",
+    "tabLeft": "menu_tab_left",
+    "tabRight": "menu_tab_right",
+    "defaultTree": "pause_tree"
+}

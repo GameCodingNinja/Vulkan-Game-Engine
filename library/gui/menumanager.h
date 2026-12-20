@@ -37,8 +37,13 @@ public:
         return menuMgr;
     }
 
-    // Load the menu actions and the default tree. The action bindings must be loaded first.
-    void loadMenuAction( const std::string & filePath );
+    // Load the menu actions and the default tree from XML. The action
+    // bindings must be loaded first.
+    void loadMenuActionFromXML( const std::string & filePath );
+
+    // Load the menu actions and the default tree from JSON. The action
+    // bindings must be loaded first.
+    void loadMenuActionFromJSON( const std::string & filePath );
 
     // Load a menu group, and init it unless told not to. Throws on bad data.
     void loadGroup( const std::string & group, bool doInit = true );
