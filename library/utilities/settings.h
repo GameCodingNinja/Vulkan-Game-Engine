@@ -28,7 +28,8 @@ public:
     // The smallest window width or height a save file can set
     static constexpr int MIN_WINDOW_SIZE = 320;
 
-    // Save the player's choices (resolution, full screen, and dead zone) to the save file
+    // Save the player's choices (resolution, full screen, dead zone, and
+    // sound switches) to the save file
     void saveSettings();
 
     // Load settings data from a JSON file, then the player's choices from
@@ -86,6 +87,22 @@ public:
     // Get/Set the gamepad stick dead zone, as a percentage
     int getGamePadStickDeadZone() const;
     void setGamePadStickDeadZone( int value );
+
+    // Get/Set the master and per-type sound switches
+    bool getSoundEnabled() const;
+    void setSoundEnabled( bool value );
+
+    bool getSoundMusicEnabled() const;
+    void setSoundMusicEnabled( bool value );
+
+    bool getSoundAmbientEnabled() const;
+    void setSoundAmbientEnabled( bool value );
+
+    bool getSoundDialogEnabled() const;
+    void setSoundDialogEnabled( bool value );
+
+    bool getSoundEffectEnabled() const;
+    void setSoundEffectEnabled( bool value );
 
     // Get the sound device settings
     int getFrequency() const;
@@ -153,6 +170,13 @@ private:
 
     // Gamepad stick dead zone, as a percentage
     int m_gamePadStickDeadZone;
+
+    // Master and per-type sound switches
+    bool m_soundEnabled;
+    bool m_soundMusicEnabled;
+    bool m_soundAmbientEnabled;
+    bool m_soundDialogEnabled;
+    bool m_soundEffectEnabled;
 
     // view angle
     float m_viewAngle;

@@ -58,6 +58,13 @@ void CSoundMgr::init()
     CMixEngine::Instance().init(
         settings.getFrequency(), settings.getSoundChannels(), settings.getChunkSize(), poolSizes );
 
+    // Restore the saved sound switches
+    m_enabled = settings.getSoundEnabled();
+    m_typeEnabled[NDefs::MUSIC]   = settings.getSoundMusicEnabled();
+    m_typeEnabled[NDefs::AMBIENT] = settings.getSoundAmbientEnabled();
+    m_typeEnabled[NDefs::DIALOG]  = settings.getSoundDialogEnabled();
+    m_typeEnabled[NDefs::EFFECT]  = settings.getSoundEffectEnabled();
+
     m_initialized = true;
 }
 

@@ -13,6 +13,19 @@
     #include <time.h>
 #endif
 
+// Standard lib dependencies
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+namespace
+{
+    // Known hardware refresh rates and their frame times (ms)
+    constexpr std::array<double, 9> KNOWN_FRAME_TIMES = {
+        1000.0 / 360.0, 1000.0 / 240.0, 1000.0 / 165.0, 1000.0 / 144.0, 1000.0 / 120.0,
+        1000.0 / 100.0, 1000.0 / 90.0,  1000.0 / 75.0,  1000.0 / 60.0 };
+}
+
 //
 //  DESC: Get the current high-resolution time in nanoseconds
 //
@@ -53,7 +66,12 @@ CHighResTimer::CHighResTimer()
     : m_inverseTimerFrequency(0.0),
       m_lastTime(0),
       m_elapsedTime(0.0),
-      m_fps(0.0f)
+      m_fps(0.0f),
+      m_timeScale(1.0),
+      m_targetFrameTime(1000.0 / 60.0),
+      m_inverseTargetFrameTime(1.0 / (1000.0 / 60.0)),
+      m_calibAry{},
+      m_calibSamples(0)
 {
     // inverse it so that we can do a simple multiplication instead of division
     m_inverseTimerFrequency = 1000.0 / (double)GetPerformanceFrequency();
@@ -83,18 +101,59 @@ void CHighResTimer::CalcElapsedTime()
     // Set the elapsed time
     m_elapsedTime = (time - m_lastTime) * m_inverseTimerFrequency;
 
-    // Set the fps
-    m_fps = (float)(1000.0 / m_elapsedTime);
-
     // Catch any hickups - cap to about 10 fps
     if( m_elapsedTime > 100.0 )
-    {
         m_elapsedTime = 100.0;
-    }
+
+    // Prevent division by zero
+    else if( m_elapsedTime < 0.0001 )
+        m_elapsedTime = 0.0001;
+
+    // Set the fps (after clamping)
+    m_fps = (float)(1000.0 / m_elapsedTime);
+
+    // Time scale factor for frame-rate-independent movement
+    m_timeScale = m_elapsedTime * m_inverseTargetFrameTime;
 
     // Reset the last time
     m_lastTime = time;
-        
+
+    // Calibrate the target frame time from the median of the first frames
+    if( m_calibSamples < CALIB_COUNT )
+    {
+        m_calibAry[m_calibSamples++] = static_cast<float>(m_elapsedTime);
+
+        if( m_calibSamples == CALIB_COUNT )
+        {
+            std::sort( m_calibAry.begin(), m_calibAry.end() );
+
+            const double calibMedian =
+                (m_calibAry[CALIB_COUNT / 2 - 1] + m_calibAry[CALIB_COUNT / 2]) * 0.5;
+
+            m_targetFrameTime = calibMedian;
+
+            for( const double frameTime : KNOWN_FRAME_TIMES )
+            {
+                if( std::fabs( calibMedian - frameTime ) < std::fabs( calibMedian - m_targetFrameTime ) )
+                    m_targetFrameTime = frameTime;
+            }
+
+            m_inverseTargetFrameTime = 1.0 / m_targetFrameTime;
+        }
+    }
+}
+
+
+//
+//  DESC: Restart frame timing after a pause in the frames, so the next frame
+//        measures one target frame instead of the whole pause
+//
+void CHighResTimer::Restart()
+{
+    const uint64_t frameTicks = static_cast<uint64_t>( m_targetFrameTime / m_inverseTimerFrequency );
+    const uint64_t time = GetPerformanceCounter();
+
+    m_lastTime = (time > frameTicks) ? (time - frameTicks) : 0;
 }
 
 
@@ -104,6 +163,15 @@ void CHighResTimer::CalcElapsedTime()
 double CHighResTimer::GetElapsedTime()
 {
     return m_elapsedTime;
+}
+
+
+//
+//  DESC: Get the time scale factor for frame-rate-independent movement
+//
+double CHighResTimer::GetTimeScale()
+{
+    return m_timeScale;
 }
 
 

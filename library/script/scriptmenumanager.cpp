@@ -2,9 +2,7 @@
 //
 //  FILE:  scriptmenumanager.cpp
 //  DESC:  CMenuMgr AngelScript registration as the MenuMgr global, with
-//         the Vulkan engine's names. Only the calls menu scripts use:
-//         the game's C++ loads, updates, and draws the menus. Register
-//         CMenu first.
+//         the Vulkan engine's names. Register CMenu first.
 //
 
 // Physical component dependency
@@ -63,6 +61,7 @@ namespace NScriptMenuManager
 
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void update()",                              WRAP_MFN(CMenuMgr, update),           asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void transform()",                           WRAP_MFN(CMenuMgr, transform),        asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void render()",                              WRAP_MFN(CMenuMgr, render),           asCALL_GENERIC) );
 
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void activateMenu(string &in, string &in)", WRAP_MFN(CMenuMgr, activateMenu),     asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenuMgr", "void activateTree(string &in)",             WRAP_MFN(CMenuMgr, activateTree),     asCALL_GENERIC) );

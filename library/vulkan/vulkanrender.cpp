@@ -40,7 +40,8 @@ CVulkanRender::CVulkanRender() :
     m_pipelineLayout(VK_NULL_HANDLE),
     m_pipeline2DAry{},
     m_pipeline3DAry{},
-    m_scissor{ {0, 0}, {0, 0} }
+    m_scissor{ {0, 0}, {0, 0} },
+    m_viewport{ 0.f, 0.f, 0.f, 0.f, 0.f, 1.f }
 {
     // A 3D draw whose strategy sets no lights gets these: a dim ambient and
     // a directional light into the screen
@@ -1032,6 +1033,7 @@ void CVulkanRender::setDisplaySize( const CSize<int> & size )
     m_displayOffset.h = ((float)size.h - displayH) / 2.f;
 
     clearClipRect();
+    clearViewport();
 }
 
 
@@ -1062,13 +1064,14 @@ void CVulkanRender::beginFrame()
     m_drawVec.clear();
 
     clearClipRect();
+    clearViewport();
 }
 
 
 //
 //  DESC: Add a 2D draw: transform its vertices to clip space and append
-//        them. A draw with the last one's pipeline, stencil state, and clip
-//        rect extends it.
+//        them. A draw with the last one's pipeline, stencil state, clip
+//        rect, and viewport extends it.
 //  PARAM: const CMatrix & matrix - vertex scale * model * view * projection
 //  PARAM: const CVisualComponent2d & visualComponent - what to draw
 //
@@ -1112,13 +1115,14 @@ void CVulkanRender::render2D( const CMatrix & matrix, const CVisualComponent2d &
         (m_drawVec.back().blendMode == blendMode) &&
         (m_drawVec.back().stencilMode == stencilMode) &&
         (m_drawVec.back().stencilRef == stencilRef) &&
-        (std::memcmp( &m_drawVec.back().scissor, &m_scissor, sizeof(VkRect2D) ) == 0) )
+        (std::memcmp( &m_drawVec.back().scissor, &m_scissor, sizeof(VkRect2D) ) == 0) &&
+        (std::memcmp( &m_drawVec.back().viewport, &m_viewport, sizeof(VkViewport) ) == 0) )
     {
         m_drawVec.back().indexCount += static_cast<uint32_t>(indexCount);
     }
     else
     {
-        m_drawVec.push_back( { false, blendMode, stencilMode, stencilRef, m_scissor,
+        m_drawVec.push_back( { false, blendMode, stencilMode, stencilRef, m_scissor, m_viewport,
             firstIndex, static_cast<uint32_t>(indexCount), 0, 0 } );
     }
 }
@@ -1179,8 +1183,10 @@ void CVulkanRender::render3D( const CMatrix & mvpMatrix, const CMatrix & worldMa
 
         // 3D isn't clipped; it draws over the whole window
         const VkRect2D scissor = { {0, 0}, {static_cast<uint32_t>(m_displaySize.w), static_cast<uint32_t>(m_displaySize.h)} };
+        const VkViewport viewport = { 0.f, 0.f,
+            static_cast<float>(m_displaySize.w), static_cast<float>(m_displaySize.h), 0.f, 1.f };
 
-        m_drawVec.push_back( { true, visualComponent.getBlendMode(), EStencilMode::OFF, 0, scissor,
+        m_drawVec.push_back( { true, visualComponent.getBlendMode(), EStencilMode::OFF, 0, scissor, viewport,
             0, static_cast<uint32_t>(visualComponent.getIndexCount()), meshIndex, draw3DIndex } );
     }
 }
@@ -1256,6 +1262,33 @@ void CVulkanRender::setClipRect( const CRect<int> & rect )
 void CVulkanRender::clearClipRect()
 {
     m_scissor = { {0, 0}, {static_cast<uint32_t>(m_displaySize.w), static_cast<uint32_t>(m_displaySize.h)} };
+}
+
+
+//
+//  DESC: Draw 2D into a rect in window pixels, x2 and y2 exclusive
+//  PARAM: const CRect<float> & rect - the viewport
+//
+void CVulkanRender::setViewport( const CRect<float> & rect )
+{
+    const float maxX = static_cast<float>(m_displaySize.w);
+    const float maxY = static_cast<float>(m_displaySize.h);
+    const float x1 = std::clamp( rect.x1, 0.f, maxX );
+    const float y1 = std::clamp( rect.y1, 0.f, maxY );
+    const float x2 = std::clamp( rect.x2, x1, maxX );
+    const float y2 = std::clamp( rect.y2, y1, maxY );
+
+    m_viewport = { x1, y1, x2 - x1, y2 - y1, 0.f, 1.f };
+}
+
+
+//
+//  DESC: Restore the full aspect-locked 2D display rect
+//
+void CVulkanRender::clearViewport()
+{
+    m_viewport = { m_displayOffset.w, m_displayOffset.h,
+        m_halfDisplay.w * 2.f, m_halfDisplay.h * 2.f, 0.f, 1.f };
 }
 
 
@@ -1407,13 +1440,9 @@ void CVulkanRender::endFrame()
                 vkCmdBindDescriptorSets( cmdBuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 0, 2, setAry, 0, nullptr );
             }
 
-            // 2D fills the 2D display rect; 3D fills the window
-            const VkViewport viewport2D = { m_displayOffset.w, m_displayOffset.h,
-                m_halfDisplay.w * 2.f, m_halfDisplay.h * 2.f, 0.f, 1.f };
-            const VkViewport viewport3D = { 0.f, 0.f,
-                static_cast<float>(m_displaySize.w), static_cast<float>(m_displaySize.h), 0.f, 1.f };
-
             VkPipeline boundPipeline = VK_NULL_HANDLE;
+            VkViewport boundViewport = {};
+            bool boundViewportSet = false;
             int boundStencilRef = -1;
             int bound3D = -1;
             uint32_t boundMesh = 0;
@@ -1421,11 +1450,9 @@ void CVulkanRender::endFrame()
 
             for( const auto & draw : m_drawVec )
             {
-                // Switching between 2D and 3D changes the viewport and buffers
+                // Switching between 2D and 3D changes the buffers
                 if( static_cast<int>(draw.is3D) != bound3D )
                 {
-                    vkCmdSetViewport( cmdBuf, 0, 1, draw.is3D ? &viewport3D : &viewport2D );
-
                     if( !draw.is3D )
                     {
                         vkCmdBindVertexBuffers( cmdBuf, 0, 1, &frameData.vertex2D.buffer, &offset );
@@ -1434,6 +1461,14 @@ void CVulkanRender::endFrame()
 
                     bound3D = static_cast<int>(draw.is3D);
                     boundMesh = 0;
+                }
+
+                if( !boundViewportSet ||
+                    (std::memcmp( &boundViewport, &draw.viewport, sizeof(VkViewport) ) != 0) )
+                {
+                    vkCmdSetViewport( cmdBuf, 0, 1, &draw.viewport );
+                    boundViewport = draw.viewport;
+                    boundViewportSet = true;
                 }
 
                 VkPipeline pipeline = draw.is3D ?

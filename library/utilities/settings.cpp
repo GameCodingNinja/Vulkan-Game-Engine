@@ -19,6 +19,21 @@
 #include <cmath>
 #include <algorithm>
 
+namespace
+{
+    //
+    //  DESC: Read a boolean attribute from a save node
+    //
+    bool GetSaveBool( const XMLNode & node, const char * pAttribute, bool defaultValue )
+    {
+        if( !node.isAttributeSet( pAttribute ) )
+            return defaultValue;
+
+        const char * pValue = node.getAttribute( pAttribute );
+        return (std::strcmp( pValue, "true" ) == 0) || (std::strcmp( pValue, "1" ) == 0);
+    }
+}
+
 //
 //  DESC: Constructor
 //
@@ -32,6 +47,11 @@ CSettings::CSettings() :
     m_vSync(true),
     m_msaaSamples(1),
     m_gamePadStickDeadZone(0),
+    m_soundEnabled(true),
+    m_soundMusicEnabled(true),
+    m_soundAmbientEnabled(true),
+    m_soundDialogEnabled(true),
+    m_soundEffectEnabled(true),
     m_viewAngle(45.f * (float)defs_DEG_TO_RAD),
     m_minZdist(5.f),
     m_maxZdist(1000.f),
@@ -199,6 +219,16 @@ void CSettings::loadFromSaveFile()
     const XMLNode gamepadNode = CSaveFile::Instance().getNode("gamepad");
     if( !gamepadNode.isEmpty() && gamepadNode.isAttributeSet("stickDeadZone") )
         m_gamePadStickDeadZone = std::atoi(gamepadNode.getAttribute("stickDeadZone"));
+
+    const XMLNode soundNode = CSaveFile::Instance().getNode("sound");
+    if( !soundNode.isEmpty() )
+    {
+        m_soundEnabled = GetSaveBool( soundNode, "enabled", m_soundEnabled );
+        m_soundMusicEnabled = GetSaveBool( soundNode, "music", m_soundMusicEnabled );
+        m_soundAmbientEnabled = GetSaveBool( soundNode, "ambient", m_soundAmbientEnabled );
+        m_soundDialogEnabled = GetSaveBool( soundNode, "dialog", m_soundDialogEnabled );
+        m_soundEffectEnabled = GetSaveBool( soundNode, "effect", m_soundEffectEnabled );
+    }
 }
 
 
@@ -388,6 +418,59 @@ void CSettings::setGamePadStickDeadZone( int value )
 }
 
 //
+//  DESC: Get/Set the master and per-type sound switches
+//
+bool CSettings::getSoundEnabled() const
+{
+    return m_soundEnabled;
+}
+
+void CSettings::setSoundEnabled( bool value )
+{
+    m_soundEnabled = value;
+}
+
+bool CSettings::getSoundMusicEnabled() const
+{
+    return m_soundMusicEnabled;
+}
+
+void CSettings::setSoundMusicEnabled( bool value )
+{
+    m_soundMusicEnabled = value;
+}
+
+bool CSettings::getSoundAmbientEnabled() const
+{
+    return m_soundAmbientEnabled;
+}
+
+void CSettings::setSoundAmbientEnabled( bool value )
+{
+    m_soundAmbientEnabled = value;
+}
+
+bool CSettings::getSoundDialogEnabled() const
+{
+    return m_soundDialogEnabled;
+}
+
+void CSettings::setSoundDialogEnabled( bool value )
+{
+    m_soundDialogEnabled = value;
+}
+
+bool CSettings::getSoundEffectEnabled() const
+{
+    return m_soundEffectEnabled;
+}
+
+void CSettings::setSoundEffectEnabled( bool value )
+{
+    m_soundEffectEnabled = value;
+}
+
+//
 //  DESC: Get the sound device settings
 //
 int CSettings::getFrequency() const
@@ -429,8 +512,8 @@ int CSettings::getEffectChannelCount() const
 }
 
 //
-//  DESC: Save the player's choices (resolution, full screen, and dead zone)
-//        to the save file. settings.cfg is never written.
+//  DESC: Save the player's choices (resolution, full screen, dead zone, and
+//        sound switches) to the save file. settings.cfg is never written.
 //
 void CSettings::saveSettings()
 {
@@ -441,6 +524,13 @@ void CSettings::saveSettings()
 
     XMLNode gamepadNode = CSaveFile::Instance().replaceNode("gamepad");
     gamepadNode.addAttribute( "stickDeadZone", std::to_string(m_gamePadStickDeadZone).c_str() );
+
+    XMLNode soundNode = CSaveFile::Instance().replaceNode("sound");
+    soundNode.addAttribute( "enabled", m_soundEnabled ? "true" : "false" );
+    soundNode.addAttribute( "music", m_soundMusicEnabled ? "true" : "false" );
+    soundNode.addAttribute( "ambient", m_soundAmbientEnabled ? "true" : "false" );
+    soundNode.addAttribute( "dialog", m_soundDialogEnabled ? "true" : "false" );
+    soundNode.addAttribute( "effect", m_soundEffectEnabled ? "true" : "false" );
 
     CSaveFile::Instance().save();
 }

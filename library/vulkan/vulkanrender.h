@@ -106,6 +106,11 @@ public:
     void setClipRect( const CRect<int> & rect );
     void clearClipRect();
 
+    // Draw 2D into a rect in window pixels (x2 and y2 exclusive), or restore
+    // the full aspect-locked 2D display rect
+    void setViewport( const CRect<float> & rect );
+    void clearViewport();
+
     // The color the finished frame is multiplied by, as Vulkan's additive
     // color: white leaves it alone, black fades it out. Scripts set it.
     void setAdditiveColor( const CColor<float> & color );
@@ -189,7 +194,7 @@ private:
     };
 
     // A GPU draw: a run of 2D indexes drawn with one pipeline, stencil
-    // state, and clip rect, or one 3D mesh
+    // state, clip rect, and viewport, or one 3D mesh
     struct SDraw
     {
         bool is3D;
@@ -197,6 +202,7 @@ private:
         EStencilMode stencilMode;
         uint8_t stencilRef;
         VkRect2D scissor;
+        VkViewport viewport;
         uint32_t firstIndex;
         uint32_t indexCount;
         uint32_t meshIndex;
@@ -296,6 +302,10 @@ private:
 
     // The scissor 2D draws use: the clip rect, or the whole window
     VkRect2D m_scissor;
+
+    // The viewport 2D draws use: the display rect, or a sub-viewport such as
+    // the radar strip
+    VkViewport m_viewport;
 
     // The color the finished frame is multiplied by
     CColor<float> m_additiveColor;

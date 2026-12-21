@@ -15,7 +15,7 @@ void Menu_TransIn( CMenu & menu )
     
     AlphaTo( 250, 1.f, menu );
     
-    DispatchEvent( NMenuEvent::TRANS_IN, NTransCode::END );
+    DispatchEvent( NMenuEvent::TRANS_IN, NTransCode::END, menu );
 }
 
 
@@ -30,7 +30,7 @@ void Menu_TransOut( CMenu & menu )
     
     menu.setVisible( false );
     
-    DispatchEvent( NMenuEvent::TRANS_OUT, NTransCode::END );
+    DispatchEvent( NMenuEvent::TRANS_OUT, NTransCode::END, menu );
 }
 
 

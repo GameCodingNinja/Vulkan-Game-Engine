@@ -21,8 +21,8 @@ namespace NScriptSettings
     //
     //  DESC: Register the class with AngelScript. Register CSize first.
     //        Scripts can change only the player's choices (full screen,
-    //        resolution, and dead zone), which saveSettings() writes to
-    //        the save file, never to settings.cfg.
+    //        resolution, dead zone, and sound switches), which saveSettings()
+    //        writes to the save file, never to settings.cfg.
     //
     void Register()
     {
@@ -45,6 +45,16 @@ namespace NScriptSettings
         Throw( pEngine->RegisterObjectMethod("CSettings", "const CSize & getResolution()",        WRAP_MFN(CSettings, getResolution),        asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CSettings", "int getGamePadStickDeadZone()",        WRAP_MFN(CSettings, getGamePadStickDeadZone), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CSettings", "void setGamePadStickDeadZone(int)",    WRAP_MFN(CSettings, setGamePadStickDeadZone), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSettings", "bool getSoundEnabled()",               WRAP_MFN(CSettings, getSoundEnabled),      asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSettings", "void setSoundEnabled(bool)",           WRAP_MFN(CSettings, setSoundEnabled),      asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSettings", "bool getSoundMusicEnabled()",          WRAP_MFN(CSettings, getSoundMusicEnabled), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSettings", "void setSoundMusicEnabled(bool)",      WRAP_MFN(CSettings, setSoundMusicEnabled), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSettings", "bool getSoundAmbientEnabled()",        WRAP_MFN(CSettings, getSoundAmbientEnabled), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSettings", "void setSoundAmbientEnabled(bool)",    WRAP_MFN(CSettings, setSoundAmbientEnabled), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSettings", "bool getSoundDialogEnabled()",         WRAP_MFN(CSettings, getSoundDialogEnabled), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSettings", "void setSoundDialogEnabled(bool)",     WRAP_MFN(CSettings, setSoundDialogEnabled), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSettings", "bool getSoundEffectEnabled()",         WRAP_MFN(CSettings, getSoundEffectEnabled), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSettings", "void setSoundEffectEnabled(bool)",     WRAP_MFN(CSettings, setSoundEffectEnabled), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CSettings", "void saveSettings()",                  WRAP_MFN(CSettings, saveSettings),         asCALL_GENERIC) );
 
         // Set this object registration as a global property to simulate a singleton
