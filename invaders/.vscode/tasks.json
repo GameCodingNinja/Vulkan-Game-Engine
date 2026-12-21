@@ -1,0 +1,193 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "make",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}/build"
+            },
+            "command": "cmake --build .",
+            "problemMatcher": [],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "windows": {
+                "command": "cmake --build . --config Debug"
+            }
+        },
+        {
+            "label": "Debug Build",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}/build"
+            },
+            "problemMatcher": [],
+            "linux": {
+                "command": "cmake --build . --parallel 10"
+            },
+            "windows": {
+                "command": "cmake --build . --config Debug --parallel 10"
+            }
+        },
+        {
+            "label": "Release Build",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "problemMatcher": [],
+            "linux": {
+                "command": "cmake --build release --parallel 10"
+            },
+            "windows": {
+                "command": "cmake --build release --config Release --parallel 10"
+            }
+        },
+        {
+            "label": "Debug Build (Raspberry Pi)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}/build"
+            },
+            "problemMatcher": [],
+            "linux": {
+                "command": "cmake --build . --parallel 3"
+            }
+        },
+        {
+            "label": "Release Build (Raspberry Pi)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "problemMatcher": [],
+            "linux": {
+                "command": "cmake --build release --parallel 3"
+            }
+        },
+        {
+            "label": "CMake Debug",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "rm -rfd build; mkdir build; cd build; cmake -DCMAKE_BUILD_TYPE=Debug ..",
+            "problemMatcher": [],
+            "windows": {
+                "command": "if (Test-Path build) { Remove-Item -Recurse -Force build }; cmake -S . -B build"
+            }
+        },
+        {
+            "label": "CMake Release",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "cmake -S . -B release -DCMAKE_BUILD_TYPE=Release",
+            "problemMatcher": [],
+            "windows": {
+                "command": "cmake -S . -B release"
+            }
+        },
+        {
+            "label": "Clean",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "rm -rf build release mingw mingw-release",
+            "problemMatcher": [],
+            "windows": {
+                "command": "foreach ($dir in 'build', 'release', 'mingw', 'mingw-release') { if (Test-Path $dir) { Remove-Item -Recurse -Force $dir } }"
+            }
+        },
+        {
+            "label": "Execute (debug)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "${workspaceRoot}/build/source/invaders",
+            "problemMatcher": [],
+            "windows": {
+                "command": ".\\build\\source\\Debug\\invaders.exe"
+            }
+        },
+        {
+            "label": "Execute (Release)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "${workspaceRoot}/release/source/invaders",
+            "problemMatcher": [],
+            "windows": {
+                "command": ".\\release\\source\\Release\\invaders.exe"
+            }
+        },
+        {
+            "label": "CMake Windows (MinGW)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "rm -rf mingw; cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug",
+            "problemMatcher": []
+        },
+        {
+            "label": "Build Windows (MinGW)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "cmake --build mingw --parallel 10",
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake Windows Release (MinGW)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "cmake -S . -B mingw-release -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake -DCMAKE_BUILD_TYPE=Release",
+            "problemMatcher": []
+        },
+        {
+            "label": "Build Windows Release (MinGW)",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "cmake --build mingw-release --parallel 10",
+            "problemMatcher": []
+        },
+        {
+            "label": "Run Windows on Proton",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}",
+                "env": {
+                    "WINEPREFIX": "${env:HOME}/.local/share/wineprefixes/invaders",
+                    "WINEPATH": "Z:\\usr\\x86_64-w64-mingw32\\bin"
+                }
+            },
+            "command": "\"$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine\" mingw/source/invaders.exe",
+            "problemMatcher": []
+        },
+        {
+            "label": "Run Windows Release on Proton",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}",
+                "env": {
+                    "WINEPREFIX": "${env:HOME}/.local/share/wineprefixes/invaders",
+                    "WINEPATH": "Z:\\usr\\x86_64-w64-mingw32\\bin"
+                }
+            },
+            "command": "\"$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine\" mingw-release/source/invaders.exe",
+            "problemMatcher": []
+        }
+    ]
+}

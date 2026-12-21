@@ -1,0 +1,8 @@
+{
+    "(menu)": [
+        "data/sound/menuSound.lst"
+    ],
+    "(music)": [
+        "data/sound/music.lst"
+    ]
+}

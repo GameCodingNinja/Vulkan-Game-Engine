@@ -1,0 +1,5 @@
+{
+    "-run-": [
+        "data/objects/strategy/run/run.loader"
+    ]
+}

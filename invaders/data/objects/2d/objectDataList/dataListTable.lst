@@ -1,0 +1,13 @@
+{
+    "(startup)": [
+        "data/objects/2d/objectDataList/startupDataList.lst"
+    ],
+    "(run)": [
+        "data/objects/2d/objectDataList/runData.lst"
+    ],
+    "(menu)": [
+        "data/objects/2d/objectDataList/menuBackgrounds.lst",
+        "data/objects/2d/objectDataList/menuButtonFrames.lst",
+        "data/objects/2d/objectDataList/menuMisc.lst"
+    ]
+}
