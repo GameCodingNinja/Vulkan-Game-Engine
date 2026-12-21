@@ -13,11 +13,21 @@
 #include <gui/uicontrol.h>
 #include <utilities/genfunc.h>
 
+// Standard lib dependencies
+#include <atomic>
+
+namespace
+{
+    // Starts at 1; 0 is no id
+    std::atomic<uint32_t> g_nextNodeUniqueId(1);
+}
+
 //
 //  DESC: Constructor — default group/object node
 //
 CNode::CNode( uint8_t nodeId, uint8_t parentId ) :
     m_userId(defs_DEFAULT_ID),
+    m_uniqueId(g_nextNodeUniqueId.fetch_add( 1, std::memory_order_relaxed )),
     m_crcName(0),
     m_nodeId(nodeId),
     m_parentId(parentId),
@@ -142,6 +152,14 @@ CNode * CNode::findChild( uint16_t crcName )
 int CNode::getId() const
 {
     return m_userId;
+}
+
+//
+//  DESC: Get the unique runtime id
+//
+uint32_t CNode::getUniqueId() const
+{
+    return m_uniqueId;
 }
 
 //

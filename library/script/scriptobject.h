@@ -122,6 +122,11 @@ namespace NScriptObject
         Throw( pEngine->RegisterObjectMethod(pType, "void incScale(float x = 1, float y = 1, float z = 1)",  OBJ_FN(OBJ_PR(incScale, (float, float, float), void)),           asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod(pType, "const CPoint & getScale() const",                       OBJ_FN(&CObject::getScale),                                      asCALL_GENERIC) );
 
+        Throw( pEngine->RegisterObjectMethod(pType, "void transform()",                                      OBJ_FN(OBJ_PR(transform, (), void)),                             asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod(pType, "void forceTransform()",                                 OBJ_FN(&CObject::forceTransform),                                asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod(pType, "const CPoint & getTransPos() const",                    OBJ_FN(&CObject::getTransPos),                                   asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod(pType, "CPoint transformPoint(const CPoint &in) const",         OBJ_FN(&CObject::transformPoint),                                asCALL_GENERIC) );
+
         #undef OBJ_FN
         #undef OBJ_PR
     }

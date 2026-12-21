@@ -58,13 +58,13 @@ public:
     void loadTransFromXML( const XMLNode & xmlNode );
 
     // Set/Get the object's position
-    void setPos( const CPoint<float> & position );
-    void setPos( float x = 0, float y = 0, float z = 0 );
+    virtual void setPos( const CPoint<float> & position );
+    virtual void setPos( float x = 0, float y = 0, float z = 0 );
     const CPoint<float> & getPos() const;
 
     // Increment the object's position
-    void incPos( const CPoint<float> & position );
-    void incPos( float x = 0, float y = 0, float z = 0 );
+    virtual void incPos( const CPoint<float> & position );
+    virtual void incPos( float x = 0, float y = 0, float z = 0 );
 
     // Invert the object's position
     void invertPos();
@@ -131,11 +131,14 @@ public: // script related members
     void prepareOnInit();
 
     // Prepare a script by index or key. A script receives this object as its
-    // first argument; the event form also passes the type and code. Returns
-    // false when there's no script.
+    // first argument; the event form also passes the type and code. The extra
+    // parameter forms pass the object followed by those script parameters.
+    // Returns false when there's no script.
     bool prepare( size_t index );
     bool prepare( size_t index, uint type, int code );
+    bool prepare( size_t index, std::span<const CScriptParam> params );
     bool prepare( std::string_view key );
+    bool prepare( std::string_view key, std::span<const CScriptParam> params );
 
     // Stop a script if it's running and recycle it, or also restart it
     bool stopAndRecycle( std::string_view key );
@@ -167,6 +170,9 @@ public: // transform related members
 
     // Get the object's matrix
     const CMatrix & getMatrix() const;
+
+    // Transform a point by the object's matrix
+    CPoint<float> transformPoint( const CPoint<float> & point ) const;
     
     // Get the object's rotation matrix
     virtual const CMatrix & getRotMatrix() const;

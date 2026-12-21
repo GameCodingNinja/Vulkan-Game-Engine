@@ -53,6 +53,9 @@ public:
     // Rebuild all camera's projection matrixes
     void rebuildProjectionMatrix();
 
+    // Restore every camera to its loaded transform
+    void reset();
+
 private:
 
     CCameraMgr();

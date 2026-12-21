@@ -400,3 +400,54 @@ bool CCamera::inViewX( const CPoint<float> & transPos, float radius ) const
 
     return true;
 }
+
+//
+//  DESC: Check the position and its copies one wrap span to either side
+//
+bool CCamera::inViewWrapped( const CPoint<float> & transPos, float radius, float wrapSpan ) const
+{
+    bool result = inView( transPos, radius );
+
+    if( !result )
+    {
+        CPoint<float> wrapPos = transPos;
+        wrapPos.x += wrapSpan;
+        result = inView( wrapPos, radius );
+    }
+
+    if( !result )
+    {
+        CPoint<float> wrapPos = transPos;
+        wrapPos.x -= wrapSpan;
+        result = inView( wrapPos, radius );
+    }
+
+    return result;
+}
+
+//
+//  DESC: Save the loaded transform and visibility
+//
+void CCamera::captureInitialState()
+{
+    m_initialPos = m_pos;
+    m_initialRot = m_rot;
+    m_initialScale = m_scale;
+    m_initialVisible = isVisible();
+    m_initialCaptured = true;
+}
+
+//
+//  DESC: Restore the loaded transform and visibility
+//
+void CCamera::reset()
+{
+    if( m_initialCaptured )
+    {
+        CObject::setPos( m_initialPos );
+        setRot( m_initialRot, false );
+        setScale( m_initialScale );
+        setVisible( m_initialVisible );
+        transform();
+    }
+}

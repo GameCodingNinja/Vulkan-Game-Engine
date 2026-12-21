@@ -72,6 +72,9 @@ public:
     // Get the user id
     int getId() const;
 
+    // Get the unique runtime id (not reused while the process runs)
+    uint32_t getUniqueId() const;
+
     // Get the node id
     uint8_t getNodeId() const;
 
@@ -113,6 +116,9 @@ private:
 
     // User id
     int16_t m_userId;
+
+    // Unique runtime id
+    uint32_t m_uniqueId;
 
     // Node name CRC (CRC-16 of the node name)
     uint16_t m_crcName;

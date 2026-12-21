@@ -75,6 +75,15 @@ public:
     void setEnable( bool enable );
     bool isEnabled() const;
 
+    // Set/Get the collision filter mask bits (the loaded data's by default)
+    void setFilterMaskBits( uint32_t bits );
+    uint32_t getFilterMaskBits() const;
+
+    // Polygon shapes in model space, before the sprite's transform
+    size_t getPolygonCount() const;
+    size_t getPolygonPointCount( size_t polygon ) const;
+    CPoint<float> getPolygonPoint( size_t polygon, size_t point ) const;
+
     // Get the shape type
     NDefs::ECollisionType getType() const;
 
@@ -130,6 +139,9 @@ private:
 
     // Enable flag
     bool m_enable;
+
+    // Collision filter mask bits, changed at runtime by the player shield
+    uint32_t m_filterMaskBits;
 
     // The transformed shapes are out of date: enabled or offset since the
     // last transform

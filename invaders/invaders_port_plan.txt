@@ -1,0 +1,52 @@
+Plan summary: port JavaScript Invaders to this script Vulkan workspace.
+
+The JavaScript invaders project is read-only reference. The C++ host stays small;
+all game states, level logic, enemy behavior, menus, and gameplay are written in
+AngelScript and XML data.
+
+Decisions:
+- Desktop only: keyboard, mouse, and gamepad; no touch controls, mobile menus, or
+  left-handed touch settings.
+- Remove all portal/advertising code. Keep the non-ad game-over menu with its
+  feature and battle-time selectors applying on restart.
+- AI behavior-tree code goes in the shared library as reusable, non-game-specific
+  C++ with script bindings; game head/leaf/condition/group behaviors stay in
+  AngelScript.
+- Save the master and per-type sound enabled flags in data/saves/save.xml.
+- Clean up unused template assets during the asset phase, naming the exact files
+  for review before deletion.
+- Keep the project/window name "invaders" and the fixed 1280x720 design resolution.
+- Radar viewport is a game-specific new renderer binding using design-space
+  coordinates mapped through the 2D display rect, so it scales and offsets
+  correctly when the window is resized/stretched.
+- Menu transition events already exist in the engine and are reused; a per-menu
+  handle binding is added only if multi-tree overlap testing requires it.
+- Dynamic script arguments and per-strategy update/transform/render already exist
+  in C++; the plan adds their script bindings.
+- All scope and API-direction decisions are settled. Exact new binding names and
+  signatures follow existing engine conventions and are reviewed in each library
+  phase before game code depends on them.
+
+Phases:
+1. Engine script API for dynamic gameplay: bind dynamic script preparation using
+   the existing argument support, node/strategy/camera/sprite/collision access,
+   unique node ids, camera reset, timing/easing helpers, and script state helpers.
+2. Engine rendering, menu, and persistence support: frame begin/end and menu
+   render, per-strategy render bindings, 2D radar viewport, timer restart/time
+   scale, and save-file sound switches.
+3. Library AI behavior-tree system: reusable C++ manager, XML validation/nodes,
+   group objects, lifecycle callbacks, debug trace, and script bindings.
+4. Asset import, template cleanup, startup state, and level skeleton: convert
+   Invaders data, clean up approved unused template assets, load in the startup
+   thread flow, and draw the wrapped world and radar strip.
+5. Player ship, HUD, movement, shooting, and collisions.
+6. Menus, settings, key bindings, game start, and non-ad game over.
+7. Core enemies and gameplay loop: AI registration, wreck00, buildings, health
+   character, scoring/levels, music, game over, and restart.
+8. Mini-bosses: mini_boss_00 and mini_boss_01.
+9. Pests: pest00 and the pest01 swarm.
+10. Boss battle: boss00, boss music, screen lock, brake, and death sequence.
+11. Parity, polish, and documentation: full validation playtests, Windows smoke
+    test if requested, docs/load-count updates, and final acceptance review.
+
+Open questions: none.

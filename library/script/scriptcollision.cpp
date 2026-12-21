@@ -84,6 +84,11 @@ namespace NScriptCollision
     void SetCollisionEnable( bool enable, CObjectRef & sprite )       { GetComponent( Get<CSprite>( sprite ) ).setEnable( enable ); }
     bool IsCollisionEnabled( CObjectRef & sprite )                    { return GetComponent( Get<CSprite>( sprite ) ).isEnabled(); }
     bool HasCollision( CObjectRef & sprite )                          { return Get<CSprite>( sprite ).getCollisionComponent() != nullptr; }
+    void SetFilterMaskBits( uint bits, CObjectRef & sprite )          { GetComponent( Get<CSprite>( sprite ) ).setFilterMaskBits( bits ); }
+    uint GetFilterMaskBits( CObjectRef & sprite )                     { return GetComponent( Get<CSprite>( sprite ) ).getFilterMaskBits(); }
+    uint GetPolygonCount( CObjectRef & sprite )                       { return (uint)GetComponent( Get<CSprite>( sprite ) ).getPolygonCount(); }
+    uint GetPolygonPointCount( uint polygon, CObjectRef & sprite )    { return (uint)GetComponent( Get<CSprite>( sprite ) ).getPolygonPointCount( polygon ); }
+    CPoint<float> GetPolygonPoint( uint polygon, uint point, CObjectRef & sprite ) { return GetComponent( Get<CSprite>( sprite ) ).getPolygonPoint( polygon, point ); }
 
     //
     //  DESC: sweepForCollision takes five arguments, more than the
@@ -138,6 +143,11 @@ namespace NScriptCollision
         Throw( pEngine->RegisterObjectMethod("CSprite", "void setCollisionEnable(bool)",              WRAP_OBJ_LAST(SetCollisionEnable), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CSprite", "bool isCollisionEnabled()",                  WRAP_OBJ_LAST(IsCollisionEnabled), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CSprite", "bool hasCollision()",                        WRAP_OBJ_LAST(HasCollision),       asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSprite", "void setCollisionFilterMaskBits(uint)",      WRAP_OBJ_LAST(SetFilterMaskBits),  asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSprite", "uint getCollisionFilterMaskBits() const",    WRAP_OBJ_LAST(GetFilterMaskBits),  asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSprite", "uint getCollisionPolygonCount() const",      WRAP_OBJ_LAST(GetPolygonCount),    asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSprite", "uint getCollisionPolygonPointCount(uint) const", WRAP_OBJ_LAST(GetPolygonPointCount), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CSprite", "CPoint getCollisionPolygonPoint(uint, uint) const", WRAP_OBJ_LAST(GetPolygonPoint),  asCALL_GENERIC) );
 
         // The collision signal: the sprite that checked, then the sprite it hit
         Throw( pEngine->RegisterFuncdef( "void CollisionSignal(CSprite &, CSprite &)" ) );

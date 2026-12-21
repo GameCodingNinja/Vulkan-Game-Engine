@@ -8,11 +8,16 @@
 
 // Game lib dependencies
 #include <utilities/xmlparsehelper.h>
+#include <utilities/exceptionhandling.h>
+#include <utilities/genfunc.h>
 #include <common/defs.h>
 #include <script/scriptparam.h>
 
 // AngelScript lib dependencies
 #include <angelscript.h>
+
+// Standard lib dependencies
+#include <array>
 
 //
 //  DESC: Constructor / Destructor
@@ -48,7 +53,7 @@ void CObject::loadTransFromXML( const XMLNode & xmlNode )
 
     CPoint<float> pos = NParseHelper::loadPosition( xmlNode, loadedFlag );
     if( loadedFlag )
-        setPos( pos );
+        CObject::setPos( pos );
 
     CPoint<float> rot = NParseHelper::loadRotation( xmlNode, loadedFlag );
     if( loadedFlag )
@@ -387,6 +392,45 @@ bool CObject::prepare( size_t index, uint type, int code )
 }
 
 //
+//  DESC: Prepare a script by index with extra script parameters. The
+//        script still receives this object as its first argument.
+//
+bool CObject::prepare( size_t index, std::span<const CScriptParam> params )
+{
+    bool result = false;
+
+    if( index < m_scriptTable.size() )
+    {
+        const CScriptTable::SScript & rScript = m_scriptTable.get( index );
+        if( rScript.pFunc != nullptr )
+        {
+            constexpr size_t MAX_PARAMS = 16;
+            if( params.size() > (MAX_PARAMS - 1) )
+            {
+                throw NExcept::CCriticalException( "Script Parameter Error!",
+                    NGenFunc::FormatString( "Too many script parameters (%zu, at most %zu) (%s).\n\n%s\nLine: %d",
+                        params.size(), MAX_PARAMS - 1, rScript.pFunc->GetName(), __FUNCTION__, __LINE__ ) );
+            }
+
+            std::array<CScriptParam, MAX_PARAMS> paramAry;
+            paramAry[0] = CScriptParam( getScriptArg() );
+            for( size_t i = 0; i < params.size(); ++i )
+                paramAry[i + 1] = params[i];
+
+            m_scriptComponent.prepare( rScript.pFunc, std::span<const CScriptParam>( paramAry.data(), params.size() + 1 ) );
+
+            // Run it once now; a script that doesn't suspend finishes here
+            if( rScript.forceUpdate )
+                m_scriptComponent.update( true );
+
+            result = true;
+        }
+    }
+
+    return result;
+}
+
+//
 //  DESC: Prepare a script by key
 //
 bool CObject::prepare( std::string_view key )
@@ -394,6 +438,16 @@ bool CObject::prepare( std::string_view key )
     const int index = m_scriptTable.find( key );
 
     return (index >= 0) && prepare( (size_t)index );
+}
+
+//
+//  DESC: Prepare a script by key with extra script parameters
+//
+bool CObject::prepare( std::string_view key, std::span<const CScriptParam> params )
+{
+    const int index = m_scriptTable.find( key );
+
+    return (index >= 0) && prepare( (size_t)index, params );
 }
 
 //
@@ -552,6 +606,18 @@ void CObject::applyRotation( CMatrix & matrix )
 const CMatrix & CObject::getMatrix() const
 {
     return m_matrix;
+}
+
+//
+//  DESC: Transform a point by the object's matrix
+//
+CPoint<float> CObject::transformPoint( const CPoint<float> & point ) const
+{
+    CPoint<float> result;
+
+    m_matrix.transform( result, point );
+
+    return result;
 }
 
 //

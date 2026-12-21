@@ -79,6 +79,8 @@ namespace NScriptStrategy
     CObjectRef * GetControl( CNodeRef & ref )                       { return NScriptObject::ToRef( Get( ref ).getControl() ); }
     int GetType( CNodeRef & ref )                                   { return (int)Get( ref ).getType(); }
     int GetId( CNodeRef & ref )                                     { return Get( ref ).getId(); }
+    uint GetUniqueId( CNodeRef & ref )                              { return Get( ref ).getUniqueId(); }
+    float GetRadius( CNodeRef & ref )                               { return static_cast<CCompositeNode &>(Get( ref )).getRadius(); }
     CNodeRef * GetParent( CNodeRef & ref )                          { return ToRef( Get( ref ).getParent() ); }
     CNodeRef * FindChild( const std::string & name, CNodeRef & ref ) { return ToRef( Get( ref ).findChild( NGenFunc::CalcCRC16( name ) ) ); }
     CNodeRef * GetObjectNode( CObjectRef & object )                 { return ToRef( NScriptObject::Get<CObject>( object ).getNode() ); }
@@ -89,6 +91,21 @@ namespace NScriptStrategy
 
     CNodeRef * ActivateNode( const std::string & name, CObjectRef & strategy ) { return ToRef( NScriptObject::Get<CStrategy>( strategy ).activateNode( name ) ); }
     CNodeRef * GetNode( const std::string & name, CObjectRef & strategy ) { return ToRef( NScriptObject::Get<CStrategy>( strategy ).getNode( name ) ); }
+    uint GetActiveCount( CObjectRef & strategy ) { return (uint)NScriptObject::Get<CStrategy>( strategy ).getActiveCount(); }
+
+    CNodeRef * GetActiveNode( uint index, CObjectRef & strategy )
+    {
+        CNodeRef * pResult = nullptr;
+        const auto activeNodes = NScriptObject::Get<CStrategy>( strategy ).getActiveNodes();
+
+        if( index < activeNodes.size() )
+            pResult = ToRef( activeNodes[index].get() );
+
+        return pResult;
+    }
+
+    void StrategyUpdate( CObjectRef & strategy ) { NScriptObject::Get<CStrategy>( strategy ).update(); }
+    void StrategyRender( CObjectRef & strategy ) { NScriptObject::Get<CStrategy>( strategy ).render(); }
 
     // The strategy manager hands out counted strategy handles
     CObjectRef * GetStrategy( const std::string & name, CStrategyMgr & mgr )      { return NScriptObject::ToRef( &mgr.getStrategy( name ) ); }
@@ -199,6 +216,8 @@ namespace NScriptStrategy
         Throw( pEngine->RegisterObjectMethod("CNode", "uiControl @ getControl()",           WRAP_OBJ_LAST(GetControl),   asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CNode", "ENodeType getType()",                WRAP_OBJ_LAST(GetType),      asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CNode", "int getId() const",                  WRAP_OBJ_LAST(GetId),        asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CNode", "uint getUniqueId() const",           WRAP_OBJ_LAST(GetUniqueId),  asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CNode", "float getRadius() const",            WRAP_OBJ_LAST(GetRadius),    asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CNode", "CNode @ getParent()",                WRAP_OBJ_LAST(GetParent),    asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CNode", "CNode @ findChild(const string &in)", WRAP_OBJ_LAST(FindChild),   asCALL_GENERIC) );
 
@@ -218,6 +237,10 @@ namespace NScriptStrategy
         Throw( pEngine->RegisterObjectMethod("CStrategy", "void setCamera(const string &in)",         WRAP_REF(CStrategy, &CStrategy::setCamera),      asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CStrategy", "void clear()",                             WRAP_REF(CStrategy, &CStrategy::clear),          asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CStrategy", "void sortActive(ESortOrder order = Z_DESCENDING, ESortType type = STD_SORT)", WRAP_REF(CStrategy, &CStrategy::sortActive), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategy", "uint getActiveCount() const",              WRAP_OBJ_LAST(GetActiveCount),                   asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategy", "CNode @ getActiveNode(uint)",              WRAP_OBJ_LAST(GetActiveNode),                    asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategy", "void update()",                            WRAP_OBJ_LAST(StrategyUpdate),                   asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategy", "void render()",                            WRAP_OBJ_LAST(StrategyRender),                   asCALL_GENERIC) );
 
         // The strategy manager as the StrategyMgr global
         Throw( pEngine->RegisterObjectType( "CStrategyMgr", 0, asOBJ_REF|asOBJ_NOCOUNT) );
@@ -235,6 +258,7 @@ namespace NScriptStrategy
         Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void loadListTableFromJSON(const string &in)",   WRAP_OBJ_LAST(LoadListTableFromJSON<CStrategyMgr>), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void update()",                                  WRAP_OBJ_LAST(OutsidePass<&CStrategyMgr::update>),    asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void transform()",                               WRAP_OBJ_LAST(OutsidePass<&CStrategyMgr::transform>), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void render()",                                  WRAP_OBJ_LAST(OutsidePass<&CStrategyMgr::render>),    asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CStrategyMgr", "void clear()",                                   WRAP_OBJ_LAST(OutsidePass<&CStrategyMgr::clear>),     asCALL_GENERIC) );
 
         Throw( pEngine->RegisterGlobalProperty("CStrategyMgr StrategyMgr", &CStrategyMgr::Instance()) );

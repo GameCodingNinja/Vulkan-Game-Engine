@@ -169,6 +169,7 @@ CCollisionComponent2D::CCollisionComponent2D( const CObjectCollisionData2D & dat
       m_sprite( sprite ),
       m_type( data.getType() ),
       m_enable( true ),
+      m_filterMaskBits( data.getFilterMaskBits() ),
       m_stale( true ),
       m_radiusSquared( 0 ),
       m_pointVec( data.getPoints().begin(), data.getPoints().end() ),
@@ -330,6 +331,81 @@ bool CCollisionComponent2D::isEnabled() const
 
 
 //
+//  DESC: Set the collision filter mask bits
+//
+void CCollisionComponent2D::setFilterMaskBits( uint32_t bits )
+{
+    m_filterMaskBits = bits;
+}
+
+
+//
+//  DESC: Get the collision filter mask bits
+//
+uint32_t CCollisionComponent2D::getFilterMaskBits() const
+{
+    return m_filterMaskBits;
+}
+
+
+//
+//  DESC: Get the polygon shape count
+//
+size_t CCollisionComponent2D::getPolygonCount() const
+{
+    return m_data.getPolygonEnds().size();
+}
+
+
+//
+//  DESC: Get a polygon's point count
+//
+size_t CCollisionComponent2D::getPolygonPointCount( size_t polygon ) const
+{
+    const std::span<const uint16_t> ends = m_data.getPolygonEnds();
+
+    if( polygon >= ends.size() )
+    {
+        throw NExcept::CCriticalException( "Collision Error!",
+            NGenFunc::FormatString( "Polygon %zu is out of range (%s, %s).\n\n%s\nLine: %d",
+                polygon, m_sprite.GetObjectData().GetGroup(), m_sprite.GetObjectData().GetName(), __FUNCTION__, __LINE__ ) );
+    }
+
+    const size_t start = (polygon == 0) ? 0 : ends[polygon - 1];
+
+    return ends[polygon] - start;
+}
+
+
+//
+//  DESC: Get a polygon point in model space (centered, Y up, before transform)
+//
+CPoint<float> CCollisionComponent2D::getPolygonPoint( size_t polygon, size_t point ) const
+{
+    const std::span<const uint16_t> ends = m_data.getPolygonEnds();
+
+    if( polygon >= ends.size() )
+    {
+        throw NExcept::CCriticalException( "Collision Error!",
+            NGenFunc::FormatString( "Polygon %zu is out of range (%s, %s).\n\n%s\nLine: %d",
+                polygon, m_sprite.GetObjectData().GetGroup(), m_sprite.GetObjectData().GetName(), __FUNCTION__, __LINE__ ) );
+    }
+
+    const size_t start = (polygon == 0) ? 0 : ends[polygon - 1];
+    const size_t count = ends[polygon] - start;
+
+    if( point >= count )
+    {
+        throw NExcept::CCriticalException( "Collision Error!",
+            NGenFunc::FormatString( "Polygon %zu point %zu is out of range (%s, %s).\n\n%s\nLine: %d",
+                polygon, point, m_sprite.GetObjectData().GetGroup(), m_sprite.GetObjectData().GetName(), __FUNCTION__, __LINE__ ) );
+    }
+
+    return m_data.getPoints()[start + point];
+}
+
+
+//
 //  DESC: Get the shape type
 //
 NDefs::ECollisionType CCollisionComponent2D::getType() const
@@ -371,7 +447,7 @@ bool CCollisionComponent2D::checkSprite( CSprite & sprite )
     const CCollisionComponent2D * pOther = sprite.getCollisionComponent();
 
     if( (pOther != nullptr) && (pOther != this) && pOther->m_enable &&
-        ((m_data.getFilterCategoryBits() & pOther->m_data.getFilterMaskBits()) != 0) )
+        ((m_data.getFilterCategoryBits() & pOther->m_filterMaskBits) != 0) )
     {
         const CCollisionComponent2D & other = *pOther;
 

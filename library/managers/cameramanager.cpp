@@ -65,6 +65,11 @@ void CCameraMgr::load( const std::string & filePath )
                 NGenFunc::PostDebugMsg( NGenFunc::FormatString("Camera id already exists (%s - %s).", id.c_str(), filePath.c_str()) );
         }
     }
+
+    // Save the loaded transforms so a level restart can restore them
+    m_defCamera.captureInitialState();
+    for( auto & iter : m_cameraMap )
+        iter.second.captureInitialState();
 }
 
 
@@ -177,4 +182,16 @@ void CCameraMgr::rebuildProjectionMatrix()
 
     for( auto & iter : m_cameraMap )
         iter.second.init();
+}
+
+
+//
+//  DESC: Restore every camera to its loaded transform
+//
+void CCameraMgr::reset()
+{
+    m_defCamera.reset();
+
+    for( auto & iter : m_cameraMap )
+        iter.second.reset();
 }
