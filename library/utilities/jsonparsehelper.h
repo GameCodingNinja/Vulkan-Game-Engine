@@ -20,7 +20,6 @@
 
 // Standard lib dependencies
 #include <cstdint>
-#include <initializer_list>
 #include <string>
 
 namespace NJsonParseHelper
@@ -33,9 +32,6 @@ namespace NJsonParseHelper
 
     // Strict member helpers. Each throws a CCriticalException naming the
     // member and the context (such as file and group) when the data is bad.
-
-    // Throw if the object has a member that is not in the allowed list
-    void checkMembers( const Json & json, std::initializer_list<const char *> allowed, const std::string & context );
 
     // Get a member that must be there
     const Json & getMember( const Json & json, const char * name, const std::string & context );

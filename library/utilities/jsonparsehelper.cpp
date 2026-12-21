@@ -78,43 +78,6 @@ namespace NJsonParseHelper
 
 
     //
-    //  DESC: Throw if the object has a member that is not in the allowed list
-    //  PARAM: const Json & json - document to check
-    //         std::initializer_list<const char *> allowed - allowed member names
-    //         const std::string & context - what is being loaded, for the error
-    //
-    void checkMembers( const Json & json, std::initializer_list<const char *> allowed, const std::string & context )
-    {
-        if( !json.is_object() )
-        {
-            throw NExcept::CCriticalException( "JSON Parse Error!",
-                NGenFunc::FormatString( "JSON value is not an object (%s)\n\n%s\nLine: %d",
-                    context, __FUNCTION__, __LINE__ ) );
-        }
-
-        for( auto iter = json.begin(); iter != json.end(); ++iter )
-        {
-            bool found = false;
-            for( const char * pAllowed : allowed )
-            {
-                if( iter.key() == pAllowed )
-                {
-                    found = true;
-                    break;
-                }
-            }
-
-            if( !found )
-            {
-                throw NExcept::CCriticalException( "JSON Parse Error!",
-                    NGenFunc::FormatString( "Unknown member (%s.%s)\n\n%s\nLine: %d",
-                        context, iter.key(), __FUNCTION__, __LINE__ ) );
-            }
-        }
-    }
-
-
-    //
     //  DESC: Get a member that must be there
     //  PARAM: const Json & json - document to read
     //         const char * name - member name

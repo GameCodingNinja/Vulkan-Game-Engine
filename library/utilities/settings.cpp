@@ -32,7 +32,7 @@ CSettings::CSettings() :
     m_vSync(true),
     m_msaaSamples(1),
     m_gamePadStickDeadZone(0),
-    m_viewAngle(45.f),
+    m_viewAngle(45.f * (float)defs_DEG_TO_RAD),
     m_minZdist(5.f),
     m_maxZdist(1000.f),
     m_frequency(44100),
