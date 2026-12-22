@@ -13,6 +13,7 @@
 #include <utilities/genfunc.h>
 #include <utilities/statcounter.h>
 #include <collision/collisioncomponent2d.h>
+#include <ai/aimanager.h>
 
 // AngelScript lib dependencies
 #include <angelscript.h>
@@ -80,6 +81,10 @@ void CScriptMgr::cleanup()
         CCollisionComponent2D::clearSignal();
 
         waitForThreads();
+
+        // Free AI tree instances and their script objects before the engine
+        // shuts down
+        CAIMgr::Instance().cleanup();
 
         clear();
 
@@ -501,6 +506,150 @@ void CScriptMgr::call( asIScriptFunction * pScriptFunc, std::span<const CScriptP
     }
 
     recycleContext( pContext );
+}
+
+
+//
+//  DESC: Prepare a script class method call, optionally on an object
+//
+void CScriptMgr::prepareMethod(
+    asIScriptObject * pObject, asIScriptFunction * pMethod, asIScriptContext * pContext, std::span<const CScriptParam> params )
+{
+    prepare( pMethod, pContext, params );
+
+    if( pObject != nullptr )
+    {
+        const int result = pContext->SetObject( pObject );
+        if( result < 0 )
+        {
+            throw NExcept::CCriticalException( "Error Calling Script!",
+                NGenFunc::FormatString( "There was an error setting the script object (%s, %d).\n\n%s\nLine: %d",
+                    pMethod->GetDeclaration(), result, __FUNCTION__, __LINE__ ) );
+        }
+    }
+}
+
+
+//
+//  DESC: Throw when a method call suspended
+//
+static void ThrowIfSuspended( asIScriptContext * pContext, asIScriptFunction * pMethod )
+{
+    if( pContext->GetState() == asEXECUTION_SUSPENDED )
+    {
+        pContext->Abort();
+
+        throw NExcept::CCriticalException( "Error Calling Script!",
+            NGenFunc::FormatString( "%s can't Suspend(): it's called from C++ and has to finish.\n\n%s\nLine: %d",
+                pMethod->GetDeclaration(), __FUNCTION__, __LINE__ ) );
+    }
+}
+
+
+//
+//  DESC: Call a method on a script class object to its end
+//
+void CScriptMgr::callMethod( asIScriptObject * pObject, asIScriptFunction * pMethod, std::span<const CScriptParam> params )
+{
+    asIScriptContext * pContext = getContext();
+
+    try
+    {
+        prepareMethod( pObject, pMethod, pContext, params );
+        executeScript( pContext );
+        ThrowIfSuspended( pContext, pMethod );
+    }
+    catch( ... )
+    {
+        recycleContext( pContext );
+        throw;
+    }
+
+    recycleContext( pContext );
+}
+
+
+//
+//  DESC: Call a method on a script class object and get its int result
+//
+int CScriptMgr::callIntMethod( asIScriptObject * pObject, asIScriptFunction * pMethod, std::span<const CScriptParam> params )
+{
+    asIScriptContext * pContext = getContext();
+    int result = 0;
+
+    try
+    {
+        prepareMethod( pObject, pMethod, pContext, params );
+        executeScript( pContext );
+        ThrowIfSuspended( pContext, pMethod );
+        result = static_cast<int>(pContext->GetReturnDWord());
+    }
+    catch( ... )
+    {
+        recycleContext( pContext );
+        throw;
+    }
+
+    recycleContext( pContext );
+    return result;
+}
+
+
+//
+//  DESC: Call a method on a script class object and get its bool result
+//
+bool CScriptMgr::callBoolMethod( asIScriptObject * pObject, asIScriptFunction * pMethod, std::span<const CScriptParam> params )
+{
+    asIScriptContext * pContext = getContext();
+    bool result = false;
+
+    try
+    {
+        prepareMethod( pObject, pMethod, pContext, params );
+        executeScript( pContext );
+        ThrowIfSuspended( pContext, pMethod );
+        result = pContext->GetReturnByte() != 0;
+    }
+    catch( ... )
+    {
+        recycleContext( pContext );
+        throw;
+    }
+
+    recycleContext( pContext );
+    return result;
+}
+
+
+//
+//  DESC: Create a script class instance with a factory
+//
+asIScriptObject * CScriptMgr::createScriptObject( asIScriptFunction * pFactory, std::span<const CScriptParam> params )
+{
+    asIScriptContext * pContext = getContext();
+    asIScriptObject * pObject = nullptr;
+
+    try
+    {
+        prepare( pFactory, pContext, params );
+        executeScript( pContext );
+        ThrowIfSuspended( pContext, pFactory );
+
+        if( pContext->GetState() == asEXECUTION_FINISHED )
+        {
+            pObject = *reinterpret_cast<asIScriptObject **>(pContext->GetAddressOfReturnValue());
+            if( pObject != nullptr )
+                pObject->AddRef();
+        }
+    }
+    catch( ... )
+    {
+        recycleContext( pContext );
+        throw;
+    }
+
+    recycleContext( pContext );
+    return pObject;
 }
 
 

@@ -57,6 +57,7 @@
 #include <script/scriptlightmanager.h>
 #include <script/scriptfontmanager.h>
 #include <script/scriptscriptmanager.h>
+#include <script/scriptai.h>
 
 // AngelScript lib dependencies
 #include <angelscript.h>
@@ -196,6 +197,7 @@ void CGame::RegisterScripts()
     NScriptActionManager::Register();
     NScriptSound::Register();
     NScriptSprite::Register();
+    NScriptAI::Register();
     NScriptUIControl::Register();
     NScriptMenu::Register();
     NScriptMenuManager::Register();

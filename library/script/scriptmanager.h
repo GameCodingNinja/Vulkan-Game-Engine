@@ -30,6 +30,7 @@ class asIScriptEngine;
 class asIScriptContext;
 class asIScriptModule;
 class asIScriptFunction;
+class asIScriptObject;
 class asITypeInfo;
 struct asSMessageInfo;
 
@@ -117,6 +118,16 @@ public:
     // fails or suspends.
     void call( asIScriptFunction * pScriptFunc, std::span<const CScriptParam> params = {} );
 
+    // Call a method on a script class object to its end on a pooled context.
+    // Throws if the script fails or suspends.
+    void callMethod( asIScriptObject * pObject, asIScriptFunction * pMethod, std::span<const CScriptParam> params = {} );
+    int callIntMethod( asIScriptObject * pObject, asIScriptFunction * pMethod, std::span<const CScriptParam> params = {} );
+    bool callBoolMethod( asIScriptObject * pObject, asIScriptFunction * pMethod, std::span<const CScriptParam> params = {} );
+
+    // Create a script class instance with a factory. The returned object has
+    // one reference the caller owns. Throws if the script fails or suspends.
+    asIScriptObject * createScriptObject( asIScriptFunction * pFactory, std::span<const CScriptParam> params = {} );
+
     // Prepare the spawn script function to run
     void prepareSpawn( const std::string & funcName, const std::string & group = "" );
 
@@ -154,6 +165,9 @@ private:
 
     // Execute the script
     void executeScript( asIScriptContext * pContext );
+
+    // Prepare a script class method call on a context
+    void prepareMethod( asIScriptObject * pObject, asIScriptFunction * pMethod, asIScriptContext * pContext, std::span<const CScriptParam> params );
 
     // Get a failed context's error with its call stack
     std::string getErrorStr( asIScriptContext * pContext ) const;

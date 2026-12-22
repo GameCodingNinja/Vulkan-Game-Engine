@@ -41,6 +41,9 @@ public:
     // Get the time
     double GetTime();
 
+    // Get the frame count: incremented once each CalcElapsedTime()
+    uint64_t GetFrameCount() const;
+
 private:
 
     // Constructor
@@ -74,6 +77,9 @@ private:
     // The first frames' elapsed times, for calibration
     std::array<float, CALIB_COUNT> m_calibAry;
     std::size_t m_calibSamples;
+
+    // Incremented once per CalcElapsedTime()
+    uint64_t m_frameCount;
 
 };
 

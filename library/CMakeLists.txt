@@ -1,6 +1,10 @@
 
 # Platform-independent source files
 set(LIBRARY_SOURCES
+    ai/ainodedata.cpp
+    ai/ainodedatalist.cpp
+    ai/ainode.cpp
+    ai/aimanager.cpp
     objectdata/objectcollisiondata2d.cpp
     objectdata/objectdata2d.cpp
     objectdata/objectdata3d.cpp
@@ -113,7 +117,8 @@ set(LIBRARY_SOURCES
     script/scriptscriptmanager.cpp
     script/scriptcamera.cpp
     script/scriptstatcounter.cpp
-    script/scriptvisual.cpp )
+    script/scriptvisual.cpp
+    script/scriptai.cpp )
 
 # Linux-only source files
 if(UNIX)
@@ -147,6 +152,7 @@ if(NOT MSVC)
 endif()
 
 include_directories(
+    ai
     objectdata
     system
     utilities

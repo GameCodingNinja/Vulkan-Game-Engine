@@ -16,7 +16,8 @@
 			"*.menu": "xml",
 			"*.cfg": "json",
 			"*.2dm": "xml",
-			"*.stage": "xml"
+			"*.stage": "xml",
+			"climits": "cpp"
 		}
 	}
 }

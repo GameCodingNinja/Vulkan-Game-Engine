@@ -71,7 +71,8 @@ CHighResTimer::CHighResTimer()
       m_targetFrameTime(1000.0 / 60.0),
       m_inverseTargetFrameTime(1.0 / (1000.0 / 60.0)),
       m_calibAry{},
-      m_calibSamples(0)
+      m_calibSamples(0),
+      m_frameCount(0)
 {
     // inverse it so that we can do a simple multiplication instead of division
     m_inverseTimerFrequency = 1000.0 / (double)GetPerformanceFrequency();
@@ -117,6 +118,9 @@ void CHighResTimer::CalcElapsedTime()
 
     // Reset the last time
     m_lastTime = time;
+
+    // Count this frame
+    ++m_frameCount;
 
     // Calibrate the target frame time from the median of the first frames
     if( m_calibSamples < CALIB_COUNT )
@@ -194,4 +198,13 @@ double CHighResTimer::GetTime()
 
     return (double)(time * m_inverseTimerFrequency);
 
+}
+
+
+//
+//  DESC: Get the frame count
+//
+uint64_t CHighResTimer::GetFrameCount() const
+{
+    return m_frameCount;
 }
