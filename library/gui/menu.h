@@ -48,6 +48,13 @@ public:
 
     static const std::string_view SCRIPT_KEYS[5];
 
+    // A modal menu can't be closed with Escape, Toggle, or Back
+    enum EMenuType
+    {
+        EMT_NON_MODAL,
+        EMT_MODAL
+    };
+
     // Constructor
     CMenu( const std::string & name, const std::string & group );
 
@@ -109,6 +116,9 @@ public:
     // Is the menu idle or active (transitioning or acting on a select)
     bool isIdle() const;
     bool isActive() const;
+
+    // Is this a modal menu
+    bool isModal() const;
 
     // Set/Get the alpha of the menu
     void setAlpha( float alpha );
@@ -175,8 +185,9 @@ private:
     // Current active node. Not owned.
     CUIControlNavNode * m_pActiveNode;
 
-    // Menu state
+    // Menu state and type
     EMenuState m_state;
+    EMenuType m_type;
 
     // Dynamic offset
     CDynamicOffset m_dynamicOffset;
