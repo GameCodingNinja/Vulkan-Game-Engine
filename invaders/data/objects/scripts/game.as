@@ -90,7 +90,9 @@ class CGame
             mGameState.update();
             mGameState.transform();
 
-            Device.render();
+            Device.beginFrame();
+            mGameState.render();
+            Device.endFrame();
 
             StatCounter.incCycle();
         }

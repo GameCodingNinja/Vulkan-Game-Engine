@@ -45,6 +45,15 @@ class iGameState
     }
 
     //
+    //  DESC: Draw the frame's strategies, then its menus
+    //
+    void render()
+    {
+        StrategyMgr.render();
+        MenuMgr.render();
+    }
+
+    //
     //  DESC: Is the state done
     //
     bool doStateChange()

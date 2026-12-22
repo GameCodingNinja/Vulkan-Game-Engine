@@ -106,6 +106,9 @@ void CObjectVisualData2D::loadFromXML( const XMLNode & objectNode )
 
                 else if( genTypeStr == "font" )
                     m_genType = NDefs::EGT_FONT;
+
+                else if( genTypeStr == "null" )
+                    m_genType = NDefs::EGT_NULL;
             }
 
             // Mesh file (Vulkan form)

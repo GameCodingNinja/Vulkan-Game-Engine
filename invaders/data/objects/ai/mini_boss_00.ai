@@ -1,0 +1,40 @@
+<ai>
+
+    <node name="AI_MiniBoss00">
+
+        <head script="AI_Enemy_Head"/>
+
+        <node>
+
+            <composite condition="all_success"/>
+
+            <node>
+
+                <leaf script="AI_MiniBoss00_Descend"/>
+
+            </node>
+
+            <!-- Fly across the map, dropping mines in the path of a player chasing it -->
+            <node>
+
+                <composite condition="parallel" policy="main"/>
+
+                <node>
+
+                    <leaf script="AI_MiniBoss00_Go"/>
+
+                </node>
+
+                <node>
+
+                    <leaf script="AI_MiniBoss00_DropMines"/>
+
+                </node>
+
+            </node>
+
+        </node>
+
+    </node>
+
+</ai>

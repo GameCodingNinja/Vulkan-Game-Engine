@@ -1,5 +1,25 @@
 {
     "_startup_": [
         "data/objects/strategy/state/startup.strategy"
+    ],
+
+    "_background_": [
+        "data/objects/strategy/run/background.strategy"
+    ],
+
+    "_buildingsback_": [
+        "data/objects/strategy/run/buildingsback.strategy"
+    ],
+
+    "_buildingsfront_": [
+        "data/objects/strategy/run/buildingsfront.strategy"
+    ],
+
+    "_forground_": [
+        "data/objects/strategy/run/forground.strategy"
+    ],
+
+    "_train_": [
+        "data/objects/strategy/run/train.strategy"
     ]
 }

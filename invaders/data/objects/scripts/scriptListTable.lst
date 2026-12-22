@@ -24,7 +24,6 @@
         "data/objects/scripts/keybindbtn.as"
     ],
     "(run)": [
-        "data/objects/scripts/shared_utilities.as",
-        "data/objects/scripts/run.as"
+        "data/objects/scripts/shared_utilities.as"
     ]
 }

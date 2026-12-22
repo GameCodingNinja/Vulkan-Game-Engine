@@ -1,0 +1,116 @@
+<spriteSheet width="900" height="1348">
+
+    <rect x1=" 634" y1=" 504" x2="  16" y2="  16" name="16x16_3_pixel_frame" cx="0" cy="0"/>
+    <rect x1=" 833" y1=" 390" x2="   8" y2="   8" name="8x8_1_pixel_frame" cx="0" cy="0"/>
+    <rect x1="   0" y1=" 523" x2=" 320" y2=" 200" name="background_0" cx="0" cy="0"/>
+    <rect x1=" 321" y1=" 523" x2=" 320" y2=" 200" name="background_1" cx="0" cy="0"/>
+    <rect x1="   0" y1=" 724" x2=" 320" y2=" 200" name="background_2" cx="0" cy="0"/>
+    <rect x1=" 594" y1=" 724" x2=" 185" y2="  99" name="blue_1_idle" cx="0" cy="0"/>
+    <rect x1=" 164" y1="   0" x2=" 668" y2=" 400" name="boss00" cx="0" cy="0"/>
+    <rect x1=" 833" y1=" 309" x2="  50" y2="  80" name="buildingA_0" cx="0" cy="0"/>
+    <rect x1=" 472" y1=" 825" x2="  50" y2="  80" name="buildingA_1" cx="0" cy="0"/>
+    <rect x1=" 533" y1=" 825" x2="  50" y2="  80" name="buildingA_2" cx="0" cy="0"/>
+    <rect x1=" 802" y1=" 523" x2="  60" y2=" 100" name="buildingB_0" cx="0" cy="0"/>
+    <rect x1=" 472" y1=" 724" x2="  60" y2=" 100" name="buildingB_1" cx="0" cy="0"/>
+    <rect x1=" 533" y1=" 724" x2="  60" y2=" 100" name="buildingB_2" cx="0" cy="0"/>
+    <rect x1=" 642" y1="1099" x2="  52" y2="  46" name="buildingC_0" cx="0" cy="0"/>
+    <rect x1=" 695" y1="1099" x2="  52" y2="  46" name="buildingC_1" cx="0" cy="0"/>
+    <rect x1=" 748" y1="1099" x2="  52" y2="  46" name="buildingC_2" cx="0" cy="0"/>
+    <rect x1=" 833" y1="   0" x2="  62" y2=" 102" name="buildingD_0" cx="0" cy="0"/>
+    <rect x1=" 833" y1=" 103" x2="  62" y2=" 102" name="buildingD_1" cx="0" cy="0"/>
+    <rect x1=" 833" y1=" 206" x2="  62" y2=" 102" name="buildingD_2" cx="0" cy="0"/>
+    <rect x1=" 802" y1=" 624" x2="  62" y2="  98" name="buildingE_0" cx="0" cy="0"/>
+    <rect x1=" 594" y1=" 824" x2="  62" y2="  98" name="buildingE_1" cx="0" cy="0"/>
+    <rect x1=" 657" y1=" 824" x2="  62" y2="  98" name="buildingE_2" cx="0" cy="0"/>
+    <rect x1=" 720" y1=" 824" x2="  56" y2="  62" name="buildingF_0" cx="0" cy="0"/>
+    <rect x1=" 773" y1=" 925" x2="  56" y2="  62" name="buildingF_1" cx="0" cy="0"/>
+    <rect x1=" 830" y1=" 925" x2="  56" y2="  62" name="buildingF_2" cx="0" cy="0"/>
+    <rect x1=" 642" y1="1014" x2="  70" y2="  50" name="buildingG_0" cx="0" cy="0"/>
+    <rect x1=" 713" y1="1014" x2="  70" y2="  50" name="buildingG_1" cx="0" cy="0"/>
+    <rect x1=" 784" y1="1014" x2="  70" y2="  50" name="buildingG_2" cx="0" cy="0"/>
+    <rect x1=" 634" y1=" 401" x2="  76" y2=" 102" name="buildingH_0" cx="0" cy="0"/>
+    <rect x1=" 711" y1=" 401" x2="  76" y2=" 102" name="buildingH_1" cx="0" cy="0"/>
+    <rect x1=" 788" y1=" 401" x2="  76" y2=" 102" name="buildingH_2" cx="0" cy="0"/>
+    <rect x1=" 131" y1=" 925" x2=" 320" y2="  84" name="buildingsback_0" cx="0" cy="0"/>
+    <rect x1=" 452" y1=" 925" x2=" 320" y2="  84" name="buildingsback_1" cx="0" cy="0"/>
+    <rect x1="   0" y1="1014" x2=" 320" y2="  84" name="buildingsback_2" cx="0" cy="0"/>
+    <rect x1=" 321" y1="1014" x2=" 320" y2="  84" name="buildingsfront_0" cx="0" cy="0"/>
+    <rect x1="   0" y1="1099" x2=" 320" y2="  84" name="buildingsfront_1" cx="0" cy="0"/>
+    <rect x1=" 321" y1="1099" x2=" 320" y2="  84" name="buildingsfront_2" cx="0" cy="0"/>
+    <rect x1=" 756" y1="1231" x2="  78" y2="  26" name="cloudA_0" cx="0" cy="0"/>
+    <rect x1=" 642" y1="1271" x2="  78" y2="  26" name="cloudA_1" cx="0" cy="0"/>
+    <rect x1=" 721" y1="1271" x2="  78" y2="  26" name="cloudA_2" cx="0" cy="0"/>
+    <rect x1=" 321" y1=" 900" x2=" 104" y2="  22" name="cloudB_0" cx="0" cy="0"/>
+    <rect x1=" 321" y1="1300" x2=" 104" y2="  22" name="cloudB_1" cx="0" cy="0"/>
+    <rect x1=" 426" y1="1300" x2=" 104" y2="  22" name="cloudB_2" cx="0" cy="0"/>
+    <rect x1=" 642" y1="1065" x2="  70" y2="  14" name="cloudC_0" cx="0" cy="0"/>
+    <rect x1=" 642" y1="1080" x2="  70" y2="  14" name="cloudC_1" cx="0" cy="0"/>
+    <rect x1=" 713" y1="1065" x2="  70" y2="  14" name="cloudC_2" cx="0" cy="0"/>
+    <rect x1=" 711" y1=" 504" x2="  68" y2="  16" name="cloudD_0" cx="0" cy="0"/>
+    <rect x1=" 780" y1=" 902" x2="  68" y2="  20" name="cloudD_1" cx="0" cy="0"/>
+    <rect x1=" 788" y1=" 504" x2="  68" y2="  16" name="cloudD_2" cx="0" cy="0"/>
+    <rect x1=" 188" y1=" 509" x2="  54" y2="  12" name="cloudE_0" cx="0" cy="0"/>
+    <rect x1=" 248" y1=" 509" x2="  54" y2="  12" name="cloudE_1" cx="0" cy="0"/>
+    <rect x1=" 332" y1=" 509" x2="  54" y2="  12" name="cloudE_2" cx="0" cy="0"/>
+    <rect x1=" 842" y1=" 390" x2="  38" y2="   8" name="cloudF_0" cx="0" cy="0"/>
+    <rect x1=" 572" y1=" 509" x2="  38" y2="   8" name="cloudF_1" cx="0" cy="0"/>
+    <rect x1=" 651" y1=" 504" x2="  38" y2="   8" name="cloudF_2" cx="0" cy="0"/>
+    <rect x1=" 731" y1=" 712" x2="  66" y2="   8" name="cloudG_0" cx="0" cy="0"/>
+    <rect x1=" 830" y1=" 988" x2="  66" y2="   8" name="cloudG_1" cx="0" cy="0"/>
+    <rect x1=" 830" y1=" 997" x2="  66" y2="   8" name="cloudG_2" cx="0" cy="0"/>
+    <rect x1=" 483" y1=" 509" x2="  88" y2="  10" name="cloudH_0" cx="0" cy="0"/>
+    <rect x1=" 642" y1=" 712" x2="  88" y2="  10" name="cloudH_1" cx="0" cy="0"/>
+    <rect x1=" 800" y1="1271" x2="  88" y2="  10" name="cloudH_2" cx="0" cy="0"/>
+    <rect x1=" 853" y1=" 724" x2="  46" y2="  46" name="explosion_0" cx="0" cy="0"/>
+    <rect x1=" 853" y1=" 813" x2="  46" y2="  46" name="explosion_1" cx="0" cy="0"/>
+    <rect x1=" 853" y1=" 860" x2="  46" y2="  46" name="explosion_10" cx="0" cy="0"/>
+    <rect x1=" 801" y1="1099" x2="  46" y2="  46" name="explosion_2" cx="0" cy="0"/>
+    <rect x1=" 848" y1="1099" x2="  46" y2="  46" name="explosion_3" cx="0" cy="0"/>
+    <rect x1="   0" y1="1184" x2="  46" y2="  46" name="explosion_4" cx="0" cy="0"/>
+    <rect x1="  47" y1="1184" x2="  46" y2="  46" name="explosion_5" cx="0" cy="0"/>
+    <rect x1="  94" y1="1184" x2="  46" y2="  46" name="explosion_6" cx="0" cy="0"/>
+    <rect x1=" 141" y1="1184" x2="  46" y2="  46" name="explosion_7" cx="0" cy="0"/>
+    <rect x1=" 188" y1="1184" x2="  46" y2="  46" name="explosion_8" cx="0" cy="0"/>
+    <rect x1=" 235" y1="1184" x2="  46" y2="  46" name="explosion_9" cx="0" cy="0"/>
+    <rect x1=" 347" y1="1184" x2=" 107" y2="  39" name="firetail_halfsize_pixel_0" cx="0" cy="0"/>
+    <rect x1=" 455" y1="1184" x2=" 107" y2="  39" name="firetail_halfsize_pixel_1" cx="0" cy="0"/>
+    <rect x1=" 563" y1="1184" x2=" 107" y2="  39" name="firetail_halfsize_pixel_10" cx="0" cy="0"/>
+    <rect x1=" 671" y1="1184" x2=" 107" y2="  39" name="firetail_halfsize_pixel_11" cx="0" cy="0"/>
+    <rect x1=" 779" y1="1184" x2=" 107" y2="  39" name="firetail_halfsize_pixel_2" cx="0" cy="0"/>
+    <rect x1="   0" y1="1231" x2=" 107" y2="  39" name="firetail_halfsize_pixel_3" cx="0" cy="0"/>
+    <rect x1=" 108" y1="1231" x2=" 107" y2="  39" name="firetail_halfsize_pixel_4" cx="0" cy="0"/>
+    <rect x1=" 216" y1="1231" x2=" 107" y2="  39" name="firetail_halfsize_pixel_5" cx="0" cy="0"/>
+    <rect x1=" 324" y1="1231" x2=" 107" y2="  39" name="firetail_halfsize_pixel_6" cx="0" cy="0"/>
+    <rect x1=" 432" y1="1231" x2=" 107" y2="  39" name="firetail_halfsize_pixel_7" cx="0" cy="0"/>
+    <rect x1=" 540" y1="1231" x2=" 107" y2="  39" name="firetail_halfsize_pixel_8" cx="0" cy="0"/>
+    <rect x1=" 648" y1="1231" x2=" 107" y2="  39" name="firetail_halfsize_pixel_9" cx="0" cy="0"/>
+    <rect x1=" 164" y1=" 401" x2="  83" y2=" 107" name="healthA_0" cx="0" cy="0"/>
+    <rect x1=" 248" y1=" 401" x2="  83" y2=" 107" name="healthA_1" cx="0" cy="0"/>
+    <rect x1=" 642" y1=" 523" x2=" 159" y2=" 188" name="help" cx="0" cy="0"/>
+    <rect x1=" 884" y1=" 309" x2="  10" y2="  19" name="mini_boss_00_mine" cx="0" cy="0"/>
+    <rect x1="   0" y1="   0" x2=" 163" y2=" 522" name="mini_boss_00_ship" cx="0" cy="0"/>
+    <rect x1="   0" y1=" 925" x2=" 130" y2="  88" name="mini_boss_01_ship" cx="0" cy="0"/>
+    <rect x1=" 387" y1=" 509" x2="  32" y2="  12" name="missile-0" cx="0" cy="0"/>
+    <rect x1=" 420" y1=" 509" x2="  32" y2="  12" name="missile-1" cx="0" cy="0"/>
+    <rect x1=" 321" y1=" 724" x2=" 150" y2=" 175" name="pest00" cx="0" cy="0"/>
+    <rect x1=" 164" y1=" 509" x2="  23" y2="  13" name="pest00_projectile" cx="0" cy="0"/>
+    <rect x1=" 332" y1=" 401" x2=" 150" y2=" 107" name="pest01-0" cx="0" cy="0"/>
+    <rect x1=" 483" y1=" 401" x2=" 150" y2=" 107" name="pest01-1" cx="0" cy="0"/>
+    <rect x1=" 303" y1=" 509" x2="  18" y2="   3" name="pest01_projectile" cx="0" cy="0"/>
+    <rect x1=" 282" y1="1184" x2="  64" y2="  40" name="player_shield" cx="0" cy="0"/>
+    <rect x1=" 651" y1=" 513" x2="  38" y2="   6" name="projectile03-4" cx="0" cy="0"/>
+    <rect x1=" 531" y1="1319" x2=" 240" y2="   8" name="train_0" cx="0" cy="0"/>
+    <rect x1=" 592" y1="1329" x2=" 240" y2="   8" name="train_1" cx="0" cy="0"/>
+    <rect x1=" 592" y1="1338" x2=" 240" y2="   8" name="train_2" cx="0" cy="0"/>
+    <rect x1="   0" y1="1271" x2=" 320" y2="  28" name="traintracks_0" cx="0" cy="0"/>
+    <rect x1=" 321" y1="1271" x2=" 320" y2="  28" name="traintracks_1" cx="0" cy="0"/>
+    <rect x1="   0" y1="1300" x2=" 320" y2="  28" name="traintracks_2" cx="0" cy="0"/>
+    <rect x1=" 531" y1="1300" x2=" 270" y2="  18" name="trees_0" cx="0" cy="0"/>
+    <rect x1="   0" y1="1329" x2=" 270" y2="  18" name="trees_1" cx="0" cy="0"/>
+    <rect x1=" 271" y1="1329" x2=" 320" y2="  18" name="trees_2" cx="0" cy="0"/>
+    <rect x1=" 780" y1=" 724" x2="  72" y2="  88" name="wreck00_0" cx="0" cy="0"/>
+    <rect x1=" 780" y1=" 813" x2="  72" y2="  88" name="wreck00_1" cx="0" cy="0"/>
+    <rect x1=" 865" y1=" 401" x2="  23" y2="  23" name="wreck00_projectile_0" cx="0" cy="0"/>
+    <rect x1=" 865" y1=" 425" x2="  23" y2="  23" name="wreck00_projectile_1" cx="0" cy="0"/>
+
+</spriteSheet>

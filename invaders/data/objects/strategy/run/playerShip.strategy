@@ -1,0 +1,123 @@
+<strategy defaultGroup="(level_1)" defaultCamera="levelCamera">
+
+    <object>
+        <position z="-70"/>
+    </object>
+
+    <node name="player_shot" id="1">
+
+        <sprite>
+            <position x="53" y="-3" z="0"/>
+            <scriptList>
+                <script shoot="PlayerShip_ShootLazer"/>
+            </scriptList>
+        </sprite>
+
+    </node>
+
+    <node name="explode">
+
+        <sprite>
+            <scriptList>
+                <script explode="Explode_animation"/>
+            </scriptList>
+        </sprite>
+
+    </node>
+
+    <node name="player_ship" id="0">
+
+        <sprite objectName="null_player_ship">
+            <scale x="2" y="2"/>
+            <scriptList>
+                <script die="PlayerShip_Die"/>
+                <script hit="PlayerShip_Hit"/>
+            </scriptList>
+        </sprite>
+
+        <node name="UIShieldBar">
+        
+            <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
+                <position x="0" y="25" z="0"/>
+                <scale x="0.35" y="0.5"/>
+                <spriteList>
+                    <sprite objectName="progress_frame"/>
+                    <sprite objectName="shield_solid"/>
+                </spriteList>
+                
+                <!-- stencil mask -->
+                <stencilMask objectName="" spriteIndex="1" />
+            </uiProgressBar>
+
+        </node>
+
+        <node name="UIBoostBar">
+        
+            <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
+                <position x="0" y="20" z="0"/>
+                <scale x="0.35" y="0.5"/>
+                <spriteList>
+                    <sprite objectName="progress_frame"/>
+                    <sprite objectName="boost_solid"/>
+                </spriteList>
+                
+                <!-- stencil mask -->
+                <stencilMask objectName="" spriteIndex="1" />
+            </uiProgressBar>
+
+        </node>
+
+        <node name="UIProgressBar">
+        
+            <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
+                <position x="0" y="15" z="0"/>
+                <scale x="0.35" y="0.5"/>
+                <spriteList>
+                    <sprite objectName="progress_frame"/>
+                    <sprite objectName="progress_solid"/>
+                </spriteList>
+                
+                <!-- stencil mask -->
+                <stencilMask objectName="" spriteIndex="1" />
+            </uiProgressBar>
+
+        </node>
+
+        <node name="playerShip_object">
+
+            <object/>
+
+            <node name="player_fire_tail">
+
+                <sprite visible="false" useSizeForRadiusCalc="false">
+                    <position x="-60" y="-0" z="0"/>
+                    <scriptList>
+                        <script fireTailAnim="PlayerShip_FireTailAnim"/>
+                    </scriptList>
+                </sprite>
+
+            </node>
+
+            <node name="player_ship_body">
+
+                <!-- The 185x99 art at the old 45x25 ship's size (45 / 185), on top of the head's 2x -->
+                <sprite useSizeForRadiusCalc="false">
+                    <scale x="0.243" y="0.243"/>
+                </sprite>
+
+            </node>
+
+        </node>
+
+        <!-- Shield art + collision. Collision checks against the player ship strategy pass checkChildren = true so
+             this child is tested. Only visible and collidable while the shield is up. -->
+        <node name="player_shield">
+
+            <sprite visible="false" useSizeForRadiusCalc="false">
+            </sprite>
+
+        </node>
+
+    </node>
+
+</strategy>

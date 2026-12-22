@@ -1,0 +1,27 @@
+<ai>
+
+    <node name="AI_MiniBoss01">
+
+        <head script="AI_Enemy_Head"/>
+
+        <node>
+
+            <composite condition="all_success"/>
+
+            <node>
+
+                <leaf script="AI_MiniBoss01_Descend"/>
+
+            </node>
+
+            <node>
+
+                <leaf script="AI_MiniBoss01_Seek_and_Destroy"/>
+
+            </node>
+
+        </node>
+
+    </node>
+
+</ai>

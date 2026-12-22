@@ -56,7 +56,7 @@ remove browser-only platform code.
 ### Scripts and data
 - Keep gameplay in `data/objects/scripts/`. Suggested organization:
   - `(main)`: `main.as`, `game.as`, `igamestate.as`, `startupstate.as`,
-    `level1state.as`, `state.as`, `state_defs.as`, shared utilities and game defs.
+    `runstate.as`, `state.as`, `state_defs.as`, shared utilities and game defs.
   - `(menu)`: the existing converted menu scripts plus the Invaders menu scripts
     for game start/game over, settings, key bindings, and confirmation.
   - `(run)`: the level's sprite/entity scripts, grouped into player, enemies,
@@ -112,7 +112,7 @@ the current script bindings cover only the template's limited use cases:
   `CStrategyMgr::render()` already exist in C++, but scripts cannot interleave
   custom passes with menus inside `Device.render()`. Add script bindings for
   `Device.beginFrame()`/`Device.endFrame()` (or an equivalent small render API)
-  and `MenuMgr.render()` so `CLevel1State` can draw per-strategy passes, extra
+  and `MenuMgr.render()` so `CRunState` can draw per-strategy passes, extra
   wrap-around passes, the radar pass, then HUD and menus. Per-strategy
   `update`/`transform`/`render` calls use the bindings above.
 - **Radar viewport:** add a game-specific radar viewport renderer script binding
@@ -275,7 +275,7 @@ is documentation-only.
   tables/actions, AI trees, and resources needed so far. Keep the load thread safe
   (object data, textures, script groups, menus, strategies; sounds on the main
   thread; no strategy activation on the load thread).
-- Implement `CLevel1State` skeleton in `level1state.as`: fade in from startup,
+- Implement `CRunState` skeleton in `runstate.as`: fade in from startup,
   load/activate the background, clouds, buildings-back/front, foreground, train,
   and initial camera setup; draw wrapped world passes and the radar strip with
   placeholder/no gameplay scripts; preserve pause/resume menu flow and focus-loss

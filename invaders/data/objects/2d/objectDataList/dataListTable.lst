@@ -5,6 +5,9 @@
     "(run)": [
         "data/objects/2d/objectDataList/runData.lst"
     ],
+    "(level_1)": [
+        "data/objects/2d/objectDataList/runSpriteSheetDataList.lst"
+    ],
     "(menu)": [
         "data/objects/2d/objectDataList/menuBackgrounds.lst",
         "data/objects/2d/objectDataList/menuButtonFrames.lst",

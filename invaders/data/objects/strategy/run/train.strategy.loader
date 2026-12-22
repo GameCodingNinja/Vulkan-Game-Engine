@@ -1,0 +1,7 @@
+<loader>
+
+    <strategy name="_train_">
+        <node name="train" instance="train"/>
+    </strategy>
+  
+</loader>

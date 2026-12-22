@@ -1,0 +1,7 @@
+<soundList>
+
+    <soundFiles>
+        <load id="level_up" file="data/sound/run/game/Computers-Interact_001.ogg" defaultVolume="0.6"/>
+    </soundFiles>
+
+</soundList>
