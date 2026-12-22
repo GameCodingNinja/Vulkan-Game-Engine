@@ -57,6 +57,11 @@ deliberately differs from them.
 - `sprite/`, `node/`, and `objectdata/` implement scene composition and reusable
   object creation data.
 - `managers/` contains singleton-style resource managers.
+- `ai/` contains the reusable AI behavior-tree system: the XML node data and
+  tree loading, the AI manager (clock, groups, instances, debug tracing), and
+  the generic nodes (composites, decorators, wait, script leaves and
+  conditions). `script/scriptai.cpp` binds it; game script classes supply the
+  head, leaf, condition, and group behaviors.
 - `gui/` contains the GUI controls and the menu system (`CMenuMgr`, menu
   trees, menus). See GUI below.
 - `collision/` contains the sprites' 2D collision component. See Collision
@@ -301,6 +306,10 @@ deliberately differs from them.
   button as its code.
 - Interface (HUD) trees are not ported; a tree with `interfaceTree="true"`
   throws.
+- A `<menu type="modal">` menu ignores the user's Escape, Toggle, and Back
+  actions while it is idle, so it only closes through its own controls (a
+  control's close action is a toggle with code -1 and still closes it). Any
+  other menu type throws at load.
 - Script bindings (`uiControl`, `CMenu`, the `MenuMgr` global) keep Vulkan's
   names. Calls that may find no control return a handle (`uiControl@`):
   `findControl()` and `getActiveControl()`. A call for one control type,

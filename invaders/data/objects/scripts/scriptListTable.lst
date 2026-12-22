@@ -28,9 +28,13 @@
     ],
     "(run)": [
         "data/objects/scripts/shared_utilities.as",
+        "data/objects/scripts/shared_sprite_utilities.as",
         "data/objects/scripts/state_defs.as",
         "data/objects/scripts/run/game_defs.as",
         "data/objects/scripts/run/levelscripts.as",
-        "data/objects/scripts/run/playership.as"
+        "data/objects/scripts/run/playership.as",
+        "data/objects/scripts/run/ai_data.as",
+        "data/objects/scripts/run/wreck00_ai.as",
+        "data/objects/scripts/run/wreck00.as"
     ]
 }

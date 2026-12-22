@@ -40,6 +40,10 @@
     ],
 
     "_enemy_": [
-        "data/objects/strategy/run/enemy_placeholder.strategy"
+        "data/objects/strategy/run/enemy_wreck00.strategy"
+    ],
+
+    "_enemy_shot_": [
+        "data/objects/strategy/run/enemy_shot_wreck00.strategy"
     ]
 }

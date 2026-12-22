@@ -4,10 +4,11 @@
 
 ## Project Overview
 This repository holds a C++26 Vulkan game written entirely in AngelScript:
-a small C++ host, the game's scripts, and its runtime assets. It does what
-`../gameTemplate` does (the startup screen with its load thread, then the
-run state behind the pause menu) and tests the library's script-only game
-support. The shared engine lives in `../library/`, in the same repository.
+a small C++ host, the game's scripts, and its runtime assets. It is a port
+of the JavaScript Invaders game (`~/Development/javajcript-webgl-game-engine/invaders/`,
+read-only) to the library's script-only game support, following
+`invaders_port_plan.md`. The shared engine lives in `../library/`, in the
+same repository. Data and script groups for the level are named `(run)`.
 
 ## Architecture
 - **`source/game/`** — The C++ host: `main.cpp` and `CGame`. There are no
@@ -36,15 +37,21 @@ support. The shared engine lives in `../library/`, in the same repository.
     worlds before `CScriptMgr::cleanup()`, then sound, gamepads, and
     Vulkan. Scripts free only what their states loaded.
 - **`data/objects/scripts/`** — The game. The `(main)` group, built at
-  startup, holds `main.as`, `game.as`, `igamestate.as`, the two states,
-  the fades (`state.as`), and their utilities.
+  startup, holds `main.as`, `game.as`, `igamestate.as`, the two states
+  (`startupstate.as`, `runstate.as`), the fades and state defines
+  (`state.as`, `state_defs.as`), the shared utilities, and
+  `run/game_defs.as`. The `(run)` script group holds the level's sprite
+  scripts (`run/`): player ship, shot and explosion, AI data and the
+  wreck00 AI, the wreck00 scripts, and the shared utilities. The `(menu)`
+  group holds the menu scripts.
   - `main()` makes a `CGame` (`game.as`) and calls `gameLoop()` once a
     frame, with a `Suspend()` between frames. `gameLoop()` changes state,
     calls `PollEvents()`, reads the frame's events with
     `ActionMgr.pollEvent()` (a quit event hides the window and ends the
     loop), calls `HighResTimer.calcElapsedTime()`, the state's `update()`
-    and `transform()`, `Device.render()` (strategies, then menus), and
-    `StatCounter.incCycle()`.
+    and `transform()`, then `Device.beginFrame()`, the state's `render()`
+    and `Device.endFrame()` (a state's default `render()` draws the
+    strategies, then the menus), and `StatCounter.incCycle()`.
   - States derive from `iGameState` (`init`, `destroy`, `handleEvent`,
     `update`, `transform`, `doStateChange`, `getNextState`). A state
     names the one that follows; the startup state's change to the run
@@ -66,16 +73,27 @@ support. The shared engine lives in `../library/`, in the same repository.
     events to the state after a quit.
   - `LoadStartUpAssets()` loads the fonts, bindings, light and menu list
     tables, builds the `(menu)` and `(run)` script groups, calls
-    `LoadRunAssets()` (`runstate.as`: object data, lights, and the `-run-`
-    strategies), then loads the menu actions and the `(menu)` menus. Add
-    run state assets to `LoadRunAssets()` and their sprites to its
-    strategies in XML.
-  - `CRunState` (`runstate.as`) activates `_run_`, runs one strategy
-    update so its nodes show behind the menu, activates and transitions
-    in `pause_tree`, calls `MenuMgr.allow()`, and spawns `State_FadeIn`.
-    It updates the menus each frame and the strategies only while
-    `MenuMgr.isActive()` is false; it transforms strategies, then menus.
-    It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`.
+    `LoadRunAssets()` (`runstate.as`: the `(run)` and `(menu)` object data,
+    the lights, and the `-run-` strategies), then loads the menu actions
+    and the `(menu)` menus. Add level assets to `LoadRunAssets()` and their
+    sprites to its strategies in XML.
+  - `CRunState` (`runstate.as`) is the level. It activates the world
+    strategies and the modal menu trees (`pause_tree`, `game_start_tree`,
+    `game_over_tree`), shows the game start menu, runs one strategy update,
+    calls `MenuMgr.allow()`, and spawns `State_FadeIn`. It sets up the
+    player ship, the HUD, the radar cameras, and the collision signal, and
+    spawns `Run_RegisterAndLoadAI` (the `(run)` group registers the AI
+    scripts and loads the enemy trees on the main thread). Each frame it
+    updates the menus, and while no menu is active the strategies (the
+    manager's, then the player, enemy, enemy shot, and HUD ones), the
+    player's easing, cameras, boost, shield, and fire tail, the clouds,
+    the train, and the enemy spawn timer. It transforms strategies then
+    menus, and draws the world, the wrap-around passes, the player, the
+    radar strip (design-space top of the screen), the upper HUD, then the
+    menus. It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`, opens
+    the game over menu when the player dies, and restarts from the game
+    over menu through `Run_RestartFade` (fade, reset, rewards, battle
+    time, start menu).
 - The load thread must only load what the main thread doesn't read while
   it runs: object data, textures, lights, script groups, menus, and
   strategies it doesn't activate. Sound loads on the main thread because
@@ -87,13 +105,17 @@ support. The shared engine lives in `../library/`, in the same repository.
   A `prepareOnInit` script with `forceUpdate` runs on the load thread, so
   it must not play sounds or touch other main-thread state.
   `data/objects/2d/menu/` holds the menu list table, tree files, `.menu`
-  and `.ctrl` files, and `menu_action.lst`. `main_menu.cfg` has one tree,
-  `pause_tree`, with the pause, settings, key bindings, and confirmation
-  menus. The `(menu)` script group holds `defs.as`, `uidefs.as`,
-  `menu.as`, `confirmbtn.as`, and the settings and key binding control
-  scripts. The key binding scroll box rows must match the
-  `playerVisible` actions in `controllerMapping.cfg`. Player choices go
-  in the save file `data/saves/save.xml`, never in `settings.cfg`.
+  and `.ctrl` files, and `menu_action.lst`. `main_menu.cfg` has three
+  trees: `pause_tree` (pause, settings, key bindings, confirmation),
+  `game_start_tree`, and `game_over_tree`. `game_start.menu` and
+  `game_over.menu` are modal (`<menu type="modal">`): while idle they
+  ignore the user's Escape, Toggle, and Back actions, and a control's own
+  close action still closes them. The `(menu)` script group holds
+  `defs.as`, `uidefs.as`, `menu.as`, `menusettings.as`, `confirmbtn.as`,
+  and the settings and key binding control scripts. The key binding
+  scroll box rows must match the `playerVisible` actions in
+  `controllerMapping.cfg`. Player choices go in the save file
+  `data/saves/save.xml`, never in `settings.cfg`.
 - **`data/`** — Runtime assets: `objects/`, `saves/`, `settings/`,
   `sound/`, `textures/`.
 - The template has no physics scene. `data/objects/2d/physics/` holds an
@@ -110,11 +132,13 @@ support. The shared engine lives in `../library/`, in the same repository.
   `state/startup.loader` (loaded by file on the main thread, and the only
   loader that activates) builds `_startup_`. The `-run-` group's
   `run/run.loader`, loaded on the load thread by `LoadRunAssets()`,
-  builds `_run_` (the backgrounds, which need no template). A loader on
-  the load thread must not use `activate="true"`.
-- The `(run)` script group (`run.as`) holds the run state's sprite
-  scripts. A sprite script that shouldn't act during the update that
-  activates its node behind the pause menu `Suspend()`s once first.
+  builds the level's strategies: the background and clouds, the buildings
+  back and front, the buildings, the foreground, the train, the player
+  ship, the upper and lower HUD, and the enemies and enemy shots. A loader
+  on the load thread must not use `activate="true"`.
+- The `(run)` script group holds the level's sprite scripts. A sprite
+  script that shouldn't act during the update that activates its node
+  behind a menu `Suspend()`s once first.
 
 ## Build
 - CMake ≥ 3.25, C++26, Linux (X11 + Wayland) and Windows.
@@ -153,8 +177,8 @@ support. The shared engine lives in `../library/`, in the same repository.
   `CActionMgr::handleEvent()` runs on the main thread for every event and
   only reads the bindings while actions are on.
 - Runtime sound data lives in `data/sound/`. The startup state loads the
-  sound list table and the `(menu)` and `(music)` groups when the load
-  thread is done.
+  sound list table and the `(menu)`, `(music)`, and `(run)` sound groups
+  when the load thread is done.
 - `CGame` calls `CGamepadMgr::init( "data/settings/gamecontrollerdb.txt" )`
   after the window is created, `poll()` in `PollEvents()`, `setFocus()` on
   window focus loss and gain, and `cleanup()` in `~CGame()`.
@@ -162,5 +186,5 @@ support. The shared engine lives in `../library/`, in the same repository.
   example `(music)` and `(menu)` before a level group), and free them in
   the reverse order; `freeGroup()` throws otherwise.
 - `data/settings/settings.cfg` `<sound><channels>` sets the mixer channels per
-  sound type. Ambient and dialog are 0 (unused); raise them before adding
-  sounds of those types.
+  sound type. Ambient is 0 (unused); dialog has 4 for the health character's
+  sounds. Raise a count before adding sounds of that type.

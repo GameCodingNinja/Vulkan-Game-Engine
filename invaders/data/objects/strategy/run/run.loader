@@ -645,9 +645,14 @@
         <node name="hud_background" instance="hud_background"/>
     </strategy>
 
-    <!-- A stand-in enemy until the real enemy strategies are ported -->
+    <!-- The enemies; only wreck00 so far -->
     <strategy name="_enemy_" defaultGroup="(run)">
-        <node name="placeholder_enemy" instance="placeholder_enemy"/>
+        <node name="wreck00_ship" instance="wreck00_ship" active="false"/>
+        <node name="explode" instance="explode" active="false"/>
+    </strategy>
+
+    <strategy name="_enemy_shot_" defaultGroup="(run)">
+        <node name="wreck00_shot" instance="wreck00_shot" active="false"/>
     </strategy>
 
 </loader>

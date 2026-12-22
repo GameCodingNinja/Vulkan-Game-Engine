@@ -40,9 +40,29 @@ remove browser-only platform code.
   binding signatures before game code depends on them.
 
 ## Current state
-- This workspace has the `scriptGameTemplate` host, the `(main)`, `(menu)`, and
-  `(run)` script groups, a startup load thread, pause/settings/key-binding menus,
-  and one 3D run-state test scene.
+- This workspace is the Invaders port: the `scriptGameTemplate` host, the
+  `(main)`, `(menu)`, and `(run)` script groups, a startup load thread, the
+  Invaders menus, and the level (run) state with its player ship, HUD,
+  radar, and wreck00 enemies. The template 3D test scene is gone.
+- Progress: Phases 1 to 6 are complete and committed. Phase 7 is in
+  progress and uncommitted.
+  - Done in Phase 7: AI script registration and tree loading at level
+    start (`Run_RegisterAndLoadAI` in the `(run)` group), the shared AI
+    data, the wreck00 head/group/leaves (descend, roam, shoot, lock onto a
+    building, attack and destroy it), the wreck00 ship and shot scripts,
+    the wreck00 enemy and enemy-shot strategies, the enemy spawn timer,
+    collision scoring, and the collision-signal handling.
+  - Left in Phase 7: the health character, game over when all buildings
+    fall, the building-save bonus, music rotation and fades, the
+    restart/level-reload flow, and the full test matrix.
+  - Open issue: the player ship's collision polygon may not follow the
+    ship after it moves. Needs a runtime repro comparing the sprite
+    position with its transformed collision center.
+  - Fixed while porting: a divide by zero in the camera edge easing
+    (AngelScript throws where JS gets `Infinity`), a duplicate AI script
+    registration call in `HandleTrain`, a null parent in
+    `Wreck00Ship_Hit`, and collisions from the enemy before its AI has
+    positioned it.
 - The JavaScript invaders game has 287 data files, about 11,800 lines of gameplay,
   AI, and menu scripts, a packed level sprite sheet, 6 AI behavior trees, 5 music
   tracks, 3 enemy sound groups, and 3 menu trees (start, pause, game over).

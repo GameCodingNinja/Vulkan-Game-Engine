@@ -27,6 +27,7 @@ final class CRunState : iGameState
     // The strategies the manager runs, and the ones the state runs itself
     CStrategy @mPlayerStrategy;
     CStrategy @mEnemyStrategy;
+    CStrategy @mEnemyShotStrategy;
     CStrategy @mUpperHudStrategy;
     CStrategy @mLowerHudStrategy;
     CStrategy @mBuildingsStrategy;
@@ -78,7 +79,7 @@ final class CRunState : iGameState
     int mPlayerLevel = 1;
 
     // Placeholder enemy respawn and ram cooldown
-    float mEnemyRespawnTimer = 0;
+    float mWreck00SpawnTimer = 2500;
     float mRamTimer = 0;
     bool mPlayerDead = false;
 
@@ -125,6 +126,7 @@ final class CRunState : iGameState
 
         @mPlayerStrategy = StrategyMgr.getStrategy( "_player_ship_" );
         @mEnemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
+        @mEnemyShotStrategy = StrategyMgr.getStrategy( "_enemy_shot_" );
         @mUpperHudStrategy = StrategyMgr.getStrategy( "_upper_hud_" );
         @mLowerHudStrategy = StrategyMgr.getStrategy( "_lower_hud_" );
         @mBuildingsStrategy = StrategyMgr.getStrategy( "_buildings_" );
@@ -140,6 +142,10 @@ final class CRunState : iGameState
         InitHud();
 
         mTrainTimer = RandomArbitrary( 10000, 25000 );
+
+        // Register the AI scripts and load the enemy AI trees (on the main
+        // thread, in the (run) script group where the AI classes live)
+        Spawn( "Run_RegisterAndLoadAI", "(run)" );
 
         // The collision signal routes hits to the state
         SetCollisionSignal( @Run_CollisionCallback );
@@ -301,7 +307,11 @@ final class CRunState : iGameState
         if( (event.type == EVENT_WINDOW_FOCUS_LOST) && !MenuMgr.isActive() )
             MenuMgr.transitionMenu( "pause_tree" );
 
-        if( event.type == NStateDefs::ESE_SHOW_GAME_OVER_MENU )
+        if( event.type == NGameDefs::EGE_ENEMY_KILLED )
+        {
+            UpdateHudProgress( 1 );
+        }
+        else if( event.type == NStateDefs::ESE_SHOW_GAME_OVER_MENU )
         {
             MenuMgr.transitionMenu( "game_over_tree" );
         }
@@ -535,6 +545,7 @@ final class CRunState : iGameState
             mUpperHudStrategy.update();
             mLowerHudStrategy.update();
             mEnemyStrategy.update();
+            mEnemyShotStrategy.update();
             mPlayerStrategy.update();
 
             MoveClouds();
@@ -723,17 +734,12 @@ final class CRunState : iGameState
         // The radar strip follows the level camera, at RADAR_SCALE
         HandleRadar( easingVal );
 
-        // The placeholder enemy respawns a moment after it's destroyed
-        if( mEnemyRespawnTimer > 0 )
+        // Spawn the wreck00 enemies
+        mWreck00SpawnTimer -= elapsed;
+        if( mWreck00SpawnTimer <= 0 )
         {
-            mEnemyRespawnTimer -= elapsed;
-            if( mEnemyRespawnTimer <= 0 )
-            {
-                mEnemyRespawnTimer = 0;
-                CNode @enemy = mEnemyStrategy.create( "placeholder_enemy", "placeholder_enemy" );
-                if( enemy !is null )
-                    enemy.getObject().setPos( RandomArbitrary( -400, 400 ), RandomArbitrary( -250, 250 ) );
-            }
+            mWreck00SpawnTimer = 2500;
+            mEnemyStrategy.create( "wreck00_ship" );
         }
     }
 
@@ -921,14 +927,14 @@ final class CRunState : iGameState
                 mShipSprite.prepare( "die" );
             }
         }
-        // A player shot hit the placeholder enemy
+        // A player shot hit a wreck00
         else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
                  (spriteB.getNode().getId() == NGameDefs::WRECK00_SHIP_ID) )
         {
             spriteA.setCollisionEnable( false );
-            mEnemyStrategy.destroy( spriteB.getNode() );
-            mEnemyRespawnTimer = 1000;
-            UpdateHudProgress( 1 );
+            spriteB.setCollisionEnable( true );
+
+            spriteB.prepare( "hit", spriteA );
         }
     }
 
@@ -1095,6 +1101,7 @@ final class CRunState : iGameState
         mUpperHudStrategy.transform();
         mLowerHudStrategy.transform();
         mEnemyStrategy.transform();
+        mEnemyShotStrategy.transform();
         mPlayerStrategy.transform();
 
         MenuMgr.transform();
@@ -1125,6 +1132,7 @@ final class CRunState : iGameState
         }
 
         mEnemyStrategy.render();
+        mEnemyShotStrategy.render();
         mPlayerStrategy.render();
         mLowerHudStrategy.render();
 
