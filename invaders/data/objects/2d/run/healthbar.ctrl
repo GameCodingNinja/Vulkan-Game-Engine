@@ -1,0 +1,11 @@
+<UIControl>
+
+    <spriteList>
+        <sprite objectName="progress_frame"/>
+        <sprite objectName="progress_solid"/>
+    </spriteList>
+
+    <!-- The bar fills by scaling sprite 1; no mask object -->
+    <stencilMask spriteIndex="1"/>
+
+</UIControl>

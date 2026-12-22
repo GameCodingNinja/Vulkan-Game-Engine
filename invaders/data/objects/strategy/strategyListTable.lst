@@ -21,5 +21,25 @@
 
     "_train_": [
         "data/objects/strategy/run/train.strategy"
+    ],
+
+    "_buildings_": [
+        "data/objects/strategy/run/buildings.strategy"
+    ],
+
+    "_player_ship_": [
+        "data/objects/strategy/run/playerShip.strategy"
+    ],
+
+    "_upper_hud_": [
+        "data/objects/strategy/run/upper_hud.strategy"
+    ],
+
+    "_lower_hud_": [
+        "data/objects/strategy/run/lower_hud.strategy"
+    ],
+
+    "_enemy_": [
+        "data/objects/strategy/run/enemy_placeholder.strategy"
     ]
 }

@@ -1,4 +1,4 @@
-<strategy defaultGroup="(level_1)" defaultCamera="buildingsCamera">
+<strategy defaultGroup="(run)" defaultCamera="buildingsCamera">
 
     <object>
         <position z="-70"/>

@@ -1,4 +1,4 @@
-<strategy defaultGroup="(level_1)" defaultCamera="levelCamera">
+<strategy defaultGroup="(run)" defaultCamera="levelCamera">
 
     <object>
         <position z="-70"/>
@@ -36,49 +36,31 @@
         </sprite>
 
         <node name="UIShieldBar">
-        
+
             <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
+                <filePath file="data/objects/2d/run/shieldbar.ctrl"/>
                 <position x="0" y="25" z="0"/>
                 <scale x="0.35" y="0.5"/>
-                <spriteList>
-                    <sprite objectName="progress_frame"/>
-                    <sprite objectName="shield_solid"/>
-                </spriteList>
-                
-                <!-- stencil mask -->
-                <stencilMask objectName="" spriteIndex="1" />
             </uiProgressBar>
 
         </node>
 
         <node name="UIBoostBar">
-        
+
             <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
+                <filePath file="data/objects/2d/run/boostbar.ctrl"/>
                 <position x="0" y="20" z="0"/>
                 <scale x="0.35" y="0.5"/>
-                <spriteList>
-                    <sprite objectName="progress_frame"/>
-                    <sprite objectName="boost_solid"/>
-                </spriteList>
-                
-                <!-- stencil mask -->
-                <stencilMask objectName="" spriteIndex="1" />
             </uiProgressBar>
 
         </node>
 
         <node name="UIProgressBar">
-        
+
             <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
+                <filePath file="data/objects/2d/run/healthbar.ctrl"/>
                 <position x="0" y="15" z="0"/>
                 <scale x="0.35" y="0.5"/>
-                <spriteList>
-                    <sprite objectName="progress_frame"/>
-                    <sprite objectName="progress_solid"/>
-                </spriteList>
-                
-                <!-- stencil mask -->
-                <stencilMask objectName="" spriteIndex="1" />
             </uiProgressBar>
 
         </node>
@@ -91,9 +73,6 @@
 
                 <sprite visible="false" useSizeForRadiusCalc="false">
                     <position x="-60" y="-0" z="0"/>
-                    <scriptList>
-                        <script fireTailAnim="PlayerShip_FireTailAnim"/>
-                    </scriptList>
                 </sprite>
 
             </node>

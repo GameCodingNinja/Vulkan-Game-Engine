@@ -2,7 +2,7 @@
     "(menu)": [
         "data/sound/menuSound.lst"
     ],
-    "(level_1)": [
+    "(run)": [
         "data/sound/playerSound.lst",
         "data/sound/enemySound.lst",
         "data/sound/gameSound.lst",

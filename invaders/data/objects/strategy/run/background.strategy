@@ -1,4 +1,4 @@
-<strategy defaultGroup="(level_1)">
+<strategy defaultGroup="(run)">
 
     <object>
         <position z="-10"/>
@@ -9,5 +9,5 @@
             <scale x="4" y="3.6"/>
         </sprite>
     </node>
-  
+
 </strategy>

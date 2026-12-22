@@ -8,7 +8,7 @@
 // The number of files LoadStartUpAssets() loads, which fill the loading
 // bar, as the JavaScript engine's STARTUP_ASSET_COUNT does. The load logs
 // the real count when it's done; update this when it changes.
-const int LOAD_FILE_COUNT = 139;
+const int LOAD_FILE_COUNT = 152;
 
 final class CStartUpState : iGameState
 {
@@ -91,7 +91,7 @@ final class CStartUpState : iGameState
             SoundMgr.loadListTableFromJSON( "data/sound/soundListTable.lst" );
             SoundMgr.loadGroup( "(menu)" );
             SoundMgr.loadGroup( "(music)" );
-            SoundMgr.loadGroup( "(level_1)" );
+            SoundMgr.loadGroup( "(run)" );
 
             // The bindings are loaded
             ActionMgr.enableAction( true );

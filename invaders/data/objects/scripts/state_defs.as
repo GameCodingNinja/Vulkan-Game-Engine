@@ -11,5 +11,6 @@ namespace NStateDefs
         ESE_FADE_IN_COMPLETE,
         ESE_FADE_OUT_COMPLETE,
         ESE_THREAD_LOAD_COMPLETE,
+        ESE_SHOW_GAME_OVER_MENU,
     }
 }

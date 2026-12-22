@@ -1,56 +1,157 @@
 
 //
 //  FILE:  runstate.as
-//  DESC:  CRunState class. Runs the level's world shell: the background,
-//         clouds, buildings, and foreground, with the radar strip. The
-//         gameplay scripts come in later phases.
+//  DESC:  CRunState class. Runs the level: the scrolling world, the
+//         player ship, the HUD, and the radar strip.
 //
 
-const float RUN_SCROLL_SPEED = 0.5;        // World pixels per millisecond
-const float RUN_WRAP_DIST = 1280;          // The backgrounds wrap at this distance
-const float RUN_RADAR_SCALE = 0.1;         // The radar shows the world at this scale
-const float RUN_RADAR_HEIGHT = 66;         // The radar strip's height, in design pixels
-const float RUN_RADAR_SPAN = 1120;         // The radar cameras' offset from each other
-const int RUN_MAX_CLOUDS = 8;
-const float RUN_CLOUD_MIN_Y = -150;
-const float RUN_CLOUD_MAX_Y = 300;
+// Movement directions, as the JavaScript engine numbers them
+const int MOVE_NULL = -1;
+const int MOVE_LEFT = 0;
+const int MOVE_RIGHT = 1;
+const int MOVE_UP = 2;
+const int MOVE_DOWN = 3;
+
+const float CAMERA_EASING_SPEED = 10;
+const float CAMERA_EASING_DIVISOR = 4;
+
+// The game's collision signal callback needs the state
+CRunState @gRunState = null;
 
 final class CRunState : iGameState
 {
-    // Clouds, their speeds, and the scroll of the backgrounds
+    // World: clouds, their speeds, and the scroll of the background cameras
     array<CSprite @> mClouds;
     array<float> mCloudSpeed;
-    float mScroll = 0;
 
-    // The world scrolls while a move key is held: -1 left, 1 right, 0 still
-    int mMoveDir = 0;
-    uint mLeftId = 0;
-    uint mRightId = 0;
+    // The strategies the manager runs, and the ones the state runs itself
+    CStrategy @mPlayerStrategy;
+    CStrategy @mEnemyStrategy;
+    CStrategy @mUpperHudStrategy;
+    CStrategy @mLowerHudStrategy;
+    CStrategy @mBuildingsStrategy;
+    CStrategy @mBuildingsbackStrategy;
+    CStrategy @mBuildingsfrontStrategy;
+    CStrategy @mForgroundStrategy;
+    array<CCamera @> mRadarCamAry;
+
+    // The player ship's nodes and controls
+    CSprite @mShipSprite;
+    CObject @mShipObject;
+    CSprite @mFireTailSprite;
+    CSprite @mShieldSprite;
+    uiControl @mHealthBar;
+    uiControl @mBoostBar;
+    uiControl @mShieldBar;
+    uiControl @mHudProgressBar;
+    CSprite @mHudLevelFont;
+
+    // Movement easing
+    CEasing mEasingX;
+    CEasing mEasingY;
+    CEasing mCameraEasingX;
+    int mMoveDirX = MOVE_NULL;
+    int mMoveDirY = MOVE_NULL;
+    int mLastMoveDirX = MOVE_NULL;
+    EActionPress mLastMoveAction = EAP_IDLE;
+
+    // Boost and shield
+    float mBoostSpeed = 0;
+    bool mBoostButtonDown = false;
+    bool mShieldButtonDown = false;
+    bool mWaitForFullBoost = false;
+    bool mWaitForFullShield = false;
+    bool mShieldOn = false;
+
+    // The fire tail animation
+    int mFireTailFrame = 0;
+    float mFireTailTime = 0;
+    bool mFireTailPaused = true;
+
+    // The train
+    float mTrainTimer = 0;
+    int mTrainDir = 0;
+    CSprite @mTrainSprite;
+    CNode @mTrainNode;
+
+    // The level's progress
+    int mPlayerLevel = 1;
+
+    // Placeholder enemy respawn and ram cooldown
+    float mEnemyRespawnTimer = 0;
+    float mRamTimer = 0;
+    bool mPlayerDead = false;
+
+    // Cached action ids
+    int mLeftId = 0;
+    int mRightId = 0;
+    int mUpId = 0;
+    int mDownId = 0;
+    int mShootId = 0;
+    int mBoostId = 0;
+    int mShieldId = 0;
+
+    // Was a menu up last frame (to pause and resume the looping sounds)
+    bool mMenuWasActive = false;
 
     //
-    //  DESC: Activate the strategies and open the pause menu
+    //  DESC: Activate the strategies, set up the player ship, and open the
+    //        pause menu over it
     //
     void init() override
     {
+        @gRunState = this;
+
         // The cameras go back to their XML positions for a fresh start
         CameraMgr.reset();
         CameraMgr.clearTransList();
+        CameraMgr.addToTransList( "levelCamera" );
         CameraMgr.addToTransList( "buildingsbackCamera" );
         CameraMgr.addToTransList( "buildingsfrontCamera" );
         CameraMgr.addToTransList( "forgroundCamera" );
         CameraMgr.addToTransList( "radarCamera1" );
         CameraMgr.addToTransList( "radarCamera2" );
+        CameraMgr.addToTransList( "trainCamera" );
 
-        StrategyMgr.activateStrategyLst( {"_background_", "_buildingsback_", "_buildingsfront_", "_forground_"} );
+        StrategyMgr.activateStrategyLst( {"_background_", "_buildingsback_", "_buildingsfront_", "_buildings_", "_forground_"} );
+
+        @mPlayerStrategy = StrategyMgr.getStrategy( "_player_ship_" );
+        @mEnemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
+        @mUpperHudStrategy = StrategyMgr.getStrategy( "_upper_hud_" );
+        @mLowerHudStrategy = StrategyMgr.getStrategy( "_lower_hud_" );
+        @mBuildingsStrategy = StrategyMgr.getStrategy( "_buildings_" );
+        @mBuildingsbackStrategy = StrategyMgr.getStrategy( "_buildingsback_" );
+        @mBuildingsfrontStrategy = StrategyMgr.getStrategy( "_buildingsfront_" );
+        @mForgroundStrategy = StrategyMgr.getStrategy( "_forground_" );
+
+        mRadarCamAry.insertLast( CameraMgr.get( "radarCamera1" ) );
+        mRadarCamAry.insertLast( CameraMgr.get( "radarCamera2" ) );
+
+        InitClouds();
+        InitPlayerShip();
+        InitHud();
+
+        mTrainTimer = RandomArbitrary( 10000, 25000 );
+
+        // The collision signal routes hits to the state
+        SetCollisionSignal( @Run_CollisionCallback );
+
+        // Cache the action ids once
+        mLeftId = ActionMgr.getActionId( "left" );
+        mRightId = ActionMgr.getActionId( "right" );
+        mUpId = ActionMgr.getActionId( "up" );
+        mDownId = ActionMgr.getActionId( "down" );
+        mShootId = ActionMgr.getActionId( "shoot" );
+        mBoostId = ActionMgr.getActionId( "boost" );
+        mShieldId = ActionMgr.getActionId( "shield" );
 
         // One update moves the new nodes into the active lists, so they show
         // behind the pause menu while the strategy updates are paused
         StrategyMgr.update();
-
-        InitClouds();
-
-        mLeftId = ActionMgr.getActionId( "left" );
-        mRightId = ActionMgr.getActionId( "right" );
+        mPlayerStrategy.update();
+        mUpperHudStrategy.update();
+        mLowerHudStrategy.update();
+        mEnemyStrategy.update();
 
         // Start paused behind the pause menu. The gameplay starts when it closes.
         MenuMgr.activateTree( "pause_tree" );
@@ -62,17 +163,32 @@ final class CRunState : iGameState
     }
 
     //
+    //  DESC: Free the state's handles before the managers go
+    //
+    void destroy() override
+    {
+        SetCollisionSignal( null );
+        @gRunState = null;
+
+        mClouds.resize( 0 );
+        mCloudSpeed.resize( 0 );
+        @mTrainSprite = null;
+        @mTrainNode = null;
+        mRadarCamAry.resize( 0 );
+    }
+
+    //
     //  DESC: Place the clouds at random, as the JavaScript level does
     //
     void InitClouds()
     {
         CStrategy @background = StrategyMgr.getStrategy( "_background_" );
 
-        for( int i = 0; i < RUN_MAX_CLOUDS; ++i )
+        for( int i = 0; i < 8; ++i )
         {
             CSprite @sprite = background.getNode( "cloud_" + i ).getSprite();
 
-            sprite.setPos( RandomArbitrary( -640, 640 ), RandomArbitrary( RUN_CLOUD_MIN_Y, RUN_CLOUD_MAX_Y ) );
+            sprite.setPos( RandomArbitrary( -640, 640 ), RandomArbitrary( -150, 300 ) );
             sprite.setScale( RandomArbitrary( 2, 4 ), RandomArbitrary( 2, 4 ) );
             if( RandomArbitrary( 0, 2 ) >= 1 )
                 sprite.setRot( 0, 180 );
@@ -83,33 +199,291 @@ final class CRunState : iGameState
     }
 
     //
-    //  DESC: Free the state's sprite handles before the strategies go
+    //  DESC: Get the player ship's nodes and set its bars up
     //
-    void destroy() override
+    void InitPlayerShip()
     {
-        mClouds.resize( 0 );
-        mCloudSpeed.resize( 0 );
+        CNode @shipNode = mPlayerStrategy.getNode( "player_ship" );
+        @mShipSprite = shipNode.getSprite();
+        @mShipObject = shipNode.findChild( "playerShip_object" ).getObject();
+        @mFireTailSprite = shipNode.findChild( "player_fire_tail" ).getSprite();
+        @mShieldSprite = shipNode.findChild( "player_shield" ).getSprite();
+        @mHealthBar = shipNode.findChild( "UIProgressBar" ).getControl();
+        @mBoostBar = shipNode.findChild( "UIBoostBar" ).getControl();
+        @mShieldBar = shipNode.findChild( "UIShieldBar" ).getControl();
+
+        mHealthBar.setProgressBarMaxValue( NGameDefs::PLAYER_HEALTH_MAX );
+        mHealthBar.setProgressBarValue( NGameDefs::PLAYER_HEALTH_MAX );
+
+        mBoostBar.setProgressBarMaxValue( NGameDefs::PLAYER_BOOST_MAX );
+        mBoostBar.setProgressBarValue( NGameDefs::PLAYER_BOOST_MAX );
+
+        mShieldBar.setProgressBarMaxValue( NGameDefs::PLAYER_SHIELD_MAX );
+        mShieldBar.setProgressBarValue( NGameDefs::PLAYER_SHIELD_MAX );
+
+        mShipObject.setRot();
+        mShipSprite.setPos();
+        mShipSprite.setRot();
+        mShipSprite.setCollisionEnable( true );
+
+        mHealthBar.setVisible( false );
+        mBoostBar.setVisible( false );
+        SetShield( false );
+        mShieldBar.setVisible( false );
+        mFireTailSprite.setVisible( false );
+
+        mEasingX.init( 0, 0, 0.25, NEasing::linear );
+        mEasingY.init( 0, 0, 0.25, NEasing::linear );
+        mCameraEasingX.init( 0, 0, 0.25, NEasing::linear );
     }
 
     //
-    //  DESC: The window lost the focus: pause the game behind the pause
-    //        menu. The C++ host already passed the event to the menus.
-    //        The move keys set the scroll direction.
+    //  DESC: Set up the level text and progress bar
+    //
+    void InitHud()
+    {
+        @mHudProgressBar = mUpperHudStrategy.getNode( "level_progress_bar" ).getControl();
+        @mHudLevelFont = mUpperHudStrategy.getNode( "level_font" ).getSprite();
+
+        mHudProgressBar.setProgressBarMaxValue( 10 );
+        mHudProgressBar.setProgressBarValue( 0 );
+
+        mPlayerLevel = 1;
+        mHudLevelFont.createFontString( "Level 1" );
+
+    }
+
+    //
+    //  DESC: Is a progress bar at its min or max
+    //
+    bool IsBarMin( uiControl @bar )
+    {
+        return bar.getProgressBarValue() <= bar.getProgressBarMinValue();
+    }
+
+    bool IsBarMax( uiControl @bar )
+    {
+        return bar.getProgressBarValue() >= bar.getProgressBarMaxValue();
+    }
+
+    //
+    //  DESC: Turn the shield on or off. The ship can't be hit while it's
+    //        up, so its collision mask is cleared and only the shield's
+    //        (which has the same mask) collides.
+    //
+    void SetShield( bool on )
+    {
+        mShieldOn = on;
+        mShieldSprite.setVisible( on );
+        mShieldSprite.setCollisionEnable( on );
+        mShipSprite.setCollisionFilterMaskBits( on ? 0 : mShieldSprite.getCollisionFilterMaskBits() );
+
+        if( on )
+            mShieldBar.setVisible( true );
+    }
+
+    //
+    //  DESC: The window lost the focus, the pause menu changed, or a gameplay
+    //        action was pressed or released
     //
     void handleEvent( const CEvent &in event ) override
     {
         if( (event.type == EVENT_WINDOW_FOCUS_LOST) && !MenuMgr.isActive() )
             MenuMgr.transitionMenu( "pause_tree" );
 
-        if( ActionMgr.wasAction( event, mLeftId ) )
-            mMoveDir = -1;
-        else if( ActionMgr.wasAction( event, mLeftId, EAP_UP ) && (mMoveDir == -1) )
-            mMoveDir = 0;
+        if( event.type == NStateDefs::ESE_SHOW_GAME_OVER_MENU )
+        {
+            // The game over menu comes in Phase 6; for now, fade out and
+            // bring the player ship back
+            Spawn( "Run_GameOverFade" );
+        }
+        // Gameplay input. Releases are checked even while a menu is up so
+        // the ship doesn't keep moving after it closes.
+        else if( !mPlayerDead )
+        {
+            if( ActionMgr.wasAction( event, mShootId, EAP_DOWN ) && !MenuMgr.isActive() )
+                FirePlayerShot();
 
-        if( ActionMgr.wasAction( event, mRightId ) )
-            mMoveDir = 1;
-        else if( ActionMgr.wasAction( event, mRightId, EAP_UP ) && (mMoveDir == 1) )
-            mMoveDir = 0;
+            if( ActionMgr.wasAction( event, mBoostId, EAP_UP ) )
+                HandleBoostRelease();
+
+            if( ActionMgr.wasAction( event, mShieldId, EAP_UP ) )
+            {
+                mShieldButtonDown = false;
+                SetShield( false );
+            }
+
+            HandleShipMovement( event );
+
+            if( ActionMgr.wasAction( event, mBoostId, EAP_DOWN ) && !MenuMgr.isActive() )
+            {
+                mBoostButtonDown = true;
+                HandleBoostActivation();
+            }
+
+            if( ActionMgr.wasAction( event, mShieldId, EAP_DOWN ) && !MenuMgr.isActive() )
+            {
+                mShieldButtonDown = true;
+
+                // Needs some charge, so an empty bar doesn't flash the shield
+                if( !IsBarMin( mShieldBar ) && (!mWaitForFullShield || IsBarMax( mShieldBar )) )
+                {
+                    mWaitForFullShield = false;
+                    SetShield( true );
+                }
+            }
+        }
+    }
+
+    //
+    //  DESC: The press state of an action in an event, as the JavaScript
+    //        engine's wasAction() returns it
+    //
+    EActionPress GetActionPress( const CEvent &in event, int actionId )
+    {
+        if( ActionMgr.wasAction( event, actionId, EAP_DOWN ) )
+            return EAP_DOWN;
+
+        if( ActionMgr.wasAction( event, actionId, EAP_UP ) )
+            return EAP_UP;
+
+        return EAP_IDLE;
+    }
+
+    //
+    //  DESC: Left/right/up/down presses and releases set the easing targets
+    //
+    void HandleShipMovement( const CEvent &in event )
+    {
+        const int dir = int(-mPlayerStrategy.getCamera().getPos().x - mShipSprite.getPos().x);
+
+        for( int i = 0; i < 4; ++i )
+        {
+            const int actionId = (i == MOVE_LEFT) ? mLeftId : (i == MOVE_RIGHT) ? mRightId : (i == MOVE_UP) ? mUpId : mDownId;
+            const EActionPress actionResult = GetActionPress( event, actionId );
+
+            // While a menu is up only the releases are handled
+            if( actionResult == EAP_DOWN && MenuMgr.isActive() )
+                continue;
+
+            if( actionResult != EAP_IDLE )
+            {
+                if( i < 2 )
+                {
+                    // Only act on the release of the last button that went down
+                    if( actionResult == EAP_UP && i != mLastMoveDirX )
+                        continue;
+
+                    // Flip the ship to face the direction (right is the default)
+                    if( i == MOVE_LEFT )
+                        mShipObject.setRot( 0, 180 );
+                    else
+                        mShipObject.setRot();
+
+                    mMoveDirX = i;
+                    mLastMoveDirX = i;
+                    mLastMoveAction = actionResult;
+
+                    if( actionResult == EAP_DOWN )
+                    {
+                        mFireTailSprite.setVisible( true );
+                        mFireTailPaused = false;
+                        SoundMgr.resume( "(run)", "player_thrust" );
+
+                        EaseToCruiseSpeed();
+
+                        // Don't ease the camera any more in this direction past a point
+                        if( (i == MOVE_LEFT) ? (dir > -NGameDefs::CAMERA_EASING_OFFSET) : (dir < NGameDefs::CAMERA_EASING_OFFSET) )
+                            StartCameraEasing( i );
+                    }
+                    else
+                    {
+                        mFireTailSprite.setVisible( false );
+                        mFireTailPaused = true;
+                        SoundMgr.pause( "(run)", "player_thrust" );
+
+                        mEasingX.init( mEasingX.getValue(), 0, 3, NEasing::linear );
+                        mCameraEasingX.init( mCameraEasingX.getValue(), 0, 1, NEasing::linear );
+                        mBoostSpeed = 0;
+                    }
+
+                    if( mBoostButtonDown )
+                        HandleBoostActivation();
+                }
+                else
+                {
+                    if( actionResult == EAP_DOWN )
+                        mEasingY.init( mEasingY.getValue(), (i == MOVE_UP) ? 7 : -7, 0.5, NEasing::linear );
+                    else
+                        mEasingY.init( mEasingY.getValue(), 0, 0.25, NEasing::linear );
+
+                    mMoveDirY = i;
+                }
+
+                break;
+            }
+        }
+    }
+
+    //
+    //  DESC: Ease the ship to its speed (plus the boost) in the direction it last moved
+    //
+    void EaseToCruiseSpeed()
+    {
+        mEasingX.init( mEasingX.getValue(),
+            ((mLastMoveDirX == MOVE_LEFT) ? -1 : 1) * (NGameDefs::PLAYER_SHIP_SPEED + mBoostSpeed),
+            2, NEasing::linear );
+    }
+
+    //
+    //  DESC: Start moving the camera along with the ship
+    //
+    void StartCameraEasing( int moveDir )
+    {
+        mCameraEasingX.init( mCameraEasingX.getValue(),
+            (moveDir == MOVE_LEFT) ? -CAMERA_EASING_SPEED : CAMERA_EASING_SPEED, 1, NEasing::linear );
+    }
+
+    //
+    //  DESC: Fire a shot from the player ship
+    //
+    void FirePlayerShot()
+    {
+        CNode @shotNode = mPlayerStrategy.create( "player_shot" );
+        if( shotNode !is null )
+        {
+            shotNode.getSprite().prepare( "shoot", mEasingX.getValue() );
+            SoundMgr.play( "(run)", "player_gun_1" );
+        }
+    }
+
+    //
+    //  DESC: Boost pressed: go faster (needs a charged bar or a full one)
+    //
+    void HandleBoostActivation()
+    {
+        if( mLastMoveAction == EAP_DOWN )
+        {
+            if( !mWaitForFullBoost || IsBarMax( mBoostBar ) )
+            {
+                mWaitForFullBoost = false;
+                mBoostSpeed = NGameDefs::PLAYER_SHIP_BOOST_SPEED;
+                mBoostBar.setVisible( true );
+                EaseToCruiseSpeed();
+            }
+        }
+    }
+
+    //
+    //  DESC: Boost released
+    //
+    void HandleBoostRelease()
+    {
+        mBoostSpeed = 0;
+        mBoostButtonDown = false;
+
+        if( mLastMoveAction == EAP_DOWN )
+            EaseToCruiseSpeed();
     }
 
     //
@@ -119,55 +493,237 @@ final class CRunState : iGameState
     {
         MenuMgr.update();
 
-        if( !MenuMgr.isActive() )
+        // Pause the level's looping sounds behind a menu, as the JavaScript game does
+        const bool menuActive = MenuMgr.isActive();
+        if( menuActive != mMenuWasActive )
         {
-            StrategyMgr.update();
+            if( menuActive )
+                SoundMgr.pauseLoopingSounds( "(run)" );
+            else
+                SoundMgr.resumeLoopingSounds( "(run)" );
 
-            ScrollWorld( mMoveDir * RUN_SCROLL_SPEED * HighResTimer.getElapsedTime() );
+            mMenuWasActive = menuActive;
+        }
+
+        if( !menuActive )
+        {
+            UpdatePlayer();
+
+            StrategyMgr.update();
+            mUpperHudStrategy.update();
+            mLowerHudStrategy.update();
+            mEnemyStrategy.update();
+            mPlayerStrategy.update();
+
             MoveClouds();
+            HandleTrain();
+
+            mRamTimer -= HighResTimer.getElapsedTime();
         }
     }
 
     //
-    //  DESC: Scroll the backgrounds (the far ones move slower) and wrap them
-    //  PARAM: float dx - the scroll in design pixels
+    //  DESC: The player's movement, cameras, boost and shield bars, and wrap
     //
-    void ScrollWorld( float dx )
+    void UpdatePlayer()
     {
-        mScroll += dx;
+        const float elapsed = HighResTimer.getElapsedTime();
 
-        CCamera @back = CameraMgr.get( "buildingsbackCamera" );
-        CCamera @front = CameraMgr.get( "buildingsfrontCamera" );
-        CCamera @forground = CameraMgr.get( "forgroundCamera" );
+        mEasingX.execute();
+        mEasingY.execute();
+        mCameraEasingX.execute();
 
-        back.incPos( dx * 0.25 );
-        front.incPos( dx * 0.5 );
-        forground.incPos( dx );
+        const float easingVal = (mEasingX.getValue() + mCameraEasingX.getValue()) * HighResTimer.getTimeScale();
 
-        WrapCamera( back );
-        WrapCamera( front );
-        WrapCamera( forground );
+        // Boost bar: drain while boosting, recharge while the button is up
+        if( (mBoostSpeed == NGameDefs::PLAYER_SHIP_BOOST_SPEED) && !IsBarMin( mBoostBar ) )
+        {
+            mBoostBar.incProgressBarValue( -elapsed );
 
-        // The radar shows the world at RUN_RADAR_SCALE, from the forground's scroll
-        CCamera @radar1 = CameraMgr.get( "radarCamera1" );
-        CCamera @radar2 = CameraMgr.get( "radarCamera2" );
+            if( IsBarMin( mBoostBar ) )
+            {
+                mWaitForFullBoost = true;
+                mBoostSpeed = 0;
+                EaseToCruiseSpeed();
+            }
+        }
+        else if( !mBoostButtonDown )
+        {
+            mBoostBar.incProgressBarValue( elapsed * 1.5 );
 
-        const float radarX = 68 - (mScroll * RUN_RADAR_SCALE);
-        radar1.setPos( radarX, 0, 0 );
-        radar2.setPos( (radarX > -68) ? (radarX - RUN_RADAR_SPAN) : (radarX + RUN_RADAR_SPAN), 0, 0 );
+            if( IsBarMax( mBoostBar ) )
+            {
+                mBoostButtonDown = false;
+                mBoostBar.setVisible( false );
+            }
+        }
+
+        // Shield bar: drain while the shield is up, recharge while the button is up
+        if( mShieldOn )
+        {
+            mShieldBar.incProgressBarValue( -elapsed );
+
+            if( IsBarMin( mShieldBar ) )
+            {
+                mWaitForFullShield = true;
+                SetShield( false );
+            }
+        }
+        else if( !mShieldButtonDown )
+        {
+            mShieldBar.incProgressBarValue( elapsed * NGameDefs::SHIELD_RECHARGE_SPEED );
+
+            if( IsBarMax( mShieldBar ) )
+            {
+                mShieldButtonDown = false;
+                mShieldBar.setVisible( false );
+            }
+        }
+
+        // The fire tail cycles while the ship thrusts
+        if( !mFireTailPaused )
+        {
+            mFireTailTime -= elapsed;
+            if( mFireTailTime < 0 )
+            {
+                mFireTailTime = 1000.0 / 24;
+                mFireTailFrame = (mFireTailFrame + 1) % int(mFireTailSprite.getFrameCount());
+                mFireTailSprite.setFrame( uint(mFireTailFrame) );
+            }
+        }
+
+        // Move the cameras with the ship
+        CCamera @levelCamera = CameraMgr.get( "levelCamera" );
+        CCamera @buildingsCamera = CameraMgr.get( "buildingsCamera" );
+        CCamera @buildingsbackCamera = CameraMgr.get( "buildingsbackCamera" );
+        CCamera @buildingsfrontCamera = CameraMgr.get( "buildingsfrontCamera" );
+        CCamera @forgroundCamera = CameraMgr.get( "forgroundCamera" );
+        CCamera @wrapAroundCamera = CameraMgr.get( "wrapAroundCamera" );
+
+        levelCamera.incPos( easingVal );
+        forgroundCamera.incPos( easingVal );
+        buildingsCamera.incPos( easingVal );
+        buildingsbackCamera.incPos( easingVal * 0.25 );
+        buildingsfrontCamera.incPos( easingVal * 0.5 );
+
+        // Loop the static backgrounds
+        WrapCameraIfPast( buildingsbackCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
+        WrapCameraIfPast( buildingsfrontCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
+        WrapCameraIfPast( forgroundCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
+
+        // Reset the buildings camera once the wrap-around camera fills the gap
+        if( buildingsCamera.getPos().x < -6200 )
+            buildingsCamera.incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
+        else if( buildingsCamera.getPos().x > 6300 )
+            buildingsCamera.incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+
+        // Near the wrap point, put the wrap-around camera on the other side's view
+        if( buildingsCamera.getPos().x < -4500 )
+            wrapAroundCamera.setPos( -(buildingsCamera.getPos().x + (NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2)) );
+        else if( buildingsCamera.getPos().x > 4500 )
+            wrapAroundCamera.setPos( -(buildingsCamera.getPos().x - (NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2)) );
+
+        // Stop the up/down movement at the screen's edges
+        const CSize halfSize = Settings.getDeviceSizeHalf();
+        const CPoint shipPos = mShipSprite.getPos();
+        if( ((mMoveDirY == MOVE_UP) && (shipPos.y > (halfSize.h * 0.73))) ||
+            ((mMoveDirY == MOVE_DOWN) && (shipPos.y < -(halfSize.h * 0.92))) )
+        {
+            mMoveDirY = MOVE_NULL;
+            mEasingY.init( 0, 0, 0.25, NEasing::linear );
+        }
+
+        // At the screen's edge, the camera easing stops (it positions the
+        // ship at the end of the screen facing inwards)
+        if( mMoveDirX > MOVE_NULL )
+        {
+            const float dir = (-levelCamera.getPos().x - shipPos.x) * ((mMoveDirX == MOVE_LEFT) ? -1 : 1);
+
+            if( dir > (halfSize.w - NGameDefs::CAMERA_EASING_OFFSET) )
+            {
+                mMoveDirX = MOVE_NULL;
+
+                // The JavaScript engine divides by zero here and gets Infinity
+                const float camEase = abs( mCameraEasingX.getValue() );
+                const float time = (camEase > 0.0001) ? (CAMERA_EASING_DIVISOR / camEase) : 99999;
+
+                if( (time < CAMERA_EASING_DIVISOR) && (dir < NGameDefs::CAMERA_EASING_OFFSET) )
+                    mCameraEasingX.init( mCameraEasingX.getValue(), 0, time, NEasing::linear );
+                else
+                    mCameraEasingX.init( mCameraEasingX.getValue(), 0, 0.25, NEasing::linear );
+            }
+        }
+
+        // Move the ship
+        const float timeScale = HighResTimer.getTimeScale();
+        mShipSprite.incPos( mEasingX.getValue() * timeScale, mEasingY.getValue() * timeScale );
+
+        // Loop the player strategy and the level camera
+        if( mShipSprite.getPos().x < -NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
+        {
+            for( uint i = 0; i < mPlayerStrategy.getActiveCount(); ++i )
+                mPlayerStrategy.getActiveNode( i ).getObject().incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+
+            levelCamera.incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+        }
+        else if( mShipSprite.getPos().x > NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
+        {
+            for( uint i = 0; i < mPlayerStrategy.getActiveCount(); ++i )
+                mPlayerStrategy.getActiveNode( i ).getObject().incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
+
+            levelCamera.incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
+        }
+
+        // The radar strip follows the level camera, at RADAR_SCALE
+        HandleRadar( easingVal );
+
+        // The placeholder enemy respawns a moment after it's destroyed
+        if( mEnemyRespawnTimer > 0 )
+        {
+            mEnemyRespawnTimer -= elapsed;
+            if( mEnemyRespawnTimer <= 0 )
+            {
+                mEnemyRespawnTimer = 0;
+                CNode @enemy = mEnemyStrategy.create( "placeholder_enemy", "placeholder_enemy" );
+                if( enemy !is null )
+                    enemy.getObject().setPos( RandomArbitrary( -400, 400 ), RandomArbitrary( -250, 250 ) );
+            }
+        }
     }
 
     //
-    //  DESC: Loop a background camera by one wrap distance when it's past the edge
+    //  DESC: Wrap a background camera by one wrap distance when it's past the edge
     //
-    void WrapCamera( CCamera @camera )
+    void WrapCameraIfPast( CCamera @camera, float wrapDist )
     {
-        const float x = camera.getPos().x;
+        if( camera.getPos().x < -wrapDist )
+            camera.incPos( -(wrapDist * 2) );
+        else if( camera.getPos().x > wrapDist )
+            camera.incPos( wrapDist * 2 );
+    }
 
-        if( x < -RUN_WRAP_DIST )
-            camera.incPos( RUN_WRAP_DIST * 2 );
-        else if( x > RUN_WRAP_DIST )
-            camera.incPos( -RUN_WRAP_DIST * 2 );
+    //
+    //  DESC: Move the two radar cameras to tile the strip, swapping them
+    //        when the first goes past the wrap point
+    //
+    void HandleRadar( float easingVal )
+    {
+        const float radarSpan = NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 * 0.1;
+
+        mRadarCamAry[0].incPos( easingVal * 0.1 );
+
+        if( mRadarCamAry[0].getPos().x > -68 )
+            mRadarCamAry[1].setPos( -(mRadarCamAry[0].getPos().x - radarSpan) );
+        else
+            mRadarCamAry[1].setPos( -(mRadarCamAry[0].getPos().x + radarSpan) );
+
+        // This has to be last, or the radar gets out of sync with the level
+        if( mRadarCamAry[1].getPos().x > -68 )
+        {
+            CCamera @swap = mRadarCamAry[0];
+            @mRadarCamAry[0] = mRadarCamAry[1];
+            @mRadarCamAry[1] = swap;
+        }
     }
 
     //
@@ -187,7 +743,7 @@ final class CRunState : iGameState
             {
                 cloud.setScale( RandomArbitrary( 2, 4 ), RandomArbitrary( 2, 4 ) );
                 mCloudSpeed[i] = RandomArbitrary( 0.001, 0.02 );
-                cloud.setPos( -(halfW + 640), RandomArbitrary( RUN_CLOUD_MIN_Y, RUN_CLOUD_MAX_Y ) );
+                cloud.setPos( -(halfW + 640), RandomArbitrary( -150, 300 ) );
 
                 cloud.setRot( 0, 0 );
                 if( RandomArbitrary( 0, 2 ) >= 1 )
@@ -197,36 +753,260 @@ final class CRunState : iGameState
     }
 
     //
+    //  DESC: Spawn the train when its timer is up, and move it off screen
+    //
+    void HandleTrain()
+    {
+        if( mTrainSprite !is null )
+        {
+            mTrainSprite.incPos( (mTrainDir * HighResTimer.getElapsedTime()) + -mEasingX.getValue() );
+
+            if( ((mTrainDir == 1) && ((mTrainSprite.getTransPos().x - mTrainNode.getRadius()) > 640)) ||
+                ((mTrainDir == -1) && ((mTrainSprite.getTransPos().x + mTrainNode.getRadius()) < -640)) )
+            {
+                StrategyMgr.deactivateStrategy( "_train_" );
+                @mTrainSprite = null;
+                @mTrainNode = null;
+                mTrainTimer = RandomArbitrary( 10000, 25000 );
+            }
+        }
+        else
+        {
+            mTrainTimer -= HighResTimer.getElapsedTime();
+
+            if( mTrainTimer <= 0 )
+            {
+                CStrategy @train = StrategyMgr.activateStrategy( "_train_" );
+                @mTrainNode = train.getNode( "train" );
+                @mTrainSprite = mTrainNode.getSprite();
+
+                if( RandomArbitrary( 0, 2 ) < 1 )
+                {
+                    mTrainDir = -1;
+                    mTrainSprite.setPos( 640 + mTrainNode.getRadius(), -298 );
+                }
+                else
+                {
+                    mTrainDir = 1;
+                    mTrainSprite.setPos( -(640 + mTrainNode.getRadius()), -298 );
+                }
+            }
+        }
+    }
+
+    //
+    //  DESC: Update the level progress and text
+    //
+    void UpdateHudProgress( float value )
+    {
+        if( IsBarMax( mHudProgressBar ) )
+        {
+            mHudProgressBar.setProgressBarValue( 0 );
+            mHudProgressBar.setProgressBarMaxValue( mHudProgressBar.getProgressBarMaxValue() + 1 );
+
+            mPlayerLevel += int(value);
+            mHudLevelFont.createFontString( "Level " + formatInt( mPlayerLevel ) );
+            SoundMgr.play( "(run)", "level_up" );
+        }
+
+        mHudProgressBar.incProgressBarValue( value );
+    }
+
+    //
+    //  DESC: Damage the player ship unless the shield took the hit
+    //
+    void DamagePlayer( float amount, bool shieldHit )
+    {
+        if( !shieldHit )
+        {
+            mHealthBar.incProgressBarValue( -amount );
+            mHealthBar.setVisible( true );
+        }
+    }
+
+    //
+    //  DESC: Show the hit effect, or only the impact sound on the shield
+    //
+    void PlayerHitEffect( CSprite @sprite, const string &in soundId, bool shieldHit )
+    {
+        if( shieldHit )
+            SoundMgr.play( "(run)", "player_impact" );
+        else
+        {
+            mShipSprite.prepare( "hit", sprite );
+            SoundMgr.play( "(run)", soundId );
+        }
+    }
+
+    //
+    //  DESC: A collision signal from a shot or an enemy
+    //
+    void HandleCollision( CSprite &spriteA, CSprite &spriteB )
+    {
+        // The shield is a child of the ship: a hit on it is a hit on the ship
+        const bool shieldHit = (spriteB is mShieldSprite);
+        CSprite @hitShip = shieldHit ? mShipSprite : spriteB;
+
+        if( hitShip.getNode().getId() == NGameDefs::PLAYER_SHIP_ID )
+        {
+            // The placeholder enemy rams the ship
+            if( spriteA.getNode().getId() == NGameDefs::WRECK00_SHIP_ID )
+            {
+                if( mRamTimer <= 0 )
+                {
+                    mRamTimer = 500;
+                    DamagePlayer( 15, shieldHit );
+                    PlayerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
+                }
+            }
+
+            // Dead when the health bar is empty
+            if( IsBarMin( mHealthBar ) && mShipSprite.isCollisionEnabled() )
+            {
+                mPlayerDead = true;
+
+                mShipSprite.setCollisionEnable( false );
+                mHealthBar.setVisible( false );
+                mBoostBar.setVisible( false );
+                mShieldBar.setVisible( false );
+                mFireTailSprite.setVisible( false );
+                mFireTailPaused = true;
+                SoundMgr.pause( "(run)", "player_thrust" );
+                mShipSprite.prepare( "die" );
+            }
+        }
+        // A player shot hit the placeholder enemy
+        else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
+                 (spriteB.getNode().getId() == NGameDefs::WRECK00_SHIP_ID) )
+        {
+            spriteA.setCollisionEnable( false );
+            mEnemyStrategy.destroy( spriteB.getNode() );
+            mEnemyRespawnTimer = 1000;
+            UpdateHudProgress( 1 );
+        }
+    }
+
+    //
+    //  DESC: Bring the player back after the game over fade (a placeholder
+    //        until the game over menu comes in Phase 6)
+    //
+    void ResetPlayer()
+    {
+        mHealthBar.setProgressBarValue( NGameDefs::PLAYER_HEALTH_MAX );
+        mBoostBar.setProgressBarValue( NGameDefs::PLAYER_BOOST_MAX );
+        mShieldBar.setProgressBarValue( NGameDefs::PLAYER_SHIELD_MAX );
+
+        mShipObject.setRot();
+        mShipSprite.setPos();
+        mShipSprite.setRot();
+        mShipSprite.setCollisionEnable( true );
+
+        mEasingX.init( 0, 0, 0.25, NEasing::linear );
+        mEasingY.init( 0, 0, 0.25, NEasing::linear );
+        mCameraEasingX.init( 0, 0, 0.25, NEasing::linear );
+
+        mMoveDirX = MOVE_NULL;
+        mMoveDirY = MOVE_NULL;
+        mLastMoveDirX = MOVE_NULL;
+        mLastMoveAction = EAP_IDLE;
+        mFireTailPaused = true;
+
+        SetShield( false );
+        mShieldBar.setVisible( false );
+
+        mPlayerDead = false;
+        mRamTimer = 0;
+    }
+
+    //
     //  DESC: Transform the strategies, then the menus
     //
     void transform() override
     {
         CameraMgr.transform();
+
         StrategyMgr.transform();
+        mUpperHudStrategy.transform();
+        mLowerHudStrategy.transform();
+        mEnemyStrategy.transform();
+        mPlayerStrategy.transform();
+
         MenuMgr.transform();
     }
 
     //
-    //  DESC: Draw the world, then the radar strip (design-space top of the
-    //        screen), then the menus
+    //  DESC: Draw the world, the extra wrap passes, the player, the radar
+    //        strip, the upper HUD, and the menus
     //
     void render() override
     {
         StrategyMgr.render();
 
-        Device.setViewport( 0, 0, 1280, RUN_RADAR_HEIGHT );
-        const array<string> radarStrategies = {"_buildingsback_", "_buildingsfront_", "_forground_"};
-        for( uint i = 0; i < radarStrategies.length(); ++i )
+        // The wrap-around camera fills the gap at the world's edge
+        CCamera @buildingsCamera = CameraMgr.get( "buildingsCamera" );
+        CCamera @wrapAroundCamera = CameraMgr.get( "wrapAroundCamera" );
+        const float buildingsX = buildingsCamera.getPos().x;
+
+        if( (buildingsX < -4900) || (buildingsX > 5000) )
         {
-            CStrategy @strategy = StrategyMgr.getStrategy( radarStrategies[i] );
-            strategy.render( CameraMgr.get( "radarCamera1" ) );
-            strategy.render( CameraMgr.get( "radarCamera2" ) );
+            mBuildingsStrategy.render( wrapAroundCamera );
+            mBuildingsbackStrategy.render( wrapAroundCamera );
+            mBuildingsfrontStrategy.render( wrapAroundCamera );
+            mForgroundStrategy.render( CameraMgr.get( "forgroundCamera" ) );
+
+            if( mTrainSprite !is null )
+                StrategyMgr.getStrategy( "_train_" ).render( CameraMgr.get( "trainCamera" ) );
+        }
+
+        mEnemyStrategy.render();
+        mPlayerStrategy.render();
+        mLowerHudStrategy.render();
+
+        // The radar strip: the top of the screen, in design space. It starts
+        // 3 pixels above the top so the radar scene clears the strip's line.
+        Device.setViewport( 0, 0, 1280, 66 );
+        for( uint i = 0; i < mRadarCamAry.length(); ++i )
+        {
+            mBuildingsStrategy.render( mRadarCamAry[i] );
+            mEnemyStrategy.render( mRadarCamAry[i] );
+            mPlayerStrategy.render( mRadarCamAry[i] );
         }
         Device.clearViewport();
+
+        mUpperHudStrategy.render();
 
         MenuMgr.render();
     }
 };
+
+//
+//  DESC: The engine's collision signal: route it to the run state
+//
+void Run_CollisionCallback( CSprite &spriteA, CSprite &spriteB )
+{
+    if( gRunState !is null )
+        gRunState.HandleCollision( spriteA, spriteB );
+}
+
+//
+//  DESC: Fade out after the player dies, bring the ship back, and fade in
+//  NOTE: A placeholder until the game over menu comes in Phase 6
+//
+void Run_GameOverFade()
+{
+    CVisual visual;
+
+    CColor black( 0, 0, 0, 1 );
+    NVisualUtils::ColorTo( 500, black, visual );
+
+    if( gRunState !is null )
+        gRunState.ResetPlayer();
+
+    Hold( 250 );
+
+    CColor white( 1, 1, 1, 1 );
+    NVisualUtils::ColorTo( 500, white, visual );
+}
 
 //
 //  DESC: Load the run state assets. Called from the startup state's
@@ -236,7 +1016,7 @@ final class CRunState : iGameState
 void LoadRunAssets()
 {
     // Load all of the textures and meshes in these groups
-    ObjectDataMgr.loadGroupLst( {"(level_1)", "(menu)"} );
+    ObjectDataMgr.loadGroupLst( {"(run)", "(menu)"} );
     LightMgr.loadGroup( "(default)" );
 
     // Create the level's strategies and their nodes

@@ -142,6 +142,11 @@ void CHighResTimer::CalcElapsedTime()
                     m_targetFrameTime = frameTime;
             }
 
+            // With VSync off the frame rate can be far above the display's,
+            // and calibrating to it would run the game faster than the
+            // 60 fps it's designed at. Never assume a refresh above 60 Hz.
+            m_targetFrameTime = std::max( m_targetFrameTime, 1000.0 / 60.0 );
+
             m_inverseTargetFrameTime = 1.0 / m_targetFrameTime;
         }
     }

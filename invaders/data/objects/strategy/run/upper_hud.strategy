@@ -1,4 +1,4 @@
-<strategy defaultGroup="(level_1)">
+<strategy defaultGroup="(run)">
 
     <object>
         <position z="-90"/>
@@ -11,7 +11,7 @@
         </sprite>
 
     </node>
-    
+
     <node name="level_frame">
 
         <sprite>
@@ -21,7 +21,7 @@
     </node>
 
     <node name="level_font">
-        
+
         <sprite>
             <font fontName="dejavu_sans_cond_bold_32" fontString="Level 1">
                 <attributes kerning="-1"/>
@@ -32,17 +32,11 @@
     </node>
 
     <node name="level_progress_bar">
-        
+
         <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
-            <position x="563" y="310"/>
-            <spriteList>
-                <sprite objectName="level_progress_frame"/>
-                <sprite objectName="level_progress_solid"/>
-            </spriteList>
-            
-            <!-- stencil mask -->
-            <stencilMask objectName="" spriteIndex="1" />
-        </uiProgressBar>
+                <filePath file="data/objects/2d/run/levelprogressbar.ctrl"/>
+                <position x="563" y="310"/>
+            </uiProgressBar>
 
     </node>
 

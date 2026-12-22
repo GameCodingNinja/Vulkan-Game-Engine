@@ -1,4 +1,4 @@
-<strategy defaultGroup="(level_1)" defaultCamera="trainCamera">
+<strategy defaultGroup="(run)" defaultCamera="trainCamera">
 
     <object>
         <position z="-50"/>
@@ -10,5 +10,5 @@
             <scale x="2" y="2"/>
         </sprite>
     </node>
-  
+
 </strategy>

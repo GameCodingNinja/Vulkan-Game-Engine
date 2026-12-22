@@ -1,4 +1,4 @@
-<strategy defaultGroup="(level_1)" defaultCamera="buildingsfrontCamera">
+<strategy defaultGroup="(run)" defaultCamera="buildingsfrontCamera">
 
     <object>
         <position z="-30"/>
@@ -9,5 +9,5 @@
             <scale x="2" y="2"/>
         </sprite>
     </node>
-  
+
 </strategy>

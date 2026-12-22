@@ -6,6 +6,7 @@
         "data/objects/scripts/state.as",
         "data/objects/scripts/igamestate.as",
         "data/objects/scripts/startupstate.as",
+        "data/objects/scripts/run/game_defs.as",
         "data/objects/scripts/runstate.as",
         "data/objects/scripts/game.as",
         "data/objects/scripts/main.as"
@@ -24,6 +25,10 @@
         "data/objects/scripts/keybindbtn.as"
     ],
     "(run)": [
-        "data/objects/scripts/shared_utilities.as"
+        "data/objects/scripts/shared_utilities.as",
+        "data/objects/scripts/state_defs.as",
+        "data/objects/scripts/run/game_defs.as",
+        "data/objects/scripts/run/levelscripts.as",
+        "data/objects/scripts/run/playership.as"
     ]
 }

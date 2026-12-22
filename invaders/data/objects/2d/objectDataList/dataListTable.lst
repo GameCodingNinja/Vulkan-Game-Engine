@@ -3,9 +3,6 @@
         "data/objects/2d/objectDataList/startupDataList.lst"
     ],
     "(run)": [
-        "data/objects/2d/objectDataList/runData.lst"
-    ],
-    "(level_1)": [
         "data/objects/2d/objectDataList/runSpriteSheetDataList.lst"
     ],
     "(menu)": [
