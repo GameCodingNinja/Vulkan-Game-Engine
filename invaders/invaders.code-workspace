@@ -17,7 +17,7 @@
 			"*.cfg": "json",
 			"*.2dm": "xml",
 			"*.stage": "xml",
-			"climits": "cpp"
+			"*.as": "cpp"
 		}
 	}
 }

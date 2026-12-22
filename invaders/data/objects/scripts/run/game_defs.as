@@ -27,6 +27,7 @@ namespace NGameDefs
 
     // Game events
     const int EGE_BUILDING_DESTROYED = 0x9100;
+    const int EGE_RESTART = 0x9101;
 
     // Node user ids, from the strategies' <node id="">
     const int PLAYER_SHIP_ID = 0;

@@ -94,6 +94,14 @@ final class CRunState : iGameState
     // Was a menu up last frame (to pause and resume the looping sounds)
     bool mMenuWasActive = false;
 
+    // The game over menu's picks: rewards and battle time
+    bool mUnlimitedBoost = false;
+    bool mRapidFire = false;
+    bool mShieldOverdrive = false;
+    bool mShootHeld = false;
+    float mRapidFireTime = 0;
+    float mSlowHealTimer = 0;
+
     //
     //  DESC: Activate the strategies, set up the player ship, and open the
     //        pause menu over it
@@ -153,9 +161,11 @@ final class CRunState : iGameState
         mLowerHudStrategy.update();
         mEnemyStrategy.update();
 
-        // Start paused behind the pause menu. The gameplay starts when it closes.
+        // The modal trees are ready; the level starts behind the game start menu
         MenuMgr.activateTree( "pause_tree" );
-        MenuMgr.transitionMenu( "pause_tree" );
+        MenuMgr.activateTree( "game_start_tree" );
+        MenuMgr.activateTree( "game_over_tree" );
+        MenuMgr.transitionMenu( "game_start_tree" );
         MenuMgr.allow();
 
         // Fade in from the startup screen's black
@@ -293,16 +303,28 @@ final class CRunState : iGameState
 
         if( event.type == NStateDefs::ESE_SHOW_GAME_OVER_MENU )
         {
-            // The game over menu comes in Phase 6; for now, fade out and
-            // bring the player ship back
-            Spawn( "Run_GameOverFade" );
+            MenuMgr.transitionMenu( "game_over_tree" );
+        }
+        else if( event.type == NGameDefs::EGE_RESTART )
+        {
+            // The game over menu's Ok was picked
+            Spawn( "Run_RestartFade" );
         }
         // Gameplay input. Releases are checked even while a menu is up so
         // the ship doesn't keep moving after it closes.
         else if( !mPlayerDead )
         {
+            if( ActionMgr.wasAction( event, mShootId, EAP_UP ) )
+                mShootHeld = false;
+
             if( ActionMgr.wasAction( event, mShootId, EAP_DOWN ) && !MenuMgr.isActive() )
+            {
                 FirePlayerShot();
+
+                // Rapid fire keeps firing while the button is held (see update())
+                mShootHeld = true;
+                mRapidFireTime = 150;
+            }
 
             if( ActionMgr.wasAction( event, mBoostId, EAP_UP ) )
                 HandleBoostRelease();
@@ -519,6 +541,30 @@ final class CRunState : iGameState
             HandleTrain();
 
             mRamTimer -= HighResTimer.getElapsedTime();
+
+            // Rapid Fire: keep firing while the button is held
+            if( mRapidFire && mShootHeld && mShipSprite.isCollisionEnabled() )
+            {
+                mRapidFireTime -= HighResTimer.getElapsedTime();
+                if( mRapidFireTime <= 0 )
+                {
+                    mRapidFireTime = 150;
+                    FirePlayerShot();
+                }
+            }
+
+            // Slow Heal Over Time: a small heal every 2 seconds
+            if( mSlowHealTimer > 0 )
+            {
+                mSlowHealTimer -= HighResTimer.getElapsedTime();
+                if( mSlowHealTimer <= 0 )
+                {
+                    mSlowHealTimer = 2000;
+
+                    if( mHealthBar.isVisible() && !IsBarMax( mHealthBar ) )
+                        mHealthBar.incProgressBarValue( 1.5 );
+                }
+            }
         }
     }
 
@@ -536,7 +582,7 @@ final class CRunState : iGameState
         const float easingVal = (mEasingX.getValue() + mCameraEasingX.getValue()) * HighResTimer.getTimeScale();
 
         // Boost bar: drain while boosting, recharge while the button is up
-        if( (mBoostSpeed == NGameDefs::PLAYER_SHIP_BOOST_SPEED) && !IsBarMin( mBoostBar ) )
+        if( !mUnlimitedBoost && (mBoostSpeed == NGameDefs::PLAYER_SHIP_BOOST_SPEED) && !IsBarMin( mBoostBar ) )
         {
             mBoostBar.incProgressBarValue( -elapsed );
 
@@ -565,13 +611,13 @@ final class CRunState : iGameState
 
             if( IsBarMin( mShieldBar ) )
             {
-                mWaitForFullShield = true;
+                mWaitForFullShield = !mShieldOverdrive;
                 SetShield( false );
             }
         }
         else if( !mShieldButtonDown )
         {
-            mShieldBar.incProgressBarValue( elapsed * NGameDefs::SHIELD_RECHARGE_SPEED );
+            mShieldBar.incProgressBarValue( elapsed * NGameDefs::SHIELD_RECHARGE_SPEED * (mShieldOverdrive ? 1.5 : 1) );
 
             if( IsBarMax( mShieldBar ) )
             {
@@ -892,8 +938,11 @@ final class CRunState : iGameState
     //
     void ResetPlayer()
     {
+        mHealthBar.setProgressBarMaxValue( NGameDefs::PLAYER_HEALTH_MAX );
         mHealthBar.setProgressBarValue( NGameDefs::PLAYER_HEALTH_MAX );
+        mBoostBar.setProgressBarMaxValue( NGameDefs::PLAYER_BOOST_MAX );
         mBoostBar.setProgressBarValue( NGameDefs::PLAYER_BOOST_MAX );
+        mShieldBar.setProgressBarMaxValue( NGameDefs::PLAYER_SHIELD_MAX );
         mShieldBar.setProgressBarValue( NGameDefs::PLAYER_SHIELD_MAX );
 
         mShipObject.setRot();
@@ -916,6 +965,123 @@ final class CRunState : iGameState
 
         mPlayerDead = false;
         mRamTimer = 0;
+    }
+
+    //
+    //  DESC: Restart the level after the game over menu's Ok: close the
+    //        menu, reset the player and HUD, apply the menu's picks, and
+    //        open the game start menu for the new run
+    //
+    void RestartGame()
+    {
+        MenuMgr.transitionMenu( "game_over_tree" );
+
+        ResetPlayer();
+
+        mHudProgressBar.setProgressBarMaxValue( 10 );
+        mHudProgressBar.setProgressBarValue( 0 );
+        mPlayerLevel = 1;
+        mHudLevelFont.createFontString( "Level 1" );
+
+        mShootHeld = false;
+        mRapidFireTime = 0;
+        mSlowHealTimer = 0;
+
+        ApplyRewards();
+        ApplyBattleTime();
+
+        MenuMgr.transitionMenu( "game_start_tree" );
+    }
+
+    //
+    //  DESC: Apply the game over menu's feature pick
+    //
+    void ApplyRewards()
+    {
+        const int featureIndex = MenuMgr.getMenu( "game_over_menu" ).getControl( "feature_btn_lst" ).getActiveIndex();
+
+        mUnlimitedBoost = false;
+        mRapidFire = false;
+        mShieldOverdrive = false;
+
+        if( featureIndex == 1 )
+        {
+            mUnlimitedBoost = true;
+        }
+        else if( featureIndex == 2 )
+        {
+            mHealthBar.setProgressBarMaxValue( NGameDefs::PLAYER_HEALTH_MAX * 2 );
+            mHealthBar.setProgressBarValue( NGameDefs::PLAYER_HEALTH_MAX * 2 );
+        }
+        else if( featureIndex == 3 )
+        {
+            mSlowHealTimer = 2000;
+        }
+        else if( featureIndex == 4 )
+        {
+            mRapidFire = true;
+        }
+        else if( featureIndex == 5 )
+        {
+            mShieldOverdrive = true;
+            mShieldBar.setProgressBarMaxValue( NGameDefs::PLAYER_SHIELD_MAX * 1.5 );
+            mShieldBar.setProgressBarValue( NGameDefs::PLAYER_SHIELD_MAX * 1.5 );
+        }
+    }
+
+    //
+    //  DESC: Set the battle time (day, night, dawn): every world sprite's
+    //        frame variant, and the HUD colors
+    //
+    void ApplyBattleTime()
+    {
+        const int index = MenuMgr.getMenu( "game_over_menu" ).getControl( "battle_time_btn_lst" ).getActiveIndex();
+
+        SetStrategyFrame( StrategyMgr.getStrategy( "_background_" ), index );
+        SetStrategyFrame( StrategyMgr.getStrategy( "_buildingsback_" ), index );
+        SetStrategyFrame( StrategyMgr.getStrategy( "_buildingsfront_" ), index );
+        SetStrategyFrame( StrategyMgr.getStrategy( "_buildings_" ), index );
+        SetStrategyFrame( StrategyMgr.getStrategy( "_forground_" ), index );
+        SetStrategyFrame( StrategyMgr.getStrategy( "_train_" ), index );
+
+        CColor bkColor( 0, 150, 255, 1 );
+        CColor frameColor( 48, 97, 153, 1 );
+
+        if( index == 1 )
+        {
+            bkColor = CColor( 114, 114, 216, 1 );
+            frameColor = CColor( 56, 56, 108, 1 );
+        }
+        else if( index == 2 )
+        {
+            bkColor = CColor( 255, 190, 163, 1 );
+            frameColor = CColor( 125, 83, 94, 1 );
+        }
+
+        mLowerHudStrategy.getNode( "hud_background" ).getSprite().setColor( bkColor );
+        mLowerHudStrategy.getNode( "hud_frame" ).getSprite().setColor( frameColor );
+        mUpperHudStrategy.getNode( "hud_screen_frame" ).getSprite().setColor( frameColor );
+        mUpperHudStrategy.getNode( "level_background" ).getSprite().setColor( bkColor );
+        mUpperHudStrategy.getNode( "level_frame" ).getSprite().setColor( frameColor );
+        mHudLevelFont.setColor( frameColor );
+    }
+
+    //
+    //  DESC: Set every sprite of a strategy to a frame variant
+    //
+    void SetStrategyFrame( CStrategy @strategy, int frame )
+    {
+        for( uint i = 0; i < strategy.getActiveCount(); ++i )
+        {
+            CNode @node = strategy.getActiveNode( i );
+
+            if( node.getType() == ENodeType::SPRITE )
+            {
+                CSprite @sprite = node.getSprite();
+                if( frame < int(sprite.getFrameCount()) )
+                    sprite.setFrame( uint(frame) );
+            }
+        }
     }
 
     //
@@ -989,10 +1155,9 @@ void Run_CollisionCallback( CSprite &spriteA, CSprite &spriteB )
 }
 
 //
-//  DESC: Fade out after the player dies, bring the ship back, and fade in
-//  NOTE: A placeholder until the game over menu comes in Phase 6
+//  DESC: Fade out after a restart is picked, reset the level, and fade in
 //
-void Run_GameOverFade()
+void Run_RestartFade()
 {
     CVisual visual;
 
@@ -1000,7 +1165,7 @@ void Run_GameOverFade()
     NVisualUtils::ColorTo( 500, black, visual );
 
     if( gRunState !is null )
-        gRunState.ResetPlayer();
+        gRunState.RestartGame();
 
     Hold( 250 );
 
