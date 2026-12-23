@@ -36,6 +36,8 @@ namespace NGameDefs
     const int EGE_BUILDING_SAVED = 0x9103;
     const int EGE_HEALTH_SPAWNED = 0x9104;
     const int EGE_PEST_KILLED = 0x9105;
+    const int EGE_BOSS_DEFEATED = 0x9106;
+    const int EGE_BOSS_VULNERABLE = 0x9107;
 
     // Speeds are in pixels per this unit per second
     const float PIXEL_PER_SEC_100 = 100;
@@ -281,6 +283,58 @@ namespace NGameDefs
     const int PEST_LEVEL_THRESHOLD = 2;
     const int PEST_SPAWN_TIME_MAX = 50000;
     const int PEST_SPAWN_TIME_MIN = 20000;
+
+
+    // Boss00, from the JavaScript game
+    const int BOSS00_BEAM_GROW_SEC = 1;
+    const float BOSS00_BEAM_RETRACT_SEC = 0.4;
+    const int BOSS00_BEAM_WIDTH = 33;
+    const int BOSS00_BRAKE_START_DIST = 640;
+    const float BOSS00_CAMERA_EASING_RAMP_SEC = 0.5;
+    const int BOSS00_CAMERA_EASING_SPEED = 25;
+    const float BOSS00_CHARGE_CHANCE = 0.5;
+    const int BOSS00_DEATH_BURST_INTERVAL = 100;
+    const int BOSS00_DEATH_BURSTS = 10;
+    const int BOSS00_DEATH_BURST_SCALE_MAX = 4;
+    const int BOSS00_DEATH_BURST_SCALE_MIN = 2;
+    const int BOSS00_DEATH_BURST_SPREAD_X = 260;
+    const int BOSS00_DEATH_BURST_SPREAD_Y = 150;
+    const int BOSS00_DESCEND_PIXELS_PER_SEC = 300;
+    const int BOSS00_DESTROY_TIME = 7000;
+    const int BOSS00_FIRE_INTERVAL = 2000;
+    const int BOSS00_FIRE_INTERVAL_STEP = 250;
+    const int BOSS00_HEALTH_MAX = 5;
+    const int BOSS00_HIT_BAR_MAX = 20;
+    const float BOSS00_LOCK_BRAKE_SEC = 0.4;
+    const int BOSS00_MIN_TARGET_DIST = 3000;
+    const int BOSS00_MISSILE_ANIM_MS = 80;
+    const int BOSS00_MISSILE_DAMAGE = 20;
+    const int BOSS00_MISSILE_LAUNCH_TIME = 250;
+    const int BOSS00_MISSILE_LIFETIME = 6000;
+    const int BOSS00_MISSILE_LOCK_ALIGN = 10;
+    const int BOSS00_MISSILE_LOCK_DIST = 200;
+    const int BOSS00_MISSILE_LOOP_TURN_RATE = 120;
+    const int BOSS00_MISSILE_SPAWN_OFFSET_X = 30;
+    const float BOSS00_MISSILE_SPEED = 0.3;
+    const int BOSS00_MISSILE_TURN_RATE = 180;
+    const int BOSS00_MOVE_PIXELS_PER_SEC = 1300;
+    const int BOSS00_RAM_DAMAGE = 15;
+    const int BOSS00_RESTING_Y = 55;
+    const int BOSS00_SCREEN_LOCK_EDGE = 60;
+    const int BOSS00_SCREEN_LOCK_INSET = 260;
+    const int BOSS00_SHAKE_AMP_END = 7;
+    const int BOSS00_SHAKE_AMP_START = 2;
+    const int BOSS00_SHAKE_DELAY = 1000;
+    const int BOSS00_SHAKE_INTERVAL_END = 15;
+    const int BOSS00_SHAKE_INTERVAL_START = 80;
+    const int BOSS00_SHIP_HIT_VALUE = 10;
+    const int BOSS00_SHIP_ID = -20;
+    const int BOSS00_SHOT_ID = -21;
+    const float BOSS00_SPOT_CHANCE = 0.5;
+    const int BOSS00_SPOT_CLEAR_DIST = 150;
+    const int BOSS00_SPOT_FEW_BUILDINGS = 4;
+    const int BOSS00_SPOT_TRIES = 20;
+    const int BOSS00_WRECK00_SPAWN_SLOWDOWN = 4;
 
 
     // Node user ids, from the strategies' <node id="">

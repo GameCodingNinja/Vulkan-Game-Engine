@@ -101,7 +101,8 @@ void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shi
             yPos += (shipPos.y - projectileSprite.getPos().y) * 0.6;
         }
         else if( (projectileSprite.getNode().getId() == NGameDefs::MINI_BOSS_00_SHIP_ID) ||
-                 (projectileSprite.getNode().getId() == NGameDefs::MINI_BOSS_01_SHIP_ID) )
+                 (projectileSprite.getNode().getId() == NGameDefs::MINI_BOSS_01_SHIP_ID) ||
+                 (projectileSprite.getNode().getId() == NGameDefs::BOSS00_SHIP_ID) )
         {
             // Center the explosion on the ship, then shift it a little toward
             // the enemy, the side of the collision (X and Y separately)

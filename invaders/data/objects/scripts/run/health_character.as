@@ -60,19 +60,7 @@ void HealthCharacter_Hit( CSprite &sprite, CSprite &projectileSprite )
 //
 bool IsBuildingFree( CNode @building )
 {
-    if( gAIData.enemyStrategy is null )
-        return true;
-
-    for( uint i = 0; i < gAIData.enemyStrategy.getActiveCount(); ++i )
-    {
-        CSprite @other = gAIData.enemyStrategy.getActiveNode( i ).getSprite();
-        CWreck00Data @otherData = (other !is null) ? WreckData( other ) : null;
-
-        if( (otherData !is null) && (otherData.building is building) )
-            return false;
-    }
-
-    return true;
+    return !IsBuildingTargeted( building );
 }
 
 //

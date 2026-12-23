@@ -211,6 +211,7 @@ void Run_RegisterAndLoadAI()
     MiniBoss01_RegisterAI();
     Pest00_RegisterAI();
     Pest01_RegisterAI();
+    Boss00_RegisterAI();
 
     // The run state in (main) calls this at restart, before the strategies
     // reload: a separate script group can't call it directly
@@ -228,6 +229,7 @@ void Run_ClearRunAI()
     ClearMiniBossData();
     ClearPest00Data();
     ClearPest01Data();
+    ClearBossData();
     AIMgr.clearGroups();
     ClearAIData();
 }

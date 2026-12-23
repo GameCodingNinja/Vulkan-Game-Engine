@@ -467,17 +467,8 @@ class AI_Wreck00_Roam
                     const int index = RandomInt( 0, int(gAIData.buildings.length()) - 1 );
                     CNode @targetBuilding = gAIData.buildings[index];
 
-                    bool freeBuildingFound = true;
-                    for( uint i = 0; i < gAIData.enemyStrategy.getActiveCount(); ++i )
-                    {
-                        CSprite @other = gAIData.enemyStrategy.getActiveNode( i ).getSprite();
-                        CWreck00Data @otherData = (other !is null) ? WreckData( other ) : null;
-                        if( (otherData !is null) && (otherData.building is targetBuilding) )
-                        {
-                            freeBuildingFound = false;
-                            break;
-                        }
-                    }
+                    // Free unless another enemy (a wreck or the boss) targets it
+                    const bool freeBuildingFound = !IsBuildingTargeted( targetBuilding );
 
                     if( freeBuildingFound && (mNode.group !is null) && mNode.group.canLock() && (RandomArbitrary( 0, 1 ) < NGameDefs::WRECK00_LOCK_CHANCE) )
                     {

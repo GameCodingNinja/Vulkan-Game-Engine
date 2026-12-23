@@ -43,11 +43,10 @@ remove browser-only platform code.
 - This workspace is the Invaders port: the `scriptGameTemplate` host, the
   `(main)`, `(menu)`, and `(run)` script groups, a startup load thread, the
   Invaders menus, and the level (run) state with its player ship, HUD,
-  radar, wreck00 enemies, and mini-bosses. The template 3D test scene is
-  gone.
-- Progress: Phases 1 to 7 are complete and committed. Phase 8
-  (mini-bosses) is implemented and uncommitted. The boss battle
-  transition (Phase 10) and the full test matrix remain.
+  radar, wreck00 enemies, mini-bosses, pests, and the boss. The template
+  3D test scene is gone.
+- Progress: Phases 1 to 9 are complete and committed. Phase 10 (the boss
+  battle) is implemented and uncommitted. The full test matrix remains.
   - Done in Phase 7: AI script registration and tree loading at level
     start (`Run_RegisterAndLoadAI` in the `(run)` group), the shared AI
     data, the wreck00 head/group/leaves (descend, roam, shoot, lock onto a
@@ -74,6 +73,24 @@ remove browser-only platform code.
     running while a mini-boss dies, so it keeps flying in X as in JS.
     The enemy and enemy shot templates now live in the JS-named
     enemy.strategy and enemyshot.strategy.
+  - Done in Phase 9: pest00 (roam away from the player, charge in, spin
+    attack flinging a ring of homing missiles, flee weaving and dodging
+    shots) and pest01, the swarm (a flocking group that wanders, scatters
+    and regroups when disturbed, then hunts in attack runs, its members
+    shooting in view), their hit/die scripts, missiles and bolts, the
+    shared Pest spawn timer with type rotation, the level threshold, ram
+    and shot damage, HUD scoring, and the swarm spawn from the run state.
+    The shared AI code is now split by area (pest_shared,
+    miniboss_shared, enemy_shared, health_character), and each enemy's AI
+    registers from its own file.
+  - Done in Phase 10: boss00 (descend onto a far building, fast travel to
+    the next with random charges toward the player, the beam attack that
+    grows, destroys and retracts, the attack interruptible by emptying the
+    hit bar, holding over empty spots, and missiles), its health and hit
+    bars, the death bursts and drop, the boss music playlists, the boss
+    battle spawn after both mini-bosses, the screen lock and brake with
+    the faster camera easing and input guards, ram and missile damage, and
+    the wreck/pest spawn changes during the battle.
   - Left: the full test matrix.
   - Resolved: the player ship's collision polygon does follow the ship.
     The repro (ship moved 5 px a frame, printing its pos, transPos, the
@@ -124,6 +141,17 @@ remove browser-only platform code.
     until the end of the die script. The Phase 6 menus also gained modal
     menu support after their phase (`d0a284c`): the start and game over
     menus ignore the user's Escape, Toggle, and Back actions while idle.
+    From the pest work: a swarm member's death now frees its group slot
+    (the group kept handles to freed sprites), the swarm spawn fills the
+    AI data if no enemy AI has run yet, the pest templates use their own
+    hit scripts (the wreck one counted three hits on a one-hit swarm
+    member), and the explosion positioning for pest00 and mini-boss hits
+    was missing from the JS branches. From the boss work: the boss health
+    and hit bars were defined inline in the strategy, but this engine
+    reads a progress bar's sprites from its .ctrl file, so two .ctrl files
+    were added; a CEasing can't be passed to a helper by reference (&in
+    copies it and &inout isn't allowed for value types), so the beam
+    stepping is inline; and the math add-on has no round().
 - The JavaScript invaders game has 287 data files, about 11,800 lines of gameplay,
   AI, and menu scripts, a packed level sprite sheet, 6 AI behavior trees, 5 music
   tracks, 3 enemy sound groups, and 3 menu trees (start, pause, game over).

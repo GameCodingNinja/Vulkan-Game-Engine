@@ -87,9 +87,11 @@ void CUIControl::loadFromXML( const XMLNode & xmlNode )
     for( int i = 0; i < stringListNode.nChildNode( "string" ); ++i )
         m_stringVec.push_back( stringListNode.getChildNode( "string", i ).getAttribute( "text" ) );
 
-    // Load the .ctrl file's sprites
+    // Load the .ctrl file's sprites, or the ones written inline in the node
     if( !m_ctrlFile.empty() )
         loadControlFromXML( NParseHelper::openFile( m_ctrlFile.c_str(), "UIControl" ) );
+    else if( !xmlNode.getChildNode( "spriteList" ).isEmpty() )
+        loadControlFromXML( xmlNode );
 
     // Set the default state
     if( xmlNode.isAttributeSet( "defaultState" ) )

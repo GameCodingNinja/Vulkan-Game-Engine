@@ -27,12 +27,13 @@ Decisions:
   signatures follow existing engine conventions and are reviewed in each library
   phase before game code depends on them.
 
-Progress: Phases 1 to 7 are committed. Phase 8 (mini-bosses) is implemented:
-mini_boss_00 descends, flies across the map dropping mines in the player's path,
-and falls in a burst of explosions when killed; mini_boss_01 descends to the
-player's height and chases across the map. Both keep flying while they die, as in
-the JavaScript game, and their hit counts, spawn timing, damage and loop sounds
-are ported.
+Progress: Phases 1 to 9 are committed. Phase 10 (the boss battle) is implemented:
+after both mini-bosses, boss00 appears with its own music, descends onto a far
+building, attacks it with a beam the player can interrupt by emptying the hit bar,
+then flies on to the next one (or holds over an empty spot), firing homing
+missiles the whole time. Its health and hit bars, death bursts, the boss screen
+lock and brake, and the spawn changes for wrecks and pests during the battle are
+ported.
 
 Play testing between phases found and fixed bugs, each checked against the
 JavaScript game: wreck shots and rams now damage the player and the wreck, a
@@ -41,9 +42,11 @@ bars no longer overcharge, a one-button menu reactivates on a direction press,
 enemies draw across the wrap point, the health bar hides again at full health,
 and a restart clears the AI state and reloads the five level strategies. The
 enemy and enemy shot data now use the JavaScript file names (enemy.strategy,
-enemyshot.strategy).
+enemyshot.strategy). In the pest work, a dying swarm member frees its group slot,
+the swarm spawn fills the AI data if needed, the pests use their own hit scripts,
+and the explosion positioning for pest00 and mini-boss hits follows the JS.
 
-Remaining: the boss battle and the full test matrix.
+Remaining: the full test matrix.
 
 Phases:
 1. Engine script API for dynamic gameplay: bind dynamic script preparation using

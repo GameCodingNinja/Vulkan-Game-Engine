@@ -48,6 +48,8 @@
         "data/objects/scripts/run/pest00.as",
         "data/objects/scripts/run/pest01_ai.as",
         "data/objects/scripts/run/pest01_leaves.as",
-        "data/objects/scripts/run/pest01.as"
+        "data/objects/scripts/run/pest01.as",
+        "data/objects/scripts/run/boss00_ai.as",
+        "data/objects/scripts/run/boss00.as"
     ]
 }

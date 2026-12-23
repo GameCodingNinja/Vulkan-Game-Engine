@@ -15,6 +15,9 @@ const int MOVE_DOWN = 3;
 const float CAMERA_EASING_SPEED = 10;
 const float CAMERA_EASING_DIVISOR = 4;
 
+// Play test aid: skip straight to the boss battle (set false for the normal game)
+const bool DEBUG_SKIP_TO_BOSS = true;
+
 // The game's collision signal callback needs the state
 CRunState @gRunState = null;
 
@@ -117,6 +120,17 @@ final class CRunState : iGameState
     string mLastPestType;
     int mPestStreakCount = 0;
     bool mSwarmActive = false;
+
+    // Boss battle: the boss out, its mirrored vulnerable state (it's set in
+    // the (run) scripts), the screen lock and brake. Its ram cooldown is the
+    // shared mBossRamTimer above.
+    CSprite @mBossSprite = null;
+    bool mBossBattleActive = false;
+    bool mBossVulnerable = false;
+    bool mBossScreenLock = false;
+    bool mBossBrake = false;
+    bool mBossBrakeDone = false;
+    int mWreck00BossSpawnTick = 0;
 
     // The health character's spawn timer (enabled from level 3)
     float mHealthSpawnTimer = 0;
@@ -270,6 +284,15 @@ final class CRunState : iGameState
         mPestStreakCount = 0;
         mSwarmActive = false;
 
+        @mBossSprite = null;
+        mBossBattleActive = false;
+        mBossVulnerable = false;
+        mBossScreenLock = false;
+        mBossBrake = false;
+        mBossBrakeDone = false;
+        mBossRamTimer = 0;
+        mWreck00BossSpawnTick = 0;
+
         mHealthSpawnTimer = 0;
         mHealthSpawnTimerEnabled = false;
 
@@ -296,6 +319,16 @@ final class CRunState : iGameState
 
         // The game start menu is up, so the first update doesn't crossfade
         mMenuWasActive = true;
+
+        // Play test aid: the boss spawns right away, on every run
+        if( DEBUG_SKIP_TO_BOSS )
+        {
+            mAllowMiniBoss = true;
+            mFoughtMiniBoss00 = true;
+            mFoughtMiniBoss01 = true;
+            mMiniBossSpawnTimer = 1000;
+            mMiniBossSpawnTimerEnabled = true;
+        }
     }
 
     //
@@ -531,6 +564,22 @@ final class CRunState : iGameState
             // The next Pest's spawn timer starts when one dies
             mPestSpawnTimer = RandomArbitrary( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX );
         }
+        else if( event.type == NGameDefs::EGE_BOSS_DEFEATED )
+        {
+            EndBossMusic();
+            @mBossSprite = null;
+
+            // Mini-boss spawns come back; both have to be fought again
+            mMiniBossSpawnTimer = mMiniBossSpawnInterval;
+            mMiniBossSpawnTimerEnabled = true;
+            mFoughtMiniBoss00 = false;
+            mFoughtMiniBoss01 = false;
+        }
+        else if( event.type == NGameDefs::EGE_BOSS_VULNERABLE )
+        {
+            // The boss scripts set it; the screen lock reads it
+            mBossVulnerable = (event.getCode() != 0);
+        }
         else if( event.type == NStateDefs::ESE_SHOW_GAME_OVER_MENU )
         {
             // Discard the rest of the frame's events (another building could
@@ -550,6 +599,9 @@ final class CRunState : iGameState
 
             if( SoundMgr.isPlaying( "(run)", "mini_boss_01_loop_sound" ) )
                 SoundMgr.fadeTo( "(run)", "mini_boss_01_loop_sound", 0.0, 2000, NDefs::ESND_FADE_STOP );
+
+            if( SoundMgr.isPlaying( "(run)", "boss_alarm" ) )
+                SoundMgr.fadeTo( "(run)", "boss_alarm", 0.0, 2000, NDefs::ESND_FADE_STOP );
         }
         else if( event.type == NGameDefs::EGE_RESTART )
         {
@@ -583,7 +635,7 @@ final class CRunState : iGameState
 
             HandleShipMovement( event );
 
-            if( ActionMgr.wasAction( event, mBoostId, EAP_DOWN ) && !MenuMgr.isActive() )
+            if( ActionMgr.wasAction( event, mBoostId, EAP_DOWN ) && !MenuMgr.isActive() && !mBossBrake )
             {
                 mBoostButtonDown = true;
                 HandleBoostActivation();
@@ -658,11 +710,15 @@ final class CRunState : iGameState
                         mFireTailPaused = false;
                         SoundMgr.resume( "(run)", "player_thrust" );
 
-                        EaseToCruiseSpeed();
+                        // Ignored during the boss slow-down (applied when it ends)
+                        if( !mBossBrake )
+                        {
+                            EaseToCruiseSpeed();
 
-                        // Don't ease the camera any more in this direction past a point
-                        if( (i == MOVE_LEFT) ? (dir > -NGameDefs::CAMERA_EASING_OFFSET) : (dir < NGameDefs::CAMERA_EASING_OFFSET) )
-                            StartCameraEasing( i );
+                            // Don't ease the camera any more in this direction past a point
+                            if( (i == MOVE_LEFT) ? (dir > -NGameDefs::CAMERA_EASING_OFFSET) : (dir < NGameDefs::CAMERA_EASING_OFFSET) )
+                                StartCameraEasing( i );
+                        }
                     }
                     else
                     {
@@ -670,12 +726,16 @@ final class CRunState : iGameState
                         mFireTailPaused = true;
                         SoundMgr.pause( "(run)", "player_thrust" );
 
-                        mEasingX.init( mEasingX.getValue(), 0, 3, NEasing::linear );
-                        mCameraEasingX.init( mCameraEasingX.getValue(), 0, 1, NEasing::linear );
-                        mBoostSpeed = 0;
+                        // Ignored during the boss slow-down (applied when it ends)
+                        if( !mBossBrake )
+                        {
+                            mEasingX.init( mEasingX.getValue(), 0, 3, NEasing::linear );
+                            mCameraEasingX.init( mCameraEasingX.getValue(), 0, 1, NEasing::linear );
+                            mBoostSpeed = 0;
+                        }
                     }
 
-                    if( mBoostButtonDown )
+                    if( mBoostButtonDown && !mBossBrake )
                         HandleBoostActivation();
                 }
                 else
@@ -708,8 +768,27 @@ final class CRunState : iGameState
     //
     void StartCameraEasing( int moveDir )
     {
+        bool fastCameraEasing = false;
+
+        // During the boss battle, ease faster toward the boss so the ship is
+        // at its normal position by the time the boss is in view
+        if( mBossBattleActive && (mBossSprite !is null) )
+        {
+            CCamera @buildingsCamera = CameraMgr.get( "buildingsCamera" );
+            CCamera @levelCamera = CameraMgr.get( "levelCamera" );
+
+            float bossDeltaX = (mBossSprite.getPos().x + buildingsCamera.getPos().x) -
+                (mShipSprite.getPos().x + levelCamera.getPos().x);
+            bossDeltaX = WrapDelta( bossDeltaX, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+
+            fastCameraEasing = ((moveDir == MOVE_RIGHT) == (bossDeltaX > 0));
+        }
+
+        const float cameraEasingSpeed = fastCameraEasing ? NGameDefs::BOSS00_CAMERA_EASING_SPEED : CAMERA_EASING_SPEED;
+
         mCameraEasingX.init( mCameraEasingX.getValue(),
-            (moveDir == MOVE_LEFT) ? -CAMERA_EASING_SPEED : CAMERA_EASING_SPEED, 1, NEasing::linear );
+            (moveDir == MOVE_LEFT) ? -cameraEasingSpeed : cameraEasingSpeed,
+            fastCameraEasing ? NGameDefs::BOSS00_CAMERA_EASING_RAMP_SEC : 1, NEasing::linear );
     }
 
     //
@@ -813,9 +892,9 @@ final class CRunState : iGameState
                     Spawn( "Run_TrySpawnHealthCharacter", "(run)" );
             }
 
-            // Change the music every 5 minutes
+            // Change the music every 5 minutes (not during the boss battle)
             mMusicTimer -= HighResTimer.getElapsedTime();
-            if( mMusicTimer <= 0 )
+            if( (mMusicTimer <= 0) && !mBossBattleActive )
             {
                 mMusicTimer = 300000;
                 mMusicCounter = (mMusicCounter + 1) % int(mMusicAry.length());
@@ -865,7 +944,7 @@ final class CRunState : iGameState
         mEasingY.execute();
         mCameraEasingX.execute();
 
-        const float easingVal = (mEasingX.getValue() + mCameraEasingX.getValue()) * HighResTimer.getTimeScale();
+        float easingVal = (mEasingX.getValue() + mCameraEasingX.getValue()) * HighResTimer.getTimeScale();
 
         // Boost bar: drain while boosting, recharge while the button is up.
         // Stop at full, as the JavaScript game's EAP_IDLE press state does.
@@ -918,6 +997,11 @@ final class CRunState : iGameState
                 mFireTailSprite.setFrame( uint(mFireTailFrame) );
             }
         }
+
+        // Boss battle: lock the screen while the boss is in view (only the
+        // player ship moves)
+        if( HandleBossScreenLock() )
+            easingVal = 0;
 
         // Move the cameras with the ship
         CCamera @levelCamera = CameraMgr.get( "levelCamera" );
@@ -986,6 +1070,18 @@ final class CRunState : iGameState
         const float timeScale = HighResTimer.getTimeScale();
         mShipSprite.incPos( mEasingX.getValue() * timeScale, mEasingY.getValue() * timeScale );
 
+        // Screen locked for the boss: keep the ship on the screen
+        if( mBossScreenLock )
+        {
+            const float shipScreenX = mShipSprite.getPos().x + levelCamera.getPos().x;
+            const float shipLimitX = halfSize.w - NGameDefs::BOSS00_SCREEN_LOCK_EDGE;
+
+            if( shipScreenX > shipLimitX )
+                mShipSprite.incPos( shipLimitX - shipScreenX );
+            else if( shipScreenX < -shipLimitX )
+                mShipSprite.incPos( -shipLimitX - shipScreenX );
+        }
+
         // Loop the player strategy and the level camera
         if( mShipSprite.getPos().x < -NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
         {
@@ -1031,9 +1127,9 @@ final class CRunState : iGameState
             {
                 mPestSpawnTimer = RandomArbitrary( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX );
 
-                // None while a mini-boss is out, until the level reaches the
-                // battle spawn level
-                if( ((mPlayerLevel >= NGameDefs::PEST_BATTLE_SPAWN_LEVEL) || !IsMiniBossActive()) &&
+                // None while a mini-boss or the boss is out, until the level
+                // reaches the battle spawn level
+                if( ((mPlayerLevel >= NGameDefs::PEST_BATTLE_SPAWN_LEVEL) || (!mBossBattleActive && !IsMiniBossActive())) &&
                     (CountPests() == 0) )
                 {
                     string pestType = (RandomArbitrary( 0, 1 ) < 0.5) ? "pest01_ship" : "pest00_ship";
@@ -1071,7 +1167,8 @@ final class CRunState : iGameState
         {
             mWreck00SpawnTimer = mWreck00SpawnInterval;
 
-            if( (int(mEnemyStrategy.getActiveCount()) - CountPests()) < mWreck00Max )
+            if( ((int(mEnemyStrategy.getActiveCount()) - CountPests()) < mWreck00Max) &&
+                (!mBossBattleActive || ((++mWreck00BossSpawnTick % int(NGameDefs::BOSS00_WRECK00_SPAWN_SLOWDOWN)) == 0)) )
             {
                 CNode @wreckNode = mEnemyStrategy.create( "wreck00_ship" );
                 if( wreckNode !is null )
@@ -1086,6 +1183,122 @@ final class CRunState : iGameState
                 mWreck00MaxTimer = 20000;
                 mWreck00Max++;
             }
+        }
+    }
+
+    //
+    //  DESC: Boss battle screen lock. Once the boss is in view while it attacks
+    //        a building, the screen stops scrolling and only the player ship
+    //        moves, until the boss stops attacking or flies off. Returns true
+    //        while the screen is locked.
+    //
+    bool HandleBossScreenLock()
+    {
+        CCamera @buildingsCamera = CameraMgr.get( "buildingsCamera" );
+        CCamera @levelCamera = CameraMgr.get( "levelCamera" );
+        const CSize halfSize = Settings.getDeviceSizeHalf();
+
+        if( mBossBattleActive && (mBossSprite !is null) )
+        {
+            // Boss X on the screen (camera pos is the negated world position)
+            float bossScreenX = mBossSprite.getPos().x + buildingsCamera.getPos().x;
+            bossScreenX = WrapDelta( bossScreenX, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+
+            // Coming into view: slow the ship down once, before the lock
+            if( !mBossBrakeDone )
+            {
+                if( mBossVulnerable &&
+                    (abs( bossScreenX ) < NGameDefs::BOSS00_BRAKE_START_DIST) &&
+                    buildingsCamera.inViewY( mBossSprite.getTransPos(), mBossSprite.getNode().getRadius() ) )
+                {
+                    mBossBrakeDone = true;
+                    StartBossBrake( bossScreenX );
+                }
+            }
+            else if( abs( bossScreenX ) > (halfSize.w + NGameDefs::BOSS00_SCREEN_LOCK_INSET) )
+            {
+                mBossBrakeDone = false;
+            }
+
+            // Lock while it's over its building attacking, unlock when it stops
+            if( !mBossScreenLock )
+            {
+                mBossScreenLock = mBossVulnerable &&
+                    (abs( bossScreenX ) < (halfSize.w - NGameDefs::BOSS00_SCREEN_LOCK_INSET)) &&
+                    buildingsCamera.inViewY( mBossSprite.getTransPos(), mBossSprite.getNode().getRadius() );
+            }
+            else if( !mBossVulnerable ||
+                (abs( bossScreenX ) > (halfSize.w + NGameDefs::BOSS00_SCREEN_LOCK_INSET)) )
+            {
+                EndBossScreenLock();
+            }
+        }
+        else
+        {
+            mBossBrakeDone = false;
+
+            if( mBossScreenLock )
+                EndBossScreenLock();
+        }
+
+        // The slow-down finished: give the control back
+        if( mBossBrake && mEasingX.isFinished() )
+        {
+            mBossBrake = false;
+
+            if( mLastMoveAction == EAP_DOWN )
+            {
+                EaseToCruiseSpeed();
+
+                const float dir = -levelCamera.getPos().x - mShipSprite.getPos().x;
+                if( (mLastMoveDirX == MOVE_LEFT) ? (dir > -NGameDefs::CAMERA_EASING_OFFSET) : (dir < NGameDefs::CAMERA_EASING_OFFSET) )
+                    StartCameraEasing( mLastMoveDirX );
+            }
+            else
+            {
+                mCameraEasingX.init( mCameraEasingX.getValue(), 0, 1, NEasing::linear );
+            }
+        }
+
+        return mBossScreenLock;
+    }
+
+    //
+    //  DESC: The boss is coming into view: slow the ship down fast (once) if
+    //        it flies toward the boss
+    //
+    void StartBossBrake( float bossScreenX )
+    {
+        const float shipScreenX = mShipSprite.getPos().x + CameraMgr.get( "levelCamera" ).getPos().x;
+
+        if( (mEasingX.getValue() != 0) && ((mEasingX.getValue() > 0) == (bossScreenX > shipScreenX)) )
+        {
+            mBoostSpeed = 0;
+            mEasingX.init( mEasingX.getValue(), 0, NGameDefs::BOSS00_LOCK_BRAKE_SEC, NEasing::linear );
+            mBossBrake = true;
+        }
+    }
+
+    //
+    //  DESC: End the boss screen lock: drop the facing camera easing it ignored,
+    //        and slide the ship back like a thrust press does if it's moving
+    //
+    void EndBossScreenLock()
+    {
+        mBossScreenLock = false;
+        mCameraEasingX.clear();
+
+        const float shipScreenX = mShipSprite.getPos().x + CameraMgr.get( "levelCamera" ).getPos().x;
+
+        if( (mLastMoveDirX == MOVE_LEFT) && (mEasingX.getValue() < 0) && (shipScreenX < NGameDefs::CAMERA_EASING_OFFSET) )
+        {
+            mMoveDirX = MOVE_LEFT;
+            StartCameraEasing( MOVE_LEFT );
+        }
+        else if( (mLastMoveDirX == MOVE_RIGHT) && (mEasingX.getValue() > 0) && (shipScreenX > -NGameDefs::CAMERA_EASING_OFFSET) )
+        {
+            mMoveDirX = MOVE_RIGHT;
+            StartCameraEasing( MOVE_RIGHT );
         }
     }
 
@@ -1362,6 +1575,14 @@ final class CRunState : iGameState
         // Disabled until it dies (its death resets it)
         mMiniBossSpawnTimerEnabled = false;
 
+        // Once both mini-bosses have been fought, the boss battle takes the
+        // next mini-boss's turn
+        if( mFoughtMiniBoss00 && mFoughtMiniBoss01 )
+        {
+            SpawnBoss();
+            return;
+        }
+
         string miniBossType = "mini_boss_00_ship";
         if( mPlayerLevel >= NGameDefs::MINI_BOSS_00_LEVEL_THRESHOLD )
         {
@@ -1397,6 +1618,38 @@ final class CRunState : iGameState
 
             if( RandInt( 0, 1 ) == 0 )
                 node.getSprite().setRot( 0, 180 );
+        }
+    }
+
+    //
+    //  DESC: Spawn the boss above the screen (its AI moves it over a building
+    //        far from the player and descends) and start the boss music
+    //
+    void SpawnBoss()
+    {
+        CNode @node = mEnemyStrategy.create( "boss00_ship" );
+        if( node !is null )
+        {
+            @mBossSprite = node.getSprite();
+            mBossSprite.setPos( 0, Settings.getDeviceSize().h );
+        }
+
+        mBossBattleActive = true;
+        SoundMgr.play( "(run)", "boss_battle_start" );
+    }
+
+    //
+    //  DESC: The boss is defeated: back to the game music and rotation
+    //
+    void EndBossMusic()
+    {
+        if( mBossBattleActive )
+        {
+            mBossBattleActive = false;
+            SoundMgr.play( "(run)", "boss_battle_end" );
+
+            // Restart the 5 minute rotation so it doesn't swap right after
+            mMusicTimer = 300000;
         }
     }
 
@@ -1516,6 +1769,27 @@ final class CRunState : iGameState
                 spriteA.setCollisionEnable( false );
                 spriteA.prepare( "die", hitShip );
             }
+            // A boss missile hit the ship
+            else if( spriteA.getNode().getId() == NGameDefs::BOSS00_SHOT_ID )
+            {
+                spriteA.setCollisionEnable( false );
+
+                DamagePlayer( NGameDefs::BOSS00_MISSILE_DAMAGE, shieldHit );
+                PlayerHitEffect( spriteA, "player_hit", shieldHit );
+
+                spriteA.prepare( "hit" );
+            }
+            // The boss rammed the ship
+            else if( spriteA.getNode().getId() == NGameDefs::BOSS00_SHIP_ID )
+            {
+                if( mBossRamTimer <= 0 )
+                {
+                    mBossRamTimer = NGameDefs::MINI_BOSS_RAM_COOLDOWN;
+
+                    DamagePlayer( NGameDefs::BOSS00_RAM_DAMAGE, shieldHit );
+                    PlayerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
+                }
+            }
             // The player picked up the health character
             else if( spriteA.getNode().getId() == NGameDefs::HEALTH_CHARACTER )
             {
@@ -1561,6 +1835,13 @@ final class CRunState : iGameState
             spriteB.prepare( "hit", spriteA );
 
             SoundMgr.play( "(run)", "enemy_explosion" );
+        }
+        // A player shot hit the boss
+        else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
+                 (spriteB.getNode().getId() == NGameDefs::BOSS00_SHIP_ID) )
+        {
+            spriteA.setCollisionEnable( false );
+            spriteB.prepare( "hit", spriteA );
         }
         // A player shot hit the health character
         else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
