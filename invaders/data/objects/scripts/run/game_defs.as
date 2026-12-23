@@ -23,7 +23,15 @@ namespace NGameDefs
     const float PLAYER_BOOST_MAX = 3000;
     const float PLAYER_SHIELD_MAX = 1000;
     const float SHIELD_RECHARGE_SPEED = 0.05;
+    const float SHIELD_OVERDRIVE_SCALE = 1.5;
     const float CAMERA_EASING_OFFSET = 350;
+    const int RAPID_FIRE_INTERVAL = 150;
+
+    // Heals and scores
+    const float HEALTH_CHARACTER_HEAL = 30;
+    const int HEALTH_CHAR_THRESHOLD = 3;
+    const float BUILDING_SAVE_HEAL = 10;
+    const int BUILDING_SAVE_BONUS = 2;
 
     // Explosion offsets when something rams the ship
     const float RAM_EXPLODE_SHIFT_X = 16;
@@ -59,6 +67,8 @@ namespace NGameDefs
     const float WRECK00_RAM_COOLDOWN = 500;
 
     // Wreck00
+    const int WRECK00_SHIP_HIT_COUNT = 3;
+    const int WRECK00_SHIP_HIT_VALUE = 1;
     const int MIN_WRECK00 = 6;
     const int MAX_WRECK00 = 30;
     const float WRECK00_HOVER_AMP = 8;

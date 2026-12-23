@@ -27,13 +27,12 @@ Decisions:
   signatures follow existing engine conventions and are reviewed in each library
   phase before game code depends on them.
 
-Progress: Phases 1 to 9 are committed. Phase 10 (the boss battle) is implemented:
-after both mini-bosses, boss00 appears with its own music, descends onto a far
-building, attacks it with a beam the player can interrupt by emptying the hit bar,
-then flies on to the next one (or holds over an empty spot), firing homing
-missiles the whole time. Its health and hit bars, death bursts, the boss screen
-lock and brake, and the spawn changes for wrecks and pests during the battle are
-ported.
+Progress: Phases 1 to 10 are committed. Phase 11 (parity, polish and
+documentation) is in progress: every ported value was compared with the
+JavaScript game, the AGENTS notes were updated, and validation play tests covered
+focus loss, window resize, pause/resume, quit, restart, and the boss behavior
+compared against the JS in headless Chrome. Only the final acceptance play test
+remains.
 
 Play testing between phases found and fixed bugs, each checked against the
 JavaScript game: wreck shots and rams now damage the player and the wreck, a

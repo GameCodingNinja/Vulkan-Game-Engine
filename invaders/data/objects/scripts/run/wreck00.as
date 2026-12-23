@@ -117,7 +117,7 @@ void Wreck00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
     CWreck00Data @data = WreckData( sprite, true );
     data.hitCount++;
 
-    if( (sprite.getCurrentFrame() == 0) || (data.hitCount >= 3) )
+    if( (sprite.getCurrentFrame() == 0) || (data.hitCount >= NGameDefs::WRECK00_SHIP_HIT_COUNT) )
     {
         sprite.setCollisionEnable( false );
         sprite.prepare( "die", projectileSprite );
@@ -135,7 +135,7 @@ void Wreck00Ship_Die( CSprite &sprite, CSprite &projectileSprite )
 
     // Score for the kill: a passive wreck00 (frame 0) is worth 1, an
     // aggressive one 2
-    DispatchEvent( NGameDefs::EGE_ENEMY_KILLED, (sprite.getCurrentFrame() == 0) ? 1 : 2 );
+    DispatchEvent( NGameDefs::EGE_ENEMY_KILLED, NGameDefs::WRECK00_SHIP_HIT_VALUE * ((sprite.getCurrentFrame() == 0) ? 1 : 2) );
 
     // Killed while attacking a building: the save heals the player and scores
     if( (data !is null) && data.shaking && (data.building !is null) )

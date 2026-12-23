@@ -42,8 +42,9 @@ same repository. Data and script groups for the level are named `(run)`.
   (`state.as`, `state_defs.as`), the shared utilities, and
   `run/game_defs.as`. The `(run)` script group holds the level's sprite
   and AI scripts (`run/`): the player ship, shot and explosion, the AI
-  data, the wreck00 and mini-boss AI and scripts, the health character,
-  and the shared utilities. The `(menu)` group holds the menu scripts.
+  data, the wreck00, mini-boss, pest, and boss AI and scripts, the health
+  character, and the shared utilities. The `(menu)` group holds the menu
+  scripts.
   - `main()` makes a `CGame` (`game.as`) and calls `gameLoop()` once a
     frame, with a `Suspend()` between frames. `gameLoop()` changes state,
     calls `PollEvents()`, reads the frame's events with

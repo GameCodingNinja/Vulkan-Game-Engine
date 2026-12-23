@@ -45,8 +45,10 @@ remove browser-only platform code.
   Invaders menus, and the level (run) state with its player ship, HUD,
   radar, wreck00 enemies, mini-bosses, pests, and the boss. The template
   3D test scene is gone.
-- Progress: Phases 1 to 9 are complete and committed. Phase 10 (the boss
-  battle) is implemented and uncommitted. The full test matrix remains.
+- Progress: Phases 1 to 10 are complete and committed. Phase 11 (parity,
+  polish, and documentation) is in progress: the constant audit, the
+  AGENTS notes, and the validation play tests are done. The final
+  acceptance play test remains.
   - Done in Phase 7: AI script registration and tree loading at level
     start (`Run_RegisterAndLoadAI` in the `(run)` group), the shared AI
     data, the wreck00 head/group/leaves (descend, roam, shoot, lock onto a
@@ -91,7 +93,16 @@ remove browser-only platform code.
     battle spawn after both mini-bosses, the screen lock and brake with
     the faster camera easing and input guards, ram and missile damage, and
     the wreck/pest spawn changes during the battle.
-  - Left: the full test matrix.
+  - Done in Phase 11: the constant parity audit (every ported
+    wreck/mini-boss/pest/boss value matches the JS; the remaining
+    hardcoded ones became named constants), the AGENTS notes for the new
+    AI scripts and the script cleanup callback, and validation play tests
+    of focus loss (the pause menu opens), window resize (1280x720 and
+    1000x700, then back), pause/resume, quit, restart, and the boss
+    behavior compared against the JS in headless Chrome (descend,
+    vulnerability window, beam full scale, retract, travel, defeat flags).
+  - Left: the final acceptance play test (Howard), and the MinGW/Proton
+    smoke test if requested.
   - Resolved: the player ship's collision polygon does follow the ship.
     The repro (ship moved 5 px a frame, printing its pos, transPos, the
     collision center, and a transformed polygon point) showed all four

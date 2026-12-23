@@ -537,7 +537,7 @@ final class CRunState : iGameState
             // A wreck00 killed while attacking a building saved it
             if( !IsBarMax( mHealthBar ) )
             {
-                mHealthBar.incProgressBarValue( 10 );
+                mHealthBar.incProgressBarValue( NGameDefs::BUILDING_SAVE_HEAL );
 
                 if( IsBarMax( mHealthBar ) )
                     mHealthBar.setVisible( false );
@@ -545,7 +545,7 @@ final class CRunState : iGameState
                     mHealthBar.setVisible( true );
             }
 
-            UpdateHudProgress( 2 );
+            UpdateHudProgress( NGameDefs::BUILDING_SAVE_BONUS );
         }
         else if( event.type == NGameDefs::EGE_BUILDING_DESTROYED )
         {
@@ -621,7 +621,7 @@ final class CRunState : iGameState
 
                 // Rapid fire keeps firing while the button is held (see update())
                 mShootHeld = true;
-                mRapidFireTime = 150;
+                mRapidFireTime = NGameDefs::RAPID_FIRE_INTERVAL;
             }
 
             if( ActionMgr.wasAction( event, mBoostId, EAP_UP ) )
@@ -907,7 +907,7 @@ final class CRunState : iGameState
                 mRapidFireTime -= HighResTimer.getElapsedTime();
                 if( mRapidFireTime <= 0 )
                 {
-                    mRapidFireTime = 150;
+                    mRapidFireTime = NGameDefs::RAPID_FIRE_INTERVAL;
                     FirePlayerShot();
                 }
             }
@@ -980,7 +980,7 @@ final class CRunState : iGameState
         }
         else if( !mShieldButtonDown && !IsBarMax( mShieldBar ) )
         {
-            mShieldBar.incProgressBarValue( elapsed * NGameDefs::SHIELD_RECHARGE_SPEED * (mShieldOverdrive ? 1.5 : 1) );
+            mShieldBar.incProgressBarValue( elapsed * NGameDefs::SHIELD_RECHARGE_SPEED * (mShieldOverdrive ? NGameDefs::SHIELD_OVERDRIVE_SCALE : 1) );
 
             if( IsBarMax( mShieldBar ) )
                 mShieldBar.setVisible( false );
@@ -1420,7 +1420,7 @@ final class CRunState : iGameState
             SoundMgr.play( "(run)", "level_up" );
 
             // Enable the health character at level 3, as the JavaScript game does
-            if( (mPlayerLevel == 3) && !mHealthSpawnTimerEnabled )
+            if( (mPlayerLevel == NGameDefs::HEALTH_CHAR_THRESHOLD) && !mHealthSpawnTimerEnabled )
             {
                 mHealthSpawnTimer = RandomArbitrary( 20000, 60000 );
                 mHealthSpawnTimerEnabled = true;
@@ -1801,7 +1801,7 @@ final class CRunState : iGameState
 
                 if( !IsBarMax( mHealthBar ) )
                 {
-                    mHealthBar.incProgressBarValue( 30 );
+                    mHealthBar.incProgressBarValue( NGameDefs::HEALTH_CHARACTER_HEAL );
 
                     if( IsBarMax( mHealthBar ) )
                         mHealthBar.setVisible( false );
@@ -2012,8 +2012,8 @@ final class CRunState : iGameState
         else if( featureIndex == 5 )
         {
             mShieldOverdrive = true;
-            mShieldBar.setProgressBarMaxValue( NGameDefs::PLAYER_SHIELD_MAX * 1.5 );
-            mShieldBar.setProgressBarValue( NGameDefs::PLAYER_SHIELD_MAX * 1.5 );
+            mShieldBar.setProgressBarMaxValue( NGameDefs::PLAYER_SHIELD_MAX * NGameDefs::SHIELD_OVERDRIVE_SCALE );
+            mShieldBar.setProgressBarValue( NGameDefs::PLAYER_SHIELD_MAX * NGameDefs::SHIELD_OVERDRIVE_SCALE );
         }
     }
 
