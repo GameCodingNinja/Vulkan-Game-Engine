@@ -121,7 +121,7 @@ class CPest00Node
     //
     void FaceAngle( float angle, float turnRate )
     {
-        float turn = PestNormalizeAngle( angle - data.heading );
+        float turn = NormalizeAngle( angle - data.heading );
         const float maxTurn = turnRate * HighResTimer.getElapsedTime();
 
         if( turn > maxTurn )
@@ -129,7 +129,7 @@ class CPest00Node
         else if( turn < -maxTurn )
             turn = -maxTurn;
 
-        data.heading = PestNormalizeAngle( data.heading + turn );
+        data.heading = NormalizeAngle( data.heading + turn );
     }
 
     //
@@ -140,9 +140,9 @@ class CPest00Node
         const float dv = accel * HighResTimer.getElapsedTime() / 1000;
 
         if( data.speed < target )
-            data.speed = PestMin( data.speed + dv, target );
+            data.speed = MinF( data.speed + dv, target );
         else
-            data.speed = PestMax( data.speed - dv, target );
+            data.speed = MaxF( data.speed - dv, target );
     }
 
     //
@@ -178,19 +178,19 @@ class CPest00Node
         // Every wanted heading comes through here: keep clear of the ship first
         angle = AvoidShip( angle );
 
-        const float reach = PestMax( data.speed * NGameDefs::PEST00_BAND_LOOKAHEAD, 1 );
+        const float reach = MaxF( data.speed * NGameDefs::PEST00_BAND_LOOKAHEAD, 1 );
         float maxSin = (NGameDefs::PEST00_MAX_Y - sprite.getPos().y) / reach;
         float minSin = (NGameDefs::PEST00_MIN_Y - sprite.getPos().y) / reach;
         float sinAngle = sin( angle );
 
         if( sinAngle > maxSin )
-            sinAngle = PestMax( maxSin, -0.5 );
+            sinAngle = MaxF( maxSin, -0.5 );
         else if( sinAngle < minSin )
-            sinAngle = PestMin( minSin, 0.5 );
+            sinAngle = MinF( minSin, 0.5 );
         else
             return angle;
 
-        sinAngle = PestMin( PestMax( sinAngle, -1 ), 1 );
+        sinAngle = MinF( MaxF( sinAngle, -1 ), 1 );
 
         return atan2( sinAngle, ((cos( angle ) < 0) ? -1 : 1) * sqrt( 1 - (sinAngle * sinAngle) ) );
     }
@@ -218,9 +218,9 @@ class CPest00Node
     //
     float Weave( float angle, float amp )
     {
-        data.wavePhase += HighResTimer.getElapsedTime() * (PEST_TWO_PI / NGameDefs::PEST00_WAVE_PERIOD);
-        if( data.wavePhase > PEST_TWO_PI )
-            data.wavePhase -= PEST_TWO_PI;
+        data.wavePhase += HighResTimer.getElapsedTime() * (MATH_TWO_PI / NGameDefs::PEST00_WAVE_PERIOD);
+        if( data.wavePhase > MATH_TWO_PI )
+            data.wavePhase -= MATH_TWO_PI;
 
         return angle + (amp * sin( data.wavePhase ));
     }
@@ -238,8 +238,8 @@ class CPest00Node
     //
     float SpinTargetRate()
     {
-        const float spinRate = NGameDefs::PEST00_SPIN_RATE * PEST_TWO_PI / 1000;
-        const float spinRateMin = NGameDefs::PEST00_SPIN_RATE_MIN * PEST_TWO_PI / 1000;
+        const float spinRate = NGameDefs::PEST00_SPIN_RATE * MATH_TWO_PI / 1000;
+        const float spinRateMin = NGameDefs::PEST00_SPIN_RATE_MIN * MATH_TWO_PI / 1000;
         const int missiles = NGameDefs::PEST00_MISSILES_MAX - data.spinHitCount;
 
         if( missiles > 0 )
@@ -255,16 +255,16 @@ class CPest00Node
     void SpinStep()
     {
         const float spinTarget = SpinTargetRate();
-        const float spinAccel = (NGameDefs::PEST00_SPIN_RATE * PEST_TWO_PI / 1000) / (NGameDefs::PEST00_SPIN_UP_SEC * 1000);
+        const float spinAccel = (NGameDefs::PEST00_SPIN_RATE * MATH_TWO_PI / 1000) / (NGameDefs::PEST00_SPIN_UP_SEC * 1000);
 
         if( data.spinRate < spinTarget )
-            data.spinRate = PestMin( data.spinRate + (spinAccel * HighResTimer.getElapsedTime()), spinTarget );
+            data.spinRate = MinF( data.spinRate + (spinAccel * HighResTimer.getElapsedTime()), spinTarget );
         else
-            data.spinRate = PestMax( data.spinRate - (spinAccel * HighResTimer.getElapsedTime()), spinTarget );
+            data.spinRate = MaxF( data.spinRate - (spinAccel * HighResTimer.getElapsedTime()), spinTarget );
 
         data.spinAngle += data.spinRate * HighResTimer.getElapsedTime();
-        if( data.spinAngle > PEST_TWO_PI )
-            data.spinAngle -= PEST_TWO_PI;
+        if( data.spinAngle > MATH_TWO_PI )
+            data.spinAngle -= MATH_TWO_PI;
     }
 
     //
@@ -289,7 +289,7 @@ class CPest00Node
                 angle = atan2( gAIData.playerShipSprite.getPos().y - sprite.getPos().y, ShipDeltaX() );
             }
 
-            const float step = PEST_TWO_PI / count;
+            const float step = MATH_TWO_PI / count;
 
             for( int i = 0; i < count; ++i )
             {
@@ -314,7 +314,7 @@ class CPest00Node
 
         // The stop point beside the ship, kept in view
         const float limitX = Settings.getDeviceSizeHalf().w - NGameDefs::PEST00_CHARGE_SCREEN_MARGIN;
-        float aimX = PestMin( PestMax( shipScreenX + (data.attackSide * NGameDefs::PEST00_CHARGE_STOP_DIST), -limitX ), limitX );
+        float aimX = MinF( MaxF( shipScreenX + (data.attackSide * NGameDefs::PEST00_CHARGE_STOP_DIST), -limitX ), limitX );
         const float shipY = gAIData.playerShipSprite.getPos().y;
         float aimY = shipY;
 
@@ -326,16 +326,16 @@ class CPest00Node
             aimY += ((NGameDefs::PEST00_MAX_Y - shipY) > (shipY - NGameDefs::PEST00_MIN_Y)) ? offsetY : -offsetY;
         }
 
-        aimY = PestMin( PestMax( aimY, NGameDefs::PEST00_MIN_Y ), NGameDefs::PEST00_MAX_Y );
+        aimY = MinF( MaxF( aimY, NGameDefs::PEST00_MIN_Y ), NGameDefs::PEST00_MAX_Y );
 
         const float dx = WrapDelta( aimX - screenX, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
         const float dy = aimY - sprite.getPos().y;
         distToStop = sqrt( (dx * dx) + (dy * dy) );
 
         // Full speed, then brake to stop at the stop point
-        const float targetSpeed = PestMin( NGameDefs::PEST00_CHARGE_SPEED, sqrt( 2 * NGameDefs::PEST00_CHARGE_BRAKE * distToStop ) );
+        const float targetSpeed = MinF( NGameDefs::PEST00_CHARGE_SPEED, sqrt( 2 * NGameDefs::PEST00_CHARGE_BRAKE * distToStop ) );
 
-        FaceAngle( BandAngle( atan2( dy, dx ) ), PestTurnRate( NGameDefs::PEST00_CHARGE_TURN_RATE ) );
+        FaceAngle( BandAngle( atan2( dy, dx ) ), DegPerSecToRadPerMs( NGameDefs::PEST00_CHARGE_TURN_RATE ) );
         ApproachSpeed( targetSpeed, (targetSpeed < data.speed) ? NGameDefs::PEST00_CHARGE_BRAKE * 2 : NGameDefs::PEST00_CHARGE_ACCEL );
         MoveForward();
     }
@@ -381,8 +381,8 @@ class AI_Pest00_Descend
         data.knockedOut = false;
         data.volleyTime = 0;
         data.attackSide = 0;
-        data.wavePhase = RandomArbitrary( 0, PEST_TWO_PI );
-        data.heading = -(PEST_PI / 2);
+        data.wavePhase = RandomArbitrary( 0, MATH_TWO_PI );
+        data.heading = -(MATH_PI / 2);
         mNode.ApplyRot();
 
         // Away from the player, either side, off the screen
@@ -505,8 +505,8 @@ class AI_Pest00_Roam
         else if( (mState == EAIS_ACTIVE) && (mLoopLeft > 0) )
         {
             // Flying a loop
-            const float turn = PestTurnRate( NGameDefs::PEST00_LOOP_TURN_RATE ) * HighResTimer.getElapsedTime();
-            mNode.data.heading = PestNormalizeAngle( mNode.data.heading + (mLoopDir * turn) );
+            const float turn = DegPerSecToRadPerMs( NGameDefs::PEST00_LOOP_TURN_RATE ) * HighResTimer.getElapsedTime();
+            mNode.data.heading = NormalizeAngle( mNode.data.heading + (mLoopDir * turn) );
             mLoopLeft -= turn;
             mNode.ApproachSpeed( NGameDefs::PEST00_ROAM_SPEED, NGameDefs::PEST00_ROAM_ACCEL );
         }
@@ -531,8 +531,8 @@ class AI_Pest00_Roam
                 wpDY = mWaypointY - sprite.getPos().y;
             }
 
-            mNode.FaceAngle( mNode.BandAngle( mNode.Weave( atan2( wpDY, wpDX ), NGameDefs::PEST00_WAVE_AMP * PEST_DEG_TO_RAD ) ),
-                PestTurnRate( NGameDefs::PEST00_ROAM_TURN_RATE ) );
+            mNode.FaceAngle( mNode.BandAngle( mNode.Weave( atan2( wpDY, wpDX ), NGameDefs::PEST00_WAVE_AMP * MATH_DEG_TO_RAD ) ),
+                DegPerSecToRadPerMs( NGameDefs::PEST00_ROAM_TURN_RATE ) );
             mNode.ApproachSpeed( NGameDefs::PEST00_ROAM_SPEED, NGameDefs::PEST00_ROAM_ACCEL );
 
             // Time for a loop
@@ -540,7 +540,7 @@ class AI_Pest00_Roam
             if( mLoopTime <= 0 )
             {
                 mLoopTime = RandomInt( int(NGameDefs::PEST00_LOOP_TIME_MIN), int(NGameDefs::PEST00_LOOP_TIME_MAX) );
-                mLoopLeft = PEST_TWO_PI;
+                mLoopLeft = MATH_TWO_PI;
                 mLoopDir = ((cos( mNode.data.heading ) >= 0) ? 1 : -1) *
                     ((sprite.getPos().y < ((NGameDefs::PEST00_MIN_Y + NGameDefs::PEST00_MAX_Y) / 2)) ? 1 : -1);
             }
@@ -573,8 +573,8 @@ class AI_Pest00_Roam
             ((vy > 0) && (mNode.sprite.getPos().y > (NGameDefs::PEST00_MAX_Y - 60))) )
             vy = 0;
 
-        mNode.FaceAngle( mNode.BandAngle( mNode.Weave( atan2( vy, (awayX < 0) ? -1 : 1 ), NGameDefs::PEST00_AVOID_WAVE_AMP * PEST_DEG_TO_RAD ) ),
-            PestTurnRate( NGameDefs::PEST00_AVOID_TURN_RATE ) );
+        mNode.FaceAngle( mNode.BandAngle( mNode.Weave( atan2( vy, (awayX < 0) ? -1 : 1 ), NGameDefs::PEST00_AVOID_WAVE_AMP * MATH_DEG_TO_RAD ) ),
+            DegPerSecToRadPerMs( NGameDefs::PEST00_AVOID_TURN_RATE ) );
         mNode.ApproachSpeed( NGameDefs::PEST00_AVOID_SPEED, NGameDefs::PEST00_AVOID_ACCEL );
 
         return true;
@@ -737,7 +737,7 @@ class AI_Pest00_Flee
         else if( RandomArbitrary( 0, 1 ) < NGameDefs::PEST00_SWOOP_FLIP_CHANCE )
             mSwoopUp = !mSwoopUp;
 
-        mSwoopAngle = (mSwoopUp ? 1 : -1) * RandomInt( int(NGameDefs::PEST00_SWOOP_ANGLE_MIN), int(NGameDefs::PEST00_SWOOP_ANGLE_MAX) ) * PEST_DEG_TO_RAD;
+        mSwoopAngle = (mSwoopUp ? 1 : -1) * RandomInt( int(NGameDefs::PEST00_SWOOP_ANGLE_MIN), int(NGameDefs::PEST00_SWOOP_ANGLE_MAX) ) * MATH_DEG_TO_RAD;
 
         if( RandomArbitrary( 0, 1 ) < NGameDefs::PEST00_SWOOP_LONG_CHANCE )
         mSwoopTime = RandomInt( int(NGameDefs::PEST00_SWOOP_LONG_MIN), int(NGameDefs::PEST00_SWOOP_LONG_MAX) );
@@ -779,7 +779,7 @@ class AI_Pest00_Flee
     //
     float FleeHeading( float angle )
     {
-        return (mFleeDir > 0) ? angle : (PEST_PI - angle);
+        return (mFleeDir > 0) ? angle : (MATH_PI - angle);
     }
 
     int evaluate()
@@ -805,8 +805,8 @@ class AI_Pest00_Flee
             {
                 // Dodging: a quick jink up or down
                 mDodgeTime -= HighResTimer.getElapsedTime();
-                mNode.FaceAngle( mNode.BandAngle( FleeHeading( mDodgeUp ? NGameDefs::PEST00_DODGE_ANGLE * PEST_DEG_TO_RAD : -NGameDefs::PEST00_DODGE_ANGLE * PEST_DEG_TO_RAD ) ),
-                    data.spinning ? PestTurnRate( NGameDefs::PEST00_DODGE_TURN_RATE ) : PestTurnRate( NGameDefs::PEST00_FLEE_TURN_RATE ) );
+                mNode.FaceAngle( mNode.BandAngle( FleeHeading( mDodgeUp ? NGameDefs::PEST00_DODGE_ANGLE * MATH_DEG_TO_RAD : -NGameDefs::PEST00_DODGE_ANGLE * MATH_DEG_TO_RAD ) ),
+                    data.spinning ? DegPerSecToRadPerMs( NGameDefs::PEST00_DODGE_TURN_RATE ) : DegPerSecToRadPerMs( NGameDefs::PEST00_FLEE_TURN_RATE ) );
             }
             else
             {
@@ -837,7 +837,7 @@ class AI_Pest00_Flee
                 if( mSwoopTime <= 0 )
                     NewSwoop();
 
-                mNode.FaceAngle( mNode.BandAngle( FleeHeading( mSwoopAngle ) ), PestTurnRate( NGameDefs::PEST00_FLEE_TURN_RATE ) );
+                mNode.FaceAngle( mNode.BandAngle( FleeHeading( mSwoopAngle ) ), DegPerSecToRadPerMs( NGameDefs::PEST00_FLEE_TURN_RATE ) );
             }
 
             mNode.ApproachSpeed( NGameDefs::PEST00_FLEE_SPEED, NGameDefs::PEST00_FLEE_ACCEL );
@@ -888,12 +888,12 @@ class AI_Pest00_SpinControl
 
         if( data.knockedOut && !mStopping )
         {
-            float target = ceil( data.spinAngle / PEST_TWO_PI ) * PEST_TWO_PI;
+            float target = ceil( data.spinAngle / MATH_TWO_PI ) * MATH_TWO_PI;
             if( (target - data.spinAngle) < 1 )
-                target += PEST_TWO_PI;
+                target += MATH_TWO_PI;
 
-            const float time = (PEST_PI / 2) * (target - data.spinAngle) / PestMax( data.spinRate * 1000, 0.001 );
-            mSpinStopEasing.init( data.spinAngle, target, PestMin( PestMax( time, 0.3 ), 1.5 ), NEasing::outSine );
+            const float time = (MATH_PI / 2) * (target - data.spinAngle) / MaxF( data.spinRate * 1000, 0.001 );
+            mSpinStopEasing.init( data.spinAngle, target, MinF( MaxF( time, 0.3 ), 1.5 ), NEasing::outSine );
             data.spinRate = 0;
             mStopping = true;
         }

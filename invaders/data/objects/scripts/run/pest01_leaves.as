@@ -55,18 +55,18 @@ class CPest01Node
     void FaceToward( float angle )
     {
         float turn = angle - data.faceAngle;
-        if( turn > PEST_PI )
-            turn -= PEST_TWO_PI;
-        else if( turn < -PEST_PI )
-            turn += PEST_TWO_PI;
+        if( turn > MATH_PI )
+            turn -= MATH_TWO_PI;
+        else if( turn < -MATH_PI )
+            turn += MATH_TWO_PI;
 
-        const float maxTurn = PestTurnRate( NGameDefs::PEST01_TURN_RATE ) * HighResTimer.getElapsedTime();
-        data.faceAngle += PestMin( PestMax( turn, -maxTurn ), maxTurn );
+        const float maxTurn = DegPerSecToRadPerMs( NGameDefs::PEST01_TURN_RATE ) * HighResTimer.getElapsedTime();
+        data.faceAngle += MinF( MaxF( turn, -maxTurn ), maxTurn );
 
-        if( data.faceAngle > PEST_PI )
-            data.faceAngle -= PEST_TWO_PI;
-        else if( data.faceAngle < -PEST_PI )
-            data.faceAngle += PEST_TWO_PI;
+        if( data.faceAngle > MATH_PI )
+            data.faceAngle -= MATH_TWO_PI;
+        else if( data.faceAngle < -MATH_PI )
+            data.faceAngle += MATH_TWO_PI;
 
         sprite.setRot( 0, 0, data.faceAngle, false );
     }
@@ -89,10 +89,10 @@ class CPest01Node
 
         if( sprite.getPos().y > NGameDefs::PEST00_MAX_Y )
             data.vy -= (((sprite.getPos().y - NGameDefs::PEST00_MAX_Y) * NGameDefs::PEST01_BAND_PULL) +
-                (PestMax( 0, data.vy ) * NGameDefs::PEST01_BAND_DAMP)) * elapsed;
+                (MaxF( 0, data.vy ) * NGameDefs::PEST01_BAND_DAMP)) * elapsed;
         else if( sprite.getPos().y < NGameDefs::PEST00_MIN_Y )
             data.vy += (((NGameDefs::PEST00_MIN_Y - sprite.getPos().y) * NGameDefs::PEST01_BAND_PULL) +
-                (PestMax( 0, -data.vy ) * NGameDefs::PEST01_BAND_DAMP)) * elapsed;
+                (MaxF( 0, -data.vy ) * NGameDefs::PEST01_BAND_DAMP)) * elapsed;
     }
 
     void WrapX()
@@ -179,7 +179,7 @@ class CPest01Node
 
         if( dist > 1 )
         {
-            const float wantedSpeed = PestMin( speed, dist * arriveRate );
+            const float wantedSpeed = MinF( speed, dist * arriveRate );
             wantX = dx / dist * wantedSpeed;
             wantY = dy / dist * wantedSpeed;
         }
@@ -319,11 +319,11 @@ class AI_Pest01_Spawn
         CPest01Data @data = mNode.data;
 
         sprite.setFrame( 0 );
-        data.faceAngle = -(PEST_PI / 2);
-        data.wiggleAngle = RandomArbitrary( 0, PEST_TWO_PI );
+        data.faceAngle = -(MATH_PI / 2);
+        data.wiggleAngle = RandomArbitrary( 0, MATH_TWO_PI );
         data.wiggleRate = (NGameDefs::PEST01_FLOCK_WIGGLE_RATE_MIN +
             (RandomArbitrary( 0, 1 ) * (NGameDefs::PEST01_FLOCK_WIGGLE_RATE_MAX - NGameDefs::PEST01_FLOCK_WIGGLE_RATE_MIN))) *
-            PEST_DEG_TO_RAD / 1000 * ((RandomArbitrary( 0, 1 ) < 0.5) ? -1 : 1);
+            MATH_DEG_TO_RAD / 1000 * ((RandomArbitrary( 0, 1 ) < 0.5) ? -1 : 1);
 
         return EAIS_SUCCESS;
     }
@@ -391,7 +391,7 @@ class AI_Pest01_Scatter
             const float ddx = WrapDelta( sprite.getPos().x - group.x, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
             const float ddy = sprite.getPos().y - group.y;
 
-            float angle = ((abs( ddx ) + abs( ddy )) > 15) ? atan2( ddy, ddx ) : RandomArbitrary( 0, PEST_TWO_PI );
+            float angle = ((abs( ddx ) + abs( ddy )) > 15) ? atan2( ddy, ddx ) : RandomArbitrary( 0, MATH_TWO_PI );
             angle += (RandomArbitrary( 0, 1 ) - 0.5) * 0.6;
 
             data.vx = cos( angle ) * NGameDefs::PEST01_SCATTER_SPEED;

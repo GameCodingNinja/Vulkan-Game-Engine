@@ -184,7 +184,7 @@ void Boss00Shot_Fire( CSprite &sprite, CSprite &bossSprite )
 
     // Shoot straight up or down at random, then curve to the player
     const bool up = (RandomInt( 0, 1 ) == 0);
-    float heading = up ? (PEST_PI / 2) : -(PEST_PI / 2);
+    float heading = up ? (MATH_PI / 2) : -(MATH_PI / 2);
 
     // Launched from the side away from the player: force the turn outward so
     // it shoots out and loops back around
@@ -215,10 +215,10 @@ void Boss00Shot_Fire( CSprite &sprite, CSprite &bossSprite )
 
                 // Shortest angular difference from the heading to the player
                 float turn = atan2( deltaY, deltaX ) - heading;
-                if( turn > PEST_PI )
-                    turn -= PEST_TWO_PI;
-                else if( turn < -PEST_PI )
-                    turn += PEST_TWO_PI;
+                if( turn > MATH_PI )
+                    turn -= MATH_TWO_PI;
+                else if( turn < -MATH_PI )
+                    turn += MATH_TWO_PI;
 
                 // Outward loop is done once the natural turn is in the same direction
                 if( (loopTurnSign != 0) && (((turn < 0) ? -1 : 1) == loopTurnSign) )
@@ -227,17 +227,17 @@ void Boss00Shot_Fire( CSprite &sprite, CSprite &bossSprite )
                 // Still looping out
                 if( loopTurnSign != 0 )
                 {
-                    heading += loopTurnSign * PestTurnRate( NGameDefs::BOSS00_MISSILE_LOOP_TURN_RATE ) * HighResTimer.getElapsedTime();
+                    heading += loopTurnSign * DegPerSecToRadPerMs( NGameDefs::BOSS00_MISSILE_LOOP_TURN_RATE ) * HighResTimer.getElapsedTime();
                 }
                 // Close and lined up: commit to a straight final run
                 else if( (distSq < (NGameDefs::BOSS00_MISSILE_LOCK_DIST * NGameDefs::BOSS00_MISSILE_LOCK_DIST)) &&
-                         (abs( turn ) < (NGameDefs::BOSS00_MISSILE_LOCK_ALIGN * PEST_DEG_TO_RAD)) )
+                         (abs( turn ) < (NGameDefs::BOSS00_MISSILE_LOCK_ALIGN * MATH_DEG_TO_RAD)) )
                 {
                     locked = false;
                 }
                 else
                 {
-                    const float maxTurn = PestTurnRate( NGameDefs::BOSS00_MISSILE_TURN_RATE ) * HighResTimer.getElapsedTime();
+                    const float maxTurn = DegPerSecToRadPerMs( NGameDefs::BOSS00_MISSILE_TURN_RATE ) * HighResTimer.getElapsedTime();
                     if( turn > maxTurn )
                         turn = maxTurn;
                     else if( turn < -maxTurn )
@@ -246,7 +246,7 @@ void Boss00Shot_Fire( CSprite &sprite, CSprite &bossSprite )
                     heading += turn;
                 }
 
-                heading = PestNormalizeAngle( heading );
+                heading = NormalizeAngle( heading );
             }
 
             // Fly along the heading with the nose facing the flight direction

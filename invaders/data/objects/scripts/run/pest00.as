@@ -156,28 +156,28 @@ void Pest00Shot_Fire( CSprite &sprite, CSprite &enemySprite, float angle )
 
                     // Shortest angular difference (-PI..PI) from the heading to the player
                     float turn = atan2( deltaY, deltaX ) - heading;
-                    if( turn > PEST_PI )
-                        turn -= PEST_TWO_PI;
-                    else if( turn < -PEST_PI )
-                        turn += PEST_TWO_PI;
+                    if( turn > MATH_PI )
+                        turn -= MATH_TWO_PI;
+                    else if( turn < -MATH_PI )
+                        turn += MATH_TWO_PI;
 
                     // Close and lined up: commit to a straight final run
                     if( (distSq < (NGameDefs::PEST00_MISSILE_LOCK_DIST * NGameDefs::PEST00_MISSILE_LOCK_DIST)) &&
-                        (abs( turn ) < (NGameDefs::PEST00_MISSILE_LOCK_ALIGN * PEST_DEG_TO_RAD)) )
+                        (abs( turn ) < (NGameDefs::PEST00_MISSILE_LOCK_ALIGN * MATH_DEG_TO_RAD)) )
                     {
                         homing = false;
                     }
                     else
                     {
                         // Curve toward the player, limited by the turn rate
-                        const float maxTurn = PestTurnRate( NGameDefs::PEST00_MISSILE_TURN_RATE ) * HighResTimer.getElapsedTime();
+                        const float maxTurn = DegPerSecToRadPerMs( NGameDefs::PEST00_MISSILE_TURN_RATE ) * HighResTimer.getElapsedTime();
                         if( turn > maxTurn )
                             turn = maxTurn;
                         else if( turn < -maxTurn )
                             turn = -maxTurn;
 
                         heading += turn;
-                        heading = PestNormalizeAngle( heading );
+                        heading = NormalizeAngle( heading );
                     }
                 }
             }

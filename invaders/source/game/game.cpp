@@ -102,10 +102,7 @@ CGame::~CGame()
     // script engine, since a world holds its contact scripts
     CPhysicsWorldMgr2D::Instance().clear();
 
-    // The cleanup callback holds a script function
-    CScriptCleanup::Instance().clear();
-
-    // Shut down the script engine
+    // Shut down the script engine (it clears the cleanup callback)
     CScriptMgr::Instance().cleanup();
 
     // Clean up the sound system before the device is destroyed

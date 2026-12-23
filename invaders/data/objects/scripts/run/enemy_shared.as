@@ -4,6 +4,35 @@
 //  DESC:  Scripts every enemy type uses
 //
 
+// Angles and small math helpers, shared by all the enemy scripts
+const float MATH_PI = 3.14159265;
+const float MATH_TWO_PI = 6.28318531;
+const float MATH_DEG_TO_RAD = 0.01745329251;
+
+float MinF( float a, float b ) { return (a < b) ? a : b; }
+float MaxF( float a, float b ) { return (a > b) ? a : b; }
+
+//
+//  DESC: Keep an angle in the -PI..PI range
+//
+float NormalizeAngle( float angle )
+{
+    if( angle > MATH_PI )
+        return angle - MATH_TWO_PI;
+    else if( angle < -MATH_PI )
+        return angle + MATH_TWO_PI;
+
+    return angle;
+}
+
+//
+//  DESC: A turn rate in radians/ms from degrees/sec
+//
+float DegPerSecToRadPerMs( float degPerSec )
+{
+    return degPerSec * MATH_DEG_TO_RAD / 1000;
+}
+
 //
 //  DESC: Is a building already targeted by an enemy (a wreck locked onto it,
 //        or the boss attacking it)? The JavaScript game checks every enemy's

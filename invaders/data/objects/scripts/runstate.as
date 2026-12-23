@@ -15,9 +15,6 @@ const int MOVE_DOWN = 3;
 const float CAMERA_EASING_SPEED = 10;
 const float CAMERA_EASING_DIVISOR = 4;
 
-// Play test aid: skip straight to the boss battle (set false for the normal game)
-const bool DEBUG_SKIP_TO_BOSS = true;
-
 // The game's collision signal callback needs the state
 CRunState @gRunState = null;
 
@@ -319,16 +316,6 @@ final class CRunState : iGameState
 
         // The game start menu is up, so the first update doesn't crossfade
         mMenuWasActive = true;
-
-        // Play test aid: the boss spawns right away, on every run
-        if( DEBUG_SKIP_TO_BOSS )
-        {
-            mAllowMiniBoss = true;
-            mFoughtMiniBoss00 = true;
-            mFoughtMiniBoss01 = true;
-            mMiniBossSpawnTimer = 1000;
-            mMiniBossSpawnTimerEnabled = true;
-        }
     }
 
     //

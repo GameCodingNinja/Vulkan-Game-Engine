@@ -160,7 +160,7 @@ class AI_Pest01_Group : IAIGroup
         vx = 0;
         vy = 0;
         descending = true;
-        heading = -(PEST_PI / 2);
+        heading = -(MATH_PI / 2);
         speed = NGameDefs::PEST01_WANDER_SPEED;
 
         const float centerMinY = NGameDefs::PEST00_MIN_Y + NGameDefs::PEST01_FLOCK_RADIUS;
@@ -209,7 +209,7 @@ class AI_Pest01_Group : IAIGroup
         data.vy = 0;
 
         const float spawnR = NGameDefs::PEST01_FLOCK_RADIUS * sqrt( RandomArbitrary( 0, 1 ) );
-        const float spawnA = RandomArbitrary( 0, PEST_TWO_PI );
+        const float spawnA = RandomArbitrary( 0, MATH_TWO_PI );
 
         sprite.setPos( x + (cos( spawnA ) * spawnR), y + (sin( spawnA ) * spawnR) );
     }
@@ -280,7 +280,7 @@ class AI_Pest01_Group : IAIGroup
         vx = 0;
         vy = 0;
         descending = false;
-        heading = (side > 0) ? 0 : PEST_PI;
+        heading = (side > 0) ? 0 : MATH_PI;
         regroupTime = 0;
         regroupPicked = true;
     }
@@ -340,12 +340,12 @@ class AI_Pest01_Group : IAIGroup
 
         // The player ship's X speed toward the swarm (px/s, wrap-aware)
         const float shipMoveX = WrapDelta( gAIData.playerShipSprite.getPos().x - lastShipX, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
-        const float shipToward = ((shipDx < 0) ? shipMoveX : -shipMoveX) * 1000 / PestMax( 1, elapsed );
+        const float shipToward = ((shipDx < 0) ? shipMoveX : -shipMoveX) * 1000 / MaxF( 1, elapsed );
         lastShipX = gAIData.playerShipSprite.getPos().x;
 
         if( attackRun )
         {
-            turnRate = PestTurnRate( NGameDefs::PEST01_RUN_TURN_RATE );
+            turnRate = DegPerSecToRadPerMs( NGameDefs::PEST01_RUN_TURN_RATE );
 
             if( !passed && ((shipDx * runDir) <= 0) )
                 passed = true;
@@ -363,7 +363,7 @@ class AI_Pest01_Group : IAIGroup
             else
             {
                 dx = shipDx;
-                dy = PestMin( PestMax( gAIData.playerShipSprite.getPos().y + runOffsetY, centerMinY ), centerMaxY ) - y;
+                dy = MinF( MaxF( gAIData.playerShipSprite.getPos().y + runOffsetY, centerMinY ), centerMaxY ) - y;
             }
 
             if( modeTime > NGameDefs::PEST01_RUN_MAX_TIME )
@@ -372,7 +372,7 @@ class AI_Pest01_Group : IAIGroup
             return;
         }
 
-        turnRate = PestTurnRate( NGameDefs::PEST01_WANDER_TURN_RATE );
+        turnRate = DegPerSecToRadPerMs( NGameDefs::PEST01_WANDER_TURN_RATE );
 
         // The player chasing it
         chased = (abs( shipDx ) < NGameDefs::PEST01_CHASE_DIST && shipToward > NGameDefs::PEST01_CHASE_MIN_SPEED);
@@ -432,7 +432,7 @@ class AI_Pest01_Group : IAIGroup
         if( jinkTime <= 0 )
         {
             jinkTime = RandomInt( int(NGameDefs::PEST01_JINK_TIME_MIN), int(NGameDefs::PEST01_JINK_TIME_MAX) );
-            jinkAngle = RandomInt( int(NGameDefs::PEST01_JINK_ANGLE_MIN), int(NGameDefs::PEST01_JINK_ANGLE_MAX) ) * PEST_DEG_TO_RAD;
+            jinkAngle = RandomInt( int(NGameDefs::PEST01_JINK_ANGLE_MIN), int(NGameDefs::PEST01_JINK_ANGLE_MAX) ) * MATH_DEG_TO_RAD;
 
             if( y > centerMaxY - NGameDefs::PEST01_JINK_EDGE )
                 jinkUp = -1;
@@ -444,7 +444,7 @@ class AI_Pest01_Group : IAIGroup
 
         // A positive angle turns up going right and down going left
         jink = jinkUp * jinkAngle * ((dx < 0) ? -1 : 1);
-        turnRate = PestTurnRate( NGameDefs::PEST01_FLEE_TURN_RATE );
+        turnRate = DegPerSecToRadPerMs( NGameDefs::PEST01_FLEE_TURN_RATE );
     }
 
     //
@@ -503,7 +503,7 @@ class AI_Pest01_Group : IAIGroup
             if( mEasingY.isFinished() )
             {
                 descending = false;
-                heading = (RandomArbitrary( 0, 1 ) < 0.5) ? 0 : PEST_PI;
+                heading = (RandomArbitrary( 0, 1 ) < 0.5) ? 0 : MATH_PI;
                 needWaypoint = true;
             }
 
@@ -530,7 +530,7 @@ class AI_Pest01_Group : IAIGroup
             if( ((dx * dx) + (dy * dy)) < (NGameDefs::PEST01_WAYPOINT_DIST * NGameDefs::PEST01_WAYPOINT_DIST) )
                 pickWaypoint();
 
-            turnRate = PestTurnRate( NGameDefs::PEST01_WANDER_TURN_RATE );
+            turnRate = DegPerSecToRadPerMs( NGameDefs::PEST01_WANDER_TURN_RATE );
 
             // Undisturbed long enough: turns angry and attacks
             if( age > NGameDefs::PEST01_ATTACK_TIME )
@@ -545,20 +545,20 @@ class AI_Pest01_Group : IAIGroup
 
         // Turn toward where it's heading (plus a jink when fleeing)
         float turn = atan2( dy, dx ) + jink - heading;
-        if( turn > PEST_PI )
-            turn -= PEST_TWO_PI;
-        else if( turn < -PEST_PI )
-            turn += PEST_TWO_PI;
+        if( turn > MATH_PI )
+            turn -= MATH_TWO_PI;
+        else if( turn < -MATH_PI )
+            turn += MATH_TWO_PI;
 
         const float maxTurn = turnRate * elapsed;
-        heading += PestMin( PestMax( turn, -maxTurn ), maxTurn );
+        heading += MinF( MaxF( turn, -maxTurn ), maxTurn );
 
         vx = cos( heading ) * speed;
         vy = sin( heading ) * speed;
 
         const float step = speed * elapsed / 1000;
         x += cos( heading ) * step;
-        y = PestMin( PestMax( y + (sin( heading ) * step), centerMinY ), centerMaxY );
+        y = MinF( MaxF( y + (sin( heading ) * step), centerMinY ), centerMaxY );
 
         if( x < -NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
             x += NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2;

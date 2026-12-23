@@ -218,7 +218,7 @@ class CBoss00Node
 
         float maxDist = 0;
         for( uint i = 0; i < candAry.length(); ++i )
-            maxDist = PestMax( maxDist, WrapDistX( candAry[i].getObject().getPos().x, playerX ) );
+            maxDist = MaxF( maxDist, WrapDistX( candAry[i].getObject().getPos().x, playerX ) );
 
         // Collect the far half by compacting in place
         int farCount = 0;

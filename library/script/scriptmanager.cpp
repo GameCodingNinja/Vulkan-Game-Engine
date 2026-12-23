@@ -14,6 +14,7 @@
 #include <utilities/statcounter.h>
 #include <collision/collisioncomponent2d.h>
 #include <ai/aimanager.h>
+#include <script/scriptcleanup.h>
 
 // AngelScript lib dependencies
 #include <angelscript.h>
@@ -77,8 +78,9 @@ void CScriptMgr::cleanup()
 {
     if( m_pEngine != nullptr )
     {
-        // A script collision signal holds a script function
+        // A script collision signal and a cleanup callback hold script functions
         CCollisionComponent2D::clearSignal();
+        CScriptCleanup::Instance().clear();
 
         waitForThreads();
 

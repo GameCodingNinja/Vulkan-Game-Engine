@@ -156,7 +156,7 @@ void Pest01Shot_Fire( CSprite &sprite, CSprite &enemySprite, float angle )
     // Plus the shooter's speed toward the player, so a member flying at the
     // player doesn't keep up with its own bolt
     CPest01Data @shooterData = Pest01Data( enemySprite );
-    const float shooterSpeed = (shooterData !is null) ? PestMax( 0, (shooterData.vx * moveX) + (shooterData.vy * moveY) ) : 0;
+    const float shooterSpeed = (shooterData !is null) ? MaxF( 0, (shooterData.vx * moveX) + (shooterData.vy * moveY) ) : 0;
     const float speed = NGameDefs::PEST01_SHOT_SPEED + (shooterSpeed / 1000);
 
     sprite.setPos( enemySprite.getPos() );
