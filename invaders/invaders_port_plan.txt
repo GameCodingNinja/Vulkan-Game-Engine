@@ -27,6 +27,24 @@ Decisions:
   signatures follow existing engine conventions and are reviewed in each library
   phase before game code depends on them.
 
+Progress: Phases 1 to 7 are committed. Phase 8 (mini-bosses) is implemented:
+mini_boss_00 descends, flies across the map dropping mines in the player's path,
+and falls in a burst of explosions when killed; mini_boss_01 descends to the
+player's height and chases across the map. Both keep flying while they die, as in
+the JavaScript game, and their hit counts, spawn timing, damage and loop sounds
+are ported.
+
+Play testing between phases found and fixed bugs, each checked against the
+JavaScript game: wreck shots and rams now damage the player and the wreck, a
+wreck no longer hits the player at 0,0 on its first frame, the boost and shield
+bars no longer overcharge, a one-button menu reactivates on a direction press,
+enemies draw across the wrap point, the health bar hides again at full health,
+and a restart clears the AI state and reloads the five level strategies. The
+enemy and enemy shot data now use the JavaScript file names (enemy.strategy,
+enemyshot.strategy).
+
+Remaining: the boss battle and the full test matrix.
+
 Phases:
 1. Engine script API for dynamic gameplay: bind dynamic script preparation using
    the existing argument support, node/strategy/camera/sprite/collision access,

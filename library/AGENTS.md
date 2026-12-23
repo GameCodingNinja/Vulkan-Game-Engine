@@ -198,6 +198,13 @@ deliberately differs from them.
   names of `controllerMapping.cfg` (unknown names throw; OS key repeats
   don't count), plus `getMouseAbsolutePos`, `getMouseRelativePos`, and
   `resetLastUsedDevice`.
+- Cross-group callbacks: `script/scriptcleanup.h` registers
+  `CScriptCleanup`, a slot holding a script function of the funcdef
+  `ScriptCleanupFunc` (`void f()`). One script group sets it with
+  `set(@func)` and another calls it with `call()` through C++. It exists
+  because each group is its own module and `shared` code can't reach
+  module globals. The game registers a global instance (Invaders names it
+  `scriptCleanupCallback`) and clears it before the modules are discarded.
 - `CSprite` and `CObject` share the `CObject` visibility and transform
   calls through `NScriptObject::Register()`.
 - `CNode`, `CObject`, `CSprite`, `CStrategy`, and `uiControl` handles are

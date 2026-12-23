@@ -38,6 +38,11 @@ namespace NGameDefs
 
     // Speeds are in pixels per this unit per second
     const float PIXEL_PER_SEC_100 = 100;
+    const float PIXEL_PER_SEC_200 = 200;
+    const float PIXEL_PER_SEC_300 = 300;
+
+    // Easing speed of the mini-bosses' crossing move
+    const float X_EASING_SPEED = 30;
 
     // Enemy shooting times (ms)
     const float PASSIVE_SHOOTER_TIME = 2000;
@@ -73,11 +78,56 @@ namespace NGameDefs
     const float WRECK00_OVERSHOOT_MIN_LEG = 250;
     const float WRECK00_SETTLE_TIME = 0.6;
 
+    // Mini-bosses
+    const float MINI_BOSS_RAM_DAMAGE = 15;
+    const float MINI_BOSS_RAM_COOLDOWN = 1000;
+
+    const int MINI_BOSS_00_SHIP_HIT_VALUE = 5;
+    const int MINI_BOSS_01_SHIP_HIT_VALUE = 3;
+
+    const int MINI_BOSS_00_INITIAL_SHIP_HIT_COUNT = 30;
+    const int MINI_BOSS_00_MAX_SHIP_HIT_COUNT = 60;
+    const int MINI_BOSS_00_SHIP_HIT_INC = 5;
+    const int MINI_BOSS_01_INITIAL_SHIP_HIT_COUNT = 10;
+    const int MINI_BOSS_01_MAX_SHIP_HIT_COUNT = 60;
+    const int MINI_BOSS_01_SHIP_HIT_INC = 5;
+
+    const int MINI_BOSS_01_LEVEL_THRESHOLD = 3;
+    const int MINI_BOSS_00_LEVEL_THRESHOLD = 5;
+    const int MAX_MINI_BOSS_STREAK = 2;
+
+    // mini_boss_00's mines
+    const float MINI_BOSS_00_MINE_DAMAGE = 5;
+    const float MINI_BOSS_00_MINE_TRIGGER_DIST = 1100;   // The player is behind it within this (X)
+    const float MINI_BOSS_00_MINE_TRIGGER_Y = 250;       // ...and within this (Y)
+    const float MINI_BOSS_00_MINE_INTERVAL_MIN = 700;    // ms between mines
+    const float MINI_BOSS_00_MINE_INTERVAL_MAX = 1200;
+    const float MINI_BOSS_00_MINE_DROP_OFFSET = 50;      // Dropped this far behind its center
+    const float MINI_BOSS_00_MINE_LEAD = 0.5;            // Thrown to where the player will be this long ahead (sec)
+    const float MINI_BOSS_00_MINE_SCATTER = 30;          // ...give or take this (px)
+    const float MINI_BOSS_00_MINE_TOP_Y = 263;           // The player ship's height range
+    const float MINI_BOSS_00_MINE_BOTTOM_Y = -331;
+    const float MINI_BOSS_00_MINE_DRAG = 3;              // Air drag (1/s)
+    const float MINI_BOSS_00_MINE_GRAVITY = 150;         // px/s/s
+    const float MINI_BOSS_00_MINE_SPIN_MIN = 540;        // deg/s
+    const float MINI_BOSS_00_MINE_SPIN_MAX = 900;
+    const float MINI_BOSS_00_MINE_TUMBLE = 120;
+    const float MINI_BOSS_00_MINE_LIFETIME = 6000;       // ms
+
+    // mini_boss_00's death bursts
+    const float MINI_BOSS_00_DEATH_BURST_INTERVAL_MIN = 100;    // ms
+    const float MINI_BOSS_00_DEATH_BURST_INTERVAL_MAX = 220;
+    const float MINI_BOSS_00_DEATH_BURST_SCALE_MIN = 1.5;
+    const float MINI_BOSS_00_DEATH_BURST_SCALE_MAX = 3;
+
     // Node user ids, from the strategies' <node id="">
     const int PLAYER_SHIP_ID = 0;
     const int PLAYER_SHOT_ID = 1;
     const int WRECK00_SHIP_ID = -3;
     const int WRECK00_SHOT_ID = -2;
+    const int MINI_BOSS_00_SHIP_ID = -4;
+    const int MINI_BOSS_01_SHIP_ID = -5;
+    const int MINI_BOSS_00_MINE_ID = -8;
     const int HEALTH_CHARACTER = -50;
     const int HEALTH_HELP = -51;
 }

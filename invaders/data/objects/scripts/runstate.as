@@ -91,6 +91,26 @@ final class CRunState : iGameState
     array<float> mRamTimes;
     float mRamClock = 0;
 
+    // Mini-bosses: their spawn timer, the type rotation, and the hits each
+    // one takes (which grows per kill)
+    float mMiniBossSpawnTimer = 0;
+    float mMiniBossSpawnInterval = 0;
+    bool mMiniBossSpawnTimerEnabled = false;
+    bool mAllowMiniBoss = false;
+    string mLastMiniBossType;
+    int mMiniBossStreakCount = 0;
+    bool mFoughtMiniBoss00 = false;
+    bool mFoughtMiniBoss01 = false;
+    int mMiniBoss00ShipHitCount = NGameDefs::MINI_BOSS_00_INITIAL_SHIP_HIT_COUNT;
+    int mMiniBoss01ShipHitCount = NGameDefs::MINI_BOSS_01_INITIAL_SHIP_HIT_COUNT;
+
+    // The shared mini-boss/boss ram cooldown
+    float mBossRamTimer = 0;
+
+    // Hits on each mini-boss, by unique node id
+    array<uint> mMiniBossHitIds;
+    array<int> mMiniBossHitCounts;
+
     // The health character's spawn timer (enabled from level 3)
     float mHealthSpawnTimer = 0;
     bool mHealthSpawnTimerEnabled = false;
@@ -222,6 +242,20 @@ final class CRunState : iGameState
         mRamIds.resize( 0 );
         mRamTimes.resize( 0 );
         mRamClock = 0;
+
+        mMiniBossSpawnInterval = RandomArbitrary( 30000, 130000 );
+        mMiniBossSpawnTimer = mMiniBossSpawnInterval;
+        mMiniBossSpawnTimerEnabled = false;
+        mAllowMiniBoss = false;
+        mLastMiniBossType = "";
+        mMiniBossStreakCount = 0;
+        mFoughtMiniBoss00 = false;
+        mFoughtMiniBoss01 = false;
+        mMiniBoss00ShipHitCount = NGameDefs::MINI_BOSS_00_INITIAL_SHIP_HIT_COUNT;
+        mMiniBoss01ShipHitCount = NGameDefs::MINI_BOSS_01_INITIAL_SHIP_HIT_COUNT;
+        mBossRamTimer = 0;
+        mMiniBossHitIds.resize( 0 );
+        mMiniBossHitCounts.resize( 0 );
 
         mHealthSpawnTimer = 0;
         mHealthSpawnTimerEnabled = false;
@@ -489,6 +523,13 @@ final class CRunState : iGameState
             // Crossfade from the game music to the ambient music
             SoundMgr.crossfade( SoundMgr.getChannelSound( "music" ),
                 SoundMgr.getSound( "(music)", "LOOP_Synthetic_Humanity" ), 500, NDefs::ESND_FADE_PAUSE );
+
+            // Fade out the mini-bosses' loops
+            if( SoundMgr.isPlaying( "(run)", "mini_boss_00_loop_sound" ) )
+                SoundMgr.fadeTo( "(run)", "mini_boss_00_loop_sound", 0.0, 2000, NDefs::ESND_FADE_STOP );
+
+            if( SoundMgr.isPlaying( "(run)", "mini_boss_01_loop_sound" ) )
+                SoundMgr.fadeTo( "(run)", "mini_boss_01_loop_sound", 0.0, 2000, NDefs::ESND_FADE_STOP );
         }
         else if( event.type == NGameDefs::EGE_RESTART )
         {
@@ -741,6 +782,7 @@ final class CRunState : iGameState
             HandleTrain();
 
             mRamClock += HighResTimer.getElapsedTime();
+            mBossRamTimer -= HighResTimer.getElapsedTime();
 
             // The health character spawns from level 3. Like the JavaScript
             // game's timer, it stays expired until a spawn succeeds.
@@ -946,6 +988,14 @@ final class CRunState : iGameState
         // Spawn the wreck00 enemies, above the view: the AI moves them in
         // its first update, after this frame's transform, so the collision
         // check must not see them at 0,0 (the JavaScript game does the same)
+        // Mini-bosses, one at a time (enabled from level 3)
+        if( mMiniBossSpawnTimerEnabled )
+        {
+            mMiniBossSpawnTimer -= elapsed;
+            if( mMiniBossSpawnTimer <= 0 )
+                SpawnMiniBoss();
+        }
+
         mWreck00SpawnTimer -= elapsed;
         if( mWreck00SpawnTimer <= 0 )
         {
@@ -1093,6 +1143,14 @@ final class CRunState : iGameState
                 mHealthSpawnTimerEnabled = true;
             }
 
+            // Enable mini-boss spawns at the first threshold
+            if( (mPlayerLevel >= NGameDefs::MINI_BOSS_01_LEVEL_THRESHOLD) && !mAllowMiniBoss )
+            {
+                mAllowMiniBoss = true;
+                mMiniBossSpawnTimer = mMiniBossSpawnInterval;
+                mMiniBossSpawnTimerEnabled = true;
+            }
+
             // Spawn the wrecks faster as the level rises
             if( (mPlayerLevel == 5) && (mWreck00SpawnInterval > 2300) )
                 mWreck00SpawnInterval = 2250;
@@ -1165,6 +1223,72 @@ final class CRunState : iGameState
     }
 
     //
+    //  DESC: Spawn a mini-boss above the view, one at a time. The type
+    //        alternates after a streak, as the JavaScript game does.
+    //
+    void SpawnMiniBoss()
+    {
+        // Disabled until it dies (its death resets it)
+        mMiniBossSpawnTimerEnabled = false;
+
+        string miniBossType = "mini_boss_00_ship";
+        if( mPlayerLevel >= NGameDefs::MINI_BOSS_00_LEVEL_THRESHOLD )
+        {
+            miniBossType = (RandInt( 0, 9 ) < 6) ? "mini_boss_01_ship" : "mini_boss_00_ship";
+
+            if( (miniBossType == mLastMiniBossType) && (mMiniBossStreakCount >= NGameDefs::MAX_MINI_BOSS_STREAK) )
+                miniBossType = (miniBossType == "mini_boss_01_ship") ? "mini_boss_00_ship" : "mini_boss_01_ship";
+        }
+
+        // Track which ones have been fought since the last boss battle
+        if( miniBossType == "mini_boss_00_ship" )
+            mFoughtMiniBoss00 = true;
+        else
+            mFoughtMiniBoss01 = true;
+
+        if( miniBossType == mLastMiniBossType )
+            mMiniBossStreakCount++;
+        else
+        {
+            mLastMiniBossType = miniBossType;
+            mMiniBossStreakCount = 1;
+        }
+
+        float spawnX = mShipSprite.getPos().x + NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST;
+        if( spawnX > NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
+            spawnX -= NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2;
+
+        CNode @node = mEnemyStrategy.create( miniBossType );
+        if( node !is null )
+        {
+            node.getSprite().setPos( spawnX, Settings.getDeviceSize().h + (node.getRadius() / 2) );
+            node.getSprite().setRot();
+
+            if( RandInt( 0, 1 ) == 0 )
+                node.getSprite().setRot( 0, 180 );
+        }
+    }
+
+    //
+    //  DESC: Count a hit on a mini-boss, by node id
+    //
+    int IncMiniBossHit( CNode @node )
+    {
+        const uint id = node.getUniqueId();
+
+        for( uint i = 0; i < mMiniBossHitIds.length(); ++i )
+        {
+            if( mMiniBossHitIds[i] == id )
+                return ++mMiniBossHitCounts[i];
+        }
+
+        mMiniBossHitIds.insertLast( id );
+        mMiniBossHitCounts.insertLast( 1 );
+
+        return 1;
+    }
+
+    //
     //  DESC: A collision signal from a shot or an enemy
     //
     void HandleCollision( CSprite &spriteA, CSprite &spriteB )
@@ -1198,6 +1322,29 @@ final class CRunState : iGameState
 
                     // Counts the hit on the wreck, which can destroy it
                     spriteA.prepare( "hit", hitShip );
+                }
+            }
+            // A mine dropped by mini_boss_00 hit the ship
+            else if( spriteA.getNode().getId() == NGameDefs::MINI_BOSS_00_MINE_ID )
+            {
+                spriteA.setCollisionEnable( false );
+
+                DamagePlayer( NGameDefs::MINI_BOSS_00_MINE_DAMAGE, shieldHit );
+                PlayerHitEffect( spriteA, "player_hit", shieldHit );
+
+                // Its hit script hides it; its drop script frees it
+                spriteA.prepare( "hit" );
+            }
+            // A mini-boss rammed the ship
+            else if( (spriteA.getNode().getId() == NGameDefs::MINI_BOSS_00_SHIP_ID) ||
+                     (spriteA.getNode().getId() == NGameDefs::MINI_BOSS_01_SHIP_ID) )
+            {
+                if( mBossRamTimer <= 0 )
+                {
+                    mBossRamTimer = NGameDefs::MINI_BOSS_RAM_COOLDOWN;
+
+                    DamagePlayer( NGameDefs::MINI_BOSS_RAM_DAMAGE, shieldHit );
+                    PlayerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
                 }
             }
             // The player picked up the health character
@@ -1260,6 +1407,57 @@ final class CRunState : iGameState
 
             mHealthSpawnTimer = RandomArbitrary( 20000, 60000 );
             mHealthSpawnTimerEnabled = true;
+        }
+        // A player shot hit a mini-boss
+        else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
+                 ((spriteB.getNode().getId() == NGameDefs::MINI_BOSS_00_SHIP_ID) ||
+                  (spriteB.getNode().getId() == NGameDefs::MINI_BOSS_01_SHIP_ID)) )
+        {
+            spriteA.setCollisionEnable( false );
+
+            spriteB.prepare( "hit", spriteA );
+
+            const int hits = IncMiniBossHit( spriteB.getNode() );
+
+            if( spriteB.getNode().getId() == NGameDefs::MINI_BOSS_00_SHIP_ID )
+            {
+                if( hits >= mMiniBoss00ShipHitCount )
+                {
+                    spriteB.setCollisionEnable( false );
+                    spriteB.prepare( "die" );
+
+                    UpdateHudProgress( NGameDefs::MINI_BOSS_00_SHIP_HIT_VALUE );
+                    SoundMgr.play( "(run)", "mini_boss_00_descend_to_crash" );
+                    SoundMgr.fadeTo( "(run)", "mini_boss_00_loop_sound", 0.0, 2000, NDefs::ESND_FADE_STOP );
+
+                    mMiniBossSpawnTimer = mMiniBossSpawnInterval;
+                    mMiniBossSpawnTimerEnabled = true;
+
+                    // Each kill makes the next mini_boss_00 take more hits
+                    if( mMiniBoss00ShipHitCount < NGameDefs::MINI_BOSS_00_MAX_SHIP_HIT_COUNT )
+                        mMiniBoss00ShipHitCount += NGameDefs::MINI_BOSS_00_SHIP_HIT_INC;
+                }
+            }
+            else
+            {
+                if( hits >= mMiniBoss01ShipHitCount )
+                {
+                    spriteB.setCollisionEnable( false );
+                    spriteB.prepare( "die" );
+
+                    UpdateHudProgress( NGameDefs::MINI_BOSS_01_SHIP_HIT_VALUE );
+                    SoundMgr.fadeTo( "(run)", "mini_boss_01_loop_sound", 0.0, 2000, NDefs::ESND_FADE_STOP );
+
+                    mMiniBossSpawnTimer = mMiniBossSpawnInterval;
+                    mMiniBossSpawnTimerEnabled = true;
+
+                    // Each kill makes the next mini_boss_01 take more hits
+                    if( mMiniBoss01ShipHitCount < NGameDefs::MINI_BOSS_01_MAX_SHIP_HIT_COUNT )
+                        mMiniBoss01ShipHitCount += NGameDefs::MINI_BOSS_01_SHIP_HIT_INC;
+                }
+            }
+
+            SoundMgr.play( "(run)", "enemy_explosion" );
         }
     }
 

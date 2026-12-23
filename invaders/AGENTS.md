@@ -41,9 +41,9 @@ same repository. Data and script groups for the level are named `(run)`.
   (`startupstate.as`, `runstate.as`), the fades and state defines
   (`state.as`, `state_defs.as`), the shared utilities, and
   `run/game_defs.as`. The `(run)` script group holds the level's sprite
-  scripts (`run/`): player ship, shot and explosion, AI data and the
-  wreck00 AI, the wreck00 scripts, and the shared utilities. The `(menu)`
-  group holds the menu scripts.
+  and AI scripts (`run/`): the player ship, shot and explosion, the AI
+  data, the wreck00 and mini-boss AI and scripts, the health character,
+  and the shared utilities. The `(menu)` group holds the menu scripts.
   - `main()` makes a `CGame` (`game.as`) and calls `gameLoop()` once a
     frame, with a `Suspend()` between frames. `gameLoop()` changes state,
     calls `PollEvents()`, reads the frame's events with
@@ -87,13 +87,16 @@ same repository. Data and script groups for the level are named `(run)`.
     updates the menus, and while no menu is active the strategies (the
     manager's, then the player, enemy, enemy shot, and HUD ones), the
     player's easing, cameras, boost, shield, and fire tail, the clouds,
-    the train, and the enemy spawn timer. It transforms strategies then
-    menus, and draws the world, the wrap-around passes, the player, the
+    the train, and the enemy, mini-boss, and health character spawn
+    timers. It transforms strategies then menus, and draws the world, the
+    wrap-around passes (enemies included in a wider band), the player, the
     radar strip (design-space top of the screen), the upper HUD, then the
     menus. It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`, opens
-    the game over menu when the player dies, and restarts from the game
-    over menu through `Run_RestartFade` (fade, reset, rewards, battle
-    time, start menu).
+    the game over menu when the player dies or the last building falls,
+    and restarts from it through `Run_RestartFade`: fade out, the `(run)`
+    AI cleanup through `scriptCleanupCallback`, the five level strategies
+    deleted and reloaded (`-reload-`), rewards and battle time applied,
+    then the game start menu.
 - The load thread must only load what the main thread doesn't read while
   it runs: object data, textures, lights, script groups, menus, and
   strategies it doesn't activate. Sound loads on the main thread because
@@ -130,15 +133,17 @@ same repository. Data and script groups for the level are named `(run)`.
   `strategyListTable.lst` maps a strategy to its `.strategy` templates and
   `loaderListTable.lst` maps a load group to `.loader` files.
   `state/startup.loader` (loaded by file on the main thread, and the only
-  loader that activates) builds `_startup_`. The `-run-` group's
-  `run/run.loader`, loaded on the load thread by `LoadRunAssets()`,
-  builds the level's strategies: the background and clouds, the buildings
-  back and front, the buildings, the foreground, the train, the player
-  ship, the upper and lower HUD, and the enemies and enemy shots. A loader
-  on the load thread must not use `activate="true"`.
-- The `(run)` script group holds the level's sprite scripts. A sprite
-  script that shouldn't act during the update that activates its node
-  behind a menu `Suspend()`s once first.
+  loader that activates) builds `_startup_`. The `-run-` group's loader
+  files, loaded on the load thread by `LoadRunAssets()`, build the
+  level's strategies: the background and clouds, the buildings back and
+  front, the buildings, the foreground, the train, the player ship, the
+  upper and lower HUD, and the enemies and enemy shots. The `-reload-`
+  group lists the five level strategies (buildings, player ship, enemies,
+  enemy shots, train) that a restart deletes and reloads. A loader on the
+  load thread must not use `activate="true"`.
+- The `(run)` script group holds the level's sprite and AI scripts. A
+  sprite script that shouldn't act during the update that activates its
+  node behind a menu `Suspend()`s once first.
 
 ## Build
 - CMake ≥ 3.25, C++26, Linux (X11 + Wayland) and Windows.

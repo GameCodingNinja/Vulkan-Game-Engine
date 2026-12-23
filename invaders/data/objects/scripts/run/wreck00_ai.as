@@ -696,7 +696,15 @@ void Run_RegisterAndLoadAI()
     AIMgr.registerLeaf( "AI_Wreck00_DescendToBuilding" );
     AIMgr.registerLeaf( "AI_Wreck00_DestroyBuilding" );
 
+    AIMgr.registerLeaf( "AI_MiniBoss00_Descend" );
+    AIMgr.registerLeaf( "AI_MiniBoss00_Go" );
+    AIMgr.registerLeaf( "AI_MiniBoss00_DropMines" );
+    AIMgr.registerLeaf( "AI_MiniBoss01_Descend" );
+    AIMgr.registerLeaf( "AI_MiniBoss01_Seek_and_Destroy" );
+
     AIMgr.loadFromXML( "data/objects/ai/wreck00.ai" );
+    AIMgr.loadFromXML( "data/objects/ai/mini_boss_00.ai" );
+    AIMgr.loadFromXML( "data/objects/ai/mini_boss_01.ai" );
 
     // The run state in (main) calls this at restart, before the strategies
     // reload: a separate script group can't call it directly

@@ -9,6 +9,7 @@
         <sprite>
             <scriptList>
                 <script explode="Explode_animation"/>
+                <script burst="DeathBurst_animation"/>
             </scriptList>
         </sprite>
 
@@ -19,7 +20,7 @@
         <sprite>
             <scale x="0.70" y="0.70" z="1"/>
             <scriptList>
-                <script ai_enemy="AI_Wreck00" prepareOnInit="true" ai="true"/>
+                <script ai_enemy="AI_Wreck00" prepareOnInit="true"/>
                 <script hit="Wreck00Ship_Hit"/>
                 <script die="Wreck00Ship_Die"/>
                 <script collision="EnemyShip_CheckForCollideWithPlayer" prepareOnInit="true"/>
@@ -33,7 +34,7 @@
         <sprite>
             <scale x="0.35" y="0.35" z="1"/>
             <scriptList>
-                <script ai_enemy="AI_Pest00" prepareOnInit="true" ai="true"/>
+                <script ai_enemy="AI_Pest00" prepareOnInit="true"/>
                 <script hit="Wreck00Ship_Hit"/>
                 <script die="Pest00Ship_Die"/>
                 <script collision="EnemyShip_CheckForCollideWithPlayer" prepareOnInit="true"/>
@@ -47,7 +48,7 @@
         <sprite>
             <scale x="0.25" y="0.25" z="1"/>
             <scriptList>
-                <script ai_enemy="AI_Pest01" prepareOnInit="true" ai="true"/>
+                <script ai_enemy="AI_Pest01" prepareOnInit="true"/>
                 <script hit="Wreck00Ship_Hit"/>
                 <script die="Pest01Ship_Die"/>
                 <script collision="EnemyShip_CheckForCollideWithPlayer" prepareOnInit="true"/>
@@ -61,7 +62,7 @@
         <sprite>
             <scale x="1.08" y="1.08" z="1"/>
             <scriptList>
-                <script ai_enemy="AI_MiniBoss00" prepareOnInit="true" ai="true"/>
+                <script ai_enemy="AI_MiniBoss00" prepareOnInit="true"/>
                 <script hit="MiniBoss00Ship_Hit"/>
                 <script die="MiniBoss00Ship_Die"/>
                 <script collision="EnemyShip_CheckForCollideWithPlayer" prepareOnInit="true"/>
@@ -75,7 +76,7 @@
         <sprite>
             <scale x="0.50" y="0.50" z="1"/>
             <scriptList>
-                <script ai_enemy="AI_MiniBoss01" prepareOnInit="true" ai="true"/>
+                <script ai_enemy="AI_MiniBoss01" prepareOnInit="true"/>
                 <script hit="MiniBoss01Ship_Hit"/>
                 <script die="MiniBoss01Ship_Die"/>
                 <script collision="EnemyShip_CheckForCollideWithPlayer" prepareOnInit="true"/>
@@ -91,7 +92,7 @@
         <sprite objectName="null_boss00_ship">
             <scale x="1" y="1" z="1"/>
             <scriptList>
-                <script ai_boss="AI_Boss00" prepareOnInit="true" ai="true"/>
+                <script ai_boss="AI_Boss00" prepareOnInit="true"/>
                 <script hit="Boss00Ship_Hit"/>
                 <script die="Boss00Ship_Die"/>
                 <script collision="EnemyShip_CheckForCollideWithPlayer" prepareOnInit="true"/>

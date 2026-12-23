@@ -43,9 +43,11 @@ remove browser-only platform code.
 - This workspace is the Invaders port: the `scriptGameTemplate` host, the
   `(main)`, `(menu)`, and `(run)` script groups, a startup load thread, the
   Invaders menus, and the level (run) state with its player ship, HUD,
-  radar, and wreck00 enemies. The template 3D test scene is gone.
-- Progress: Phases 1 to 7 are complete and committed (with follow-up
-  fixes since the Phase 7 commit).
+  radar, wreck00 enemies, and mini-bosses. The template 3D test scene is
+  gone.
+- Progress: Phases 1 to 7 are complete and committed. Phase 8
+  (mini-bosses) is implemented and uncommitted. The boss battle
+  transition (Phase 10) and the full test matrix remain.
   - Done in Phase 7: AI script registration and tree loading at level
     start (`Run_RegisterAndLoadAI` in the `(run)` group), the shared AI
     data, the wreck00 head/group/leaves (descend, roam, shoot, lock onto a
@@ -58,10 +60,21 @@ remove browser-only platform code.
     score, the music rotation with menu crossfades, the wreck00 spawn
     speed thresholds (levels 5, 10, 20, 40) with the rising wreck00 cap,
     and the full restart/level-reload flow (AI groups and script data
-    cleared, the level's five strategies deleted and reloaded from
+    cleared through the `scriptCleanupCallback` slot, the level's five
+    strategies deleted and reloaded from
     `-reload-`, cameras/player/HUD/timers reset, game over menu closed,
     game start menu reopened).
-  - Left in Phase 7: the full test matrix.
+  - Done in Phase 8: mini_boss_00 (descend to a random height near the
+    player, cross-map flight, mines dropped into the player's path,
+    death bursts picked inside its collision polygons) and mini_boss_01
+    (descend to the player's height, seek and destroy across the wrap),
+    their hit/die scripts and the mine, hit counts that grow per kill,
+    the spawn timer with type rotation and streak, the level gates, ram
+    and mine damage, and the loop sounds with their fades. The AI keeps
+    running while a mini-boss dies, so it keeps flying in X as in JS.
+    The enemy and enemy shot templates now live in the JS-named
+    enemy.strategy and enemyshot.strategy.
+  - Left: the full test matrix.
   - Resolved: the player ship's collision polygon does follow the ship.
     The repro (ship moved 5 px a frame, printing its pos, transPos, the
     collision center, and a transformed polygon point) showed all four
@@ -101,7 +114,16 @@ remove browser-only platform code.
     health bar is rescaled, the player shot takes the ship's facing
     rotation, and the camera edge checks use the rendered position. The
     health spawn timer stays expired until a spawn succeeds, as JS's
-    does.
+    does. From the mini-boss work: the `<script>` lines copied from the JS
+    data had two keys (`ai_enemy` and `ai`), which the parser rejects
+    (this engine has no `ai` flag; the entry function calls the AI manager
+    itself); the math add-on has no `exp()`, so the mine drag uses `pow`;
+    the mine's prepare passed its own sprite, which is implicit; the death
+    bursts needed a script whose signature matched their prepare shape;
+    and a mini-boss stopped moving in X when it died, so its AI now stays
+    until the end of the die script. The Phase 6 menus also gained modal
+    menu support after their phase (`d0a284c`): the start and game over
+    menus ignore the user's Escape, Toggle, and Back actions while idle.
 - The JavaScript invaders game has 287 data files, about 11,800 lines of gameplay,
   AI, and menu scripts, a packed level sprite sheet, 6 AI behavior trees, 5 music
   tracks, 3 enemy sound groups, and 3 menu trees (start, pause, game over).

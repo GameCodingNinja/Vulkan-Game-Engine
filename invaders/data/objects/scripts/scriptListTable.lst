@@ -35,6 +35,10 @@
         "data/objects/scripts/run/playership.as",
         "data/objects/scripts/run/ai_data.as",
         "data/objects/scripts/run/wreck00_ai.as",
-        "data/objects/scripts/run/wreck00.as"
+        "data/objects/scripts/run/wreck00.as",
+        "data/objects/scripts/run/miniboss00_ai.as",
+        "data/objects/scripts/run/miniboss00.as",
+        "data/objects/scripts/run/miniboss01_ai.as",
+        "data/objects/scripts/run/miniboss01.as"
     ]
 }
