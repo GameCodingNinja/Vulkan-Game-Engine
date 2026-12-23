@@ -1,0 +1,8 @@
+<loader>
+
+    <!-- The enemy shots; also reloaded on restart (-reload-) -->
+    <strategy name="_enemy_shot_" defaultGroup="(run)">
+        <node name="wreck00_shot" instance="wreck00_shot" active="false"/>
+    </strategy>
+
+</loader>

@@ -58,6 +58,7 @@
 #include <script/scriptfontmanager.h>
 #include <script/scriptscriptmanager.h>
 #include <script/scriptai.h>
+#include <script/scriptcleanup.h>
 
 // AngelScript lib dependencies
 #include <angelscript.h>
@@ -100,6 +101,9 @@ CGame::~CGame()
     // Free the physics worlds after their bodies' nodes, and before the
     // script engine, since a world holds its contact scripts
     CPhysicsWorldMgr2D::Instance().clear();
+
+    // The cleanup callback holds a script function
+    CScriptCleanup::Instance().clear();
 
     // Shut down the script engine
     CScriptMgr::Instance().cleanup();
@@ -210,6 +214,13 @@ void CGame::RegisterScripts()
     NScriptLightManager::Register();
     NScriptFontManager::Register();
     NScriptScriptManager::Register();
+
+    // The script cleanup callback: the (run) group registers its cleanup
+    // function here and the run state in (main) calls it at restart, since
+    // each script group is its own AngelScript module
+    NScriptCleanup::Register();
+
+    NScriptGlobals::Throw( pEngine->RegisterGlobalProperty( "CScriptCleanup scriptCleanupCallback", &CScriptCleanup::Instance() ) );
 
     // The game's own call
     NScriptGlobals::Throw( pEngine->RegisterGlobalFunction(

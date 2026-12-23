@@ -28,7 +28,6 @@ class CWreck00Data
     float shootPlayerTime = NGameDefs::PASSIVE_SHOOTER_TIME;
     float ramTime = 0;
     int hitCount = 0;
-    bool aiReady = false;       // The descend placed it; until then no collision
 }
 
 array<CWreck00Data @> gWreckData;
@@ -251,7 +250,6 @@ class AI_Wreck00_Descend
         sprite.setPos( RandomInt( int(gAIData.minX), int(gAIData.maxX) ),
             Settings.getDeviceSizeHalf().h + sprite.getNode().getRadius() + RandomInt( 0, 200 ) );
         sprite.setFrame( 0 );
-        data.aiReady = true;
 
         const float offsetY = RandomInt( int(-Settings.getDeviceSizeHalf().h * 0.15), int(Settings.getDeviceSizeHalf().h * 0.5) );
         mEasingY.init( sprite.getPos().y, offsetY, abs(sprite.getPos().y - offsetY) / NGameDefs::PIXEL_PER_SEC_100, NEasing::outSine );
@@ -699,4 +697,8 @@ void Run_RegisterAndLoadAI()
     AIMgr.registerLeaf( "AI_Wreck00_DestroyBuilding" );
 
     AIMgr.loadFromXML( "data/objects/ai/wreck00.ai" );
+
+    // The run state in (main) calls this at restart, before the strategies
+    // reload: a separate script group can't call it directly
+    scriptCleanupCallback.set( @Run_ClearRunAI );
 }

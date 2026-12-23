@@ -23,16 +23,13 @@ void EnemyShip_CheckForCollideWithPlayer( CSprite &sprite )
 {
     while( true )
     {
-        // A wreck00's AI descend places it; until then it sits at 0,0. Other
-        // sprites with this script (the health character) are placed at once.
-        CWreck00Data @data = WreckData( sprite );
-        const bool placed = (data is null) || data.aiReady;
-
+        // The camera comes from the AI data, or the player strategy before
+        // the AI has filled it (the health character)
         CStrategy @playerStrategy = gAIData.playerShipStrategy;
         if( playerStrategy is null )
             @playerStrategy = StrategyMgr.getStrategy( "_player_ship_" );
 
-        if( placed && (playerStrategy !is null) &&
+        if( (playerStrategy !is null) &&
             playerStrategy.getCamera().inView( sprite.getTransPos(), sprite.getNode().getRadius() ) )
         {
             bool checkChildren = false;

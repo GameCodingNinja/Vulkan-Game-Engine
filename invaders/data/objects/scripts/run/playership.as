@@ -40,6 +40,10 @@ void PlayerShip_ShootLazer( CSprite &sprite, float shipVelocity )
         speed = -speed;
     }
 
+    // The shot faces the way the ship's body does (already in radians)
+    if( shipObjectNode !is null )
+        sprite.setRot( shipObjectNode.getObject().getRot(), false );
+
     sprite.setPos( shipSprite.getPos() );
     sprite.incPos( offsetX, offsetY );
 

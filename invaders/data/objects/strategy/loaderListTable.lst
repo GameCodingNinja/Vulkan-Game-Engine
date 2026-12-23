@@ -1,5 +1,17 @@
 {
     "-run-": [
-        "data/objects/strategy/run/run.loader"
+        "data/objects/strategy/run/run.loader",
+        "data/objects/strategy/run/train.loader",
+        "data/objects/strategy/run/buildings.loader",
+        "data/objects/strategy/run/playership.loader",
+        "data/objects/strategy/run/enemy.loader",
+        "data/objects/strategy/run/enemyshot.loader"
+    ],
+    "-reload-": [
+        "data/objects/strategy/run/buildings.loader",
+        "data/objects/strategy/run/playership.loader",
+        "data/objects/strategy/run/enemy.loader",
+        "data/objects/strategy/run/enemyshot.loader",
+        "data/objects/strategy/run/train.loader"
     ]
 }

@@ -51,6 +51,8 @@ namespace NGameDefs
     const float WRECK00_RAM_COOLDOWN = 500;
 
     // Wreck00
+    const int MIN_WRECK00 = 6;
+    const int MAX_WRECK00 = 30;
     const float WRECK00_HOVER_AMP = 8;
     const float WRECK00_HOVER_PERIOD = 1500;
     const float WRECK00_HOVER_RAMP = 500;

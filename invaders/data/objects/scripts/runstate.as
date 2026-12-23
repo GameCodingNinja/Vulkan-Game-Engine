@@ -78,17 +78,22 @@ final class CRunState : iGameState
     // The level's progress
     int mPlayerLevel = 1;
 
-    // Placeholder enemy respawn and ram cooldown
+    // Wreck00 respawn: its countdown and interval, and how many may be out
     float mWreck00SpawnTimer = 2500;
-    float mRamTimer = 0;
+    float mWreck00SpawnInterval = 2500;
+    int mWreck00Max = NGameDefs::MIN_WRECK00;
+    float mWreck00MaxTimer = 20000;
     bool mPlayerDead = false;
+
+    // Each wreck's last ram time, by unique node id (the JavaScript game
+    // keeps ramTime on the sprite)
+    array<uint> mRamIds;
+    array<float> mRamTimes;
+    float mRamClock = 0;
 
     // The health character's spawn timer (enabled from level 3)
     float mHealthSpawnTimer = 0;
     bool mHealthSpawnTimerEnabled = false;
-
-    // The game over menu is up (it opens once per run)
-    bool mGameOverMenuShown = false;
 
     // The music rotation: its tracks, the current one, and its change timer
     array<string> mMusicAry;
@@ -164,8 +169,10 @@ final class CRunState : iGameState
     //
     //  DESC: Set up the level's cameras, strategies, player, HUD, and
     //        clouds from the loaded (run) group
+    //  PARAM: bool reload - the world strategies are still active (a restart),
+    //         so only the reloaded buildings need activating
     //
-    void InitLevel()
+    void InitLevel( bool reload = false )
     {
         // The cameras go back to their XML positions for a fresh start
         CameraMgr.reset();
@@ -178,7 +185,10 @@ final class CRunState : iGameState
         CameraMgr.addToTransList( "radarCamera2" );
         CameraMgr.addToTransList( "trainCamera" );
 
-        StrategyMgr.activateStrategyLst( {"_background_", "_buildingsback_", "_buildingsfront_", "_buildings_", "_forground_"} );
+        if( reload )
+            StrategyMgr.activateStrategy( "_buildings_" );
+        else
+            StrategyMgr.activateStrategyLst( {"_background_", "_buildingsback_", "_buildingsfront_", "_buildings_", "_forground_"} );
 
         @mPlayerStrategy = StrategyMgr.getStrategy( "_player_ship_" );
         @mEnemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
@@ -205,12 +215,16 @@ final class CRunState : iGameState
     {
         mTrainTimer = RandomArbitrary( 10000, 25000 );
         mWreck00SpawnTimer = 2500;
-        mRamTimer = 0;
+        mWreck00SpawnInterval = 2500;
+        mWreck00Max = NGameDefs::MIN_WRECK00;
+        mWreck00MaxTimer = 20000;
+
+        mRamIds.resize( 0 );
+        mRamTimes.resize( 0 );
+        mRamClock = 0;
 
         mHealthSpawnTimer = 0;
         mHealthSpawnTimerEnabled = false;
-
-        mGameOverMenuShown = false;
 
         mMusicTimer = 300000;
 
@@ -426,23 +440,6 @@ final class CRunState : iGameState
     }
 
     //
-    //  DESC: Open the game over menu, once per run (the player dying and the
-    //        last buildings falling can both report it)
-    //
-    void ShowGameOverMenu()
-    {
-        if( mGameOverMenuShown )
-            return;
-
-        mGameOverMenuShown = true;
-        MenuMgr.transitionMenu( "game_over_tree" );
-
-        // Crossfade from the game music to the ambient music
-        SoundMgr.crossfade( SoundMgr.getChannelSound( "music" ),
-            SoundMgr.getSound( "(music)", "LOOP_Synthetic_Humanity" ), 500, NDefs::ESND_FADE_PAUSE );
-    }
-
-    //
     //  DESC: The window lost the focus, the pause menu changed, or a gameplay
     //        action was pressed or released
     //
@@ -472,9 +469,9 @@ final class CRunState : iGameState
         }
         else if( event.type == NGameDefs::EGE_BUILDING_DESTROYED )
         {
-            // The last building fell
+            // The last building fell: the same path as the player's death
             if( event.getCode() == 0 )
-                ShowGameOverMenu();
+                DispatchEvent( NStateDefs::ESE_SHOW_GAME_OVER_MENU );
         }
         else if( event.type == NGameDefs::EGE_HEALTH_SPAWNED )
         {
@@ -482,7 +479,16 @@ final class CRunState : iGameState
         }
         else if( event.type == NStateDefs::ESE_SHOW_GAME_OVER_MENU )
         {
-            ShowGameOverMenu();
+            // Discard the rest of the frame's events (another building could
+            // report the game over again) and start from the first device
+            ActionMgr.clearQueue();
+            ActionMgr.resetLastUsedDevice();
+
+            MenuMgr.transitionMenu( "game_over_tree" );
+
+            // Crossfade from the game music to the ambient music
+            SoundMgr.crossfade( SoundMgr.getChannelSound( "music" ),
+                SoundMgr.getSound( "(music)", "LOOP_Synthetic_Humanity" ), 500, NDefs::ESND_FADE_PAUSE );
         }
         else if( event.type == NGameDefs::EGE_RESTART )
         {
@@ -703,16 +709,18 @@ final class CRunState : iGameState
                 SoundMgr.pauseLoopingSounds( "(run)" );
 
                 // Crossfade from the game music to the ambient music
-                SoundMgr.crossfade( SoundMgr.getChannelSound( "music" ),
-                    SoundMgr.getSound( "(music)", "LOOP_Synthetic_Humanity" ), 500, NDefs::ESND_FADE_PAUSE );
+                if( Settings.getSoundEnabled() && Settings.getSoundMusicEnabled() )
+                    SoundMgr.crossfade( SoundMgr.getChannelSound( "music" ),
+                        SoundMgr.getSound( "(music)", "LOOP_Synthetic_Humanity" ), 500, NDefs::ESND_FADE_PAUSE );
             }
             else
             {
                 SoundMgr.resumeLoopingSounds( "(run)" );
 
                 // Crossfade from the ambient music to the game music
-                SoundMgr.crossfade( SoundMgr.getSound( "(music)", "LOOP_Synthetic_Humanity" ),
-                    SoundMgr.getChannelSound( "music" ), 500, NDefs::ESND_FADE_PAUSE );
+                if( Settings.getSoundEnabled() && Settings.getSoundMusicEnabled() )
+                    SoundMgr.crossfade( SoundMgr.getSound( "(music)", "LOOP_Synthetic_Humanity" ),
+                        SoundMgr.getChannelSound( "music" ), 500, NDefs::ESND_FADE_PAUSE );
             }
 
             mMenuWasActive = menuActive;
@@ -732,17 +740,15 @@ final class CRunState : iGameState
             MoveClouds();
             HandleTrain();
 
-            mRamTimer -= HighResTimer.getElapsedTime();
+            mRamClock += HighResTimer.getElapsedTime();
 
-            // The health character spawns from level 3
+            // The health character spawns from level 3. Like the JavaScript
+            // game's timer, it stays expired until a spawn succeeds.
             if( mHealthSpawnTimerEnabled )
             {
                 mHealthSpawnTimer -= HighResTimer.getElapsedTime();
                 if( mHealthSpawnTimer <= 0 )
-                {
-                    mHealthSpawnTimer = 500;
                     Spawn( "Run_TrySpawnHealthCharacter", "(run)" );
-                }
             }
 
             // Change the music every 5 minutes
@@ -882,9 +888,10 @@ final class CRunState : iGameState
         else if( buildingsCamera.getPos().x > 4500 )
             wrapAroundCamera.setPos( -(buildingsCamera.getPos().x - (NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2)) );
 
-        // Stop the up/down movement at the screen's edges
+        // Stop the up/down movement at the screen's edges. The rendered
+        // (transformed) position is used, as the JavaScript game does.
         const CSize halfSize = Settings.getDeviceSizeHalf();
-        const CPoint shipPos = mShipSprite.getPos();
+        const CPoint shipPos = mShipSprite.getTransPos();
         if( ((mMoveDirY == MOVE_UP) && (shipPos.y > (halfSize.h * 0.73))) ||
             ((mMoveDirY == MOVE_DOWN) && (shipPos.y < -(halfSize.h * 0.92))) )
         {
@@ -896,7 +903,7 @@ final class CRunState : iGameState
         // ship at the end of the screen facing inwards)
         if( mMoveDirX > MOVE_NULL )
         {
-            const float dir = (-levelCamera.getPos().x - shipPos.x) * ((mMoveDirX == MOVE_LEFT) ? -1 : 1);
+            const float dir = (-levelCamera.getTransPos().x - shipPos.x) * ((mMoveDirX == MOVE_LEFT) ? -1 : 1);
 
             if( dir > (halfSize.w - NGameDefs::CAMERA_EASING_OFFSET) )
             {
@@ -942,11 +949,23 @@ final class CRunState : iGameState
         mWreck00SpawnTimer -= elapsed;
         if( mWreck00SpawnTimer <= 0 )
         {
-            mWreck00SpawnTimer = 2500;
+            mWreck00SpawnTimer = mWreck00SpawnInterval;
 
-            CNode @wreckNode = mEnemyStrategy.create( "wreck00_ship" );
-            if( wreckNode !is null )
-                wreckNode.getSprite().setPos( 0, Settings.getDeviceSize().h );
+            if( int(mEnemyStrategy.getActiveCount()) < mWreck00Max )
+            {
+                CNode @wreckNode = mEnemyStrategy.create( "wreck00_ship" );
+                if( wreckNode !is null )
+                    wreckNode.getSprite().setPos( 0, Settings.getDeviceSize().h );
+            }
+
+            // More wrecks allowed over time, up to the cap. The JavaScript
+            // game's timer only advances when checked here, so this matches it.
+            mWreck00MaxTimer -= elapsed;
+            if( (mWreck00MaxTimer <= 0) && (mWreck00Max < NGameDefs::MAX_WRECK00) )
+            {
+                mWreck00MaxTimer = 20000;
+                mWreck00Max++;
+            }
         }
     }
 
@@ -1073,6 +1092,18 @@ final class CRunState : iGameState
                 mHealthSpawnTimer = RandomArbitrary( 20000, 60000 );
                 mHealthSpawnTimerEnabled = true;
             }
+
+            // Spawn the wrecks faster as the level rises
+            if( (mPlayerLevel == 5) && (mWreck00SpawnInterval > 2300) )
+                mWreck00SpawnInterval = 2250;
+            else if( (mPlayerLevel == 10) && (mWreck00SpawnInterval > 2100) )
+                mWreck00SpawnInterval = 2000;
+            else if( (mPlayerLevel == 20) && (mWreck00SpawnInterval > 1800) )
+                mWreck00SpawnInterval = 1750;
+            else if( (mPlayerLevel == 40) && (mWreck00SpawnInterval > 1600) )
+                mWreck00SpawnInterval = 1500;
+
+            mWreck00SpawnTimer = mWreck00SpawnInterval;
         }
 
         mHudProgressBar.incProgressBarValue( value );
@@ -1105,6 +1136,35 @@ final class CRunState : iGameState
     }
 
     //
+    //  DESC: Can this wreck collide with the ship again? Each wreck has its
+    //        own short cooldown, as the JavaScript game's ramTime on the
+    //        sprite, so one ram counts once without blocking hits on other
+    //        enemies.
+    //  PARAM: CNode @wreckNode - the wreck
+    //
+    bool CanCollide( CNode @wreckNode )
+    {
+        const uint id = wreckNode.getUniqueId();
+
+        for( uint i = 0; i < mRamIds.length(); ++i )
+        {
+            if( mRamIds[i] == id )
+            {
+                if( (mRamClock - mRamTimes[i]) < NGameDefs::WRECK00_RAM_COOLDOWN )
+                    return false;
+
+                mRamTimes[i] = mRamClock;
+                return true;
+            }
+        }
+
+        mRamIds.insertLast( id );
+        mRamTimes.insertLast( mRamClock );
+
+        return true;
+    }
+
+    //
     //  DESC: A collision signal from a shot or an enemy
     //
     void HandleCollision( CSprite &spriteA, CSprite &spriteB )
@@ -1131,10 +1191,8 @@ final class CRunState : iGameState
             // A wreck00 rammed the ship: damage both, and the wreck may die
             else if( spriteA.getNode().getId() == NGameDefs::WRECK00_SHIP_ID )
             {
-                if( mRamTimer <= 0 )
+                if( CanCollide( spriteA.getNode() ) )
                 {
-                    mRamTimer = NGameDefs::WRECK00_RAM_COOLDOWN;
-
                     DamagePlayer( NGameDefs::WRECK00_RAM_DAMAGE, shieldHit );
                     PlayerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
 
@@ -1235,15 +1293,16 @@ final class CRunState : iGameState
 
         ResetMusicChannel();
 
-        // Let go of the strategies, then reload the level group
+        // Let go of the strategies, then reload the level's five, as the
+        // JavaScript game's -reloadlevel1- does
         ReleaseLevelHandles();
-        StrategyMgr.deleteStrategyLst( {"_background_", "_buildingsback_", "_buildingsfront_", "_buildings_",
-            "_forground_", "_train_", "_player_ship_", "_upper_hud_", "_lower_hud_", "_enemy_", "_enemy_shot_"} );
+        StrategyMgr.deleteStrategyLst( {"_buildings_", "_enemy_", "_enemy_shot_", "_player_ship_", "_train_"} );
 
-        StrategyLoader.loadGroup( "-run-" );
+        StrategyLoader.loadGroup( "-reload-" );
 
         // A fresh level: cameras, strategies, player, HUD, clouds, timers
-        InitLevel();
+        InitLevel( true );
+        StrategyMgr.sort();
         ResetLevelState();
 
         // One update moves the new nodes into the active lists, so they show
@@ -1282,6 +1341,7 @@ final class CRunState : iGameState
         {
             mHealthBar.setProgressBarMaxValue( NGameDefs::PLAYER_HEALTH_MAX * 2 );
             mHealthBar.setProgressBarValue( NGameDefs::PLAYER_HEALTH_MAX * 2 );
+            mHealthBar.setScale( 0.6, 0.5 );
         }
         else if( featureIndex == 3 )
         {
@@ -1444,9 +1504,9 @@ void Run_RestartFade()
     CColor black( 0, 0, 0, 1 );
     NVisualUtils::ColorTo( 500, black, visual );
 
-    // Clear the (run) group's AI state before its strategies reload
-    Spawn( "Run_ClearLevelAI", "(run)" );
-    Hold( 50 );
+    // Clear the (run) group's AI state before its strategies reload. The
+    // function is registered by that group with the C++ callback slot.
+    scriptCleanupCallback.call();
 
     if( gRunState !is null )
         gRunState.RestartGame();

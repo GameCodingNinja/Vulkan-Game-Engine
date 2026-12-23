@@ -44,8 +44,8 @@ remove browser-only platform code.
   `(main)`, `(menu)`, and `(run)` script groups, a startup load thread, the
   Invaders menus, and the level (run) state with its player ship, HUD,
   radar, and wreck00 enemies. The template 3D test scene is gone.
-- Progress: Phases 1 to 6 are complete and committed. Phase 7 is in
-  progress and uncommitted.
+- Progress: Phases 1 to 7 are complete and committed (with follow-up
+  fixes since the Phase 7 commit).
   - Done in Phase 7: AI script registration and tree loading at level
     start (`Run_RegisterAndLoadAI` in the `(run)` group), the shared AI
     data, the wreck00 head/group/leaves (descend, roam, shoot, lock onto a
@@ -55,12 +55,13 @@ remove browser-only platform code.
     character (spawn timer from level 3, building pick with per-type Y
     offsets, animation, help marker, pickup heal and shot death), game
     over when the last building falls, the building-save heal and bonus
-    score, the music rotation with menu crossfades, and the full
-    restart/level-reload flow (AI groups and script data cleared, the
-    `-run-` strategies deleted and reloaded, cameras/player/HUD/timers
-    reset, game over menu closed, game start menu reopened).
-  - Left in Phase 7: the full test matrix, and the wreck00 spawn speed
-    thresholds (levels 5, 10, 20, 40) with the rising wreck00 cap.
+    score, the music rotation with menu crossfades, the wreck00 spawn
+    speed thresholds (levels 5, 10, 20, 40) with the rising wreck00 cap,
+    and the full restart/level-reload flow (AI groups and script data
+    cleared, the level's five strategies deleted and reloaded from
+    `-reload-`, cameras/player/HUD/timers reset, game over menu closed,
+    game start menu reopened).
+  - Left in Phase 7: the full test matrix.
   - Resolved: the player ship's collision polygon does follow the ship.
     The repro (ship moved 5 px a frame, printing its pos, transPos, the
     collision center, and a transformed polygon point) showed all four
@@ -92,7 +93,15 @@ remove browser-only platform code.
     `EAP_IDLE` press state), which made boost look unlimited; and a
     one-control menu now reactivates its button on any direction press,
     as the JS does (the port skipped the ACTIVE event when the nav
-    pointed back at the active control).
+    pointed back at the active control). And these now follow the JS
+    where they differed: the ram cooldown is per wreck (not one shared
+    timer), music crossfades respect the sound settings, a restart
+    reloads only the five level strategies (`-reload-`) and sorts them,
+    the wreck spawn speeds up by level with a rising cap, the doubled
+    health bar is rescaled, the player shot takes the ship's facing
+    rotation, and the camera edge checks use the rendered position. The
+    health spawn timer stays expired until a spawn succeeds, as JS's
+    does.
 - The JavaScript invaders game has 287 data files, about 11,800 lines of gameplay,
   AI, and menu scripts, a packed level sprite sheet, 6 AI behavior trees, 5 music
   tracks, 3 enemy sound groups, and 3 menu trees (start, pause, game over).

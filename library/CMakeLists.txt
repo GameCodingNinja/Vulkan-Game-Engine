@@ -109,6 +109,7 @@ set(LIBRARY_SOURCES
     script/scriptmenu.cpp
     script/scriptmenumanager.cpp
     script/scriptstrategy.cpp
+    script/scriptcleanup.cpp
     script/scriptcollision.cpp
     script/scriptphysics.cpp
     script/scriptobjectdatamanager.cpp

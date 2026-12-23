@@ -198,10 +198,10 @@ void ClearAIHeads()
 }
 
 //
-//  DESC: Clear the level's AI state before its strategies reload (on
+//  DESC: Clear the run's AI state before its strategies reload (on
 //        restart). Spawned in the (run) group, since its state lives here.
 //
-void Run_ClearLevelAI()
+void Run_ClearRunAI()
 {
     ClearAIHeads();
     ClearWreckData();
