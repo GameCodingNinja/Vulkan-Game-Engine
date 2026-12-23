@@ -6,6 +6,17 @@
 //
 
 //
+//  DESC: Register the mini_boss_01 AI scripts and load its tree
+//
+void MiniBoss01_RegisterAI()
+{
+    AIMgr.registerLeaf( "AI_MiniBoss01_Descend" );
+    AIMgr.registerLeaf( "AI_MiniBoss01_Seek_and_Destroy" );
+
+    AIMgr.loadFromXML( "data/objects/ai/mini_boss_01.ai" );
+}
+
+//
 //  DESC: Descend into the game, to the player ship's height
 //
 class AI_MiniBoss01_Descend

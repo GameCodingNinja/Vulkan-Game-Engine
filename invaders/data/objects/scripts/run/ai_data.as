@@ -43,46 +43,6 @@ array<float> gBuildingYOffset;
 bool gBuildingListFilled = false;
 
 //
-//  DESC: Per-mini-boss state shared by its AI leaves and ship scripts (the
-//        JavaScript game keeps these as fields on the sprite)
-//
-class CMiniBossData
-{
-    float moveX = 0;    // Flight speed, px a frame at 60 fps
-    bool alive = true;  // The die script clears it
-}
-
-array<CMiniBossData @> gMiniBossData;
-array<uint> gMiniBossIds;
-
-//
-//  DESC: A mini-boss's shared state, made on first use
-//
-CMiniBossData @MiniBossData( CSprite @sprite, bool create = false )
-{
-    const uint id = sprite.getNode().getUniqueId();
-
-    for( uint i = 0; i < gMiniBossIds.length(); ++i )
-        if( gMiniBossIds[i] == id )
-            return gMiniBossData[i];
-
-    if( !create )
-        return null;
-
-    CMiniBossData @data = CMiniBossData();
-    gMiniBossIds.insertLast( id );
-    gMiniBossData.insertLast( data );
-
-    return data;
-}
-
-void ClearMiniBossData()
-{
-    gMiniBossData.resize( 0 );
-    gMiniBossIds.resize( 0 );
-}
-
-//
 //  DESC: Fill the living building list from the buildings strategy, once
 //
 void InitBuildingList()
@@ -238,6 +198,26 @@ void ClearAIHeads()
 }
 
 //
+//  DESC: Register every enemy AI's scripts and load its trees. Runs in the
+//        (run) script group on the main thread at level start; each enemy's
+//        own file registers its own.
+//
+void Run_RegisterAndLoadAI()
+{
+    AIMgr.registerHead( "AI_Enemy_Head" );
+
+    Wreck00_RegisterAI();
+    MiniBoss00_RegisterAI();
+    MiniBoss01_RegisterAI();
+    Pest00_RegisterAI();
+    Pest01_RegisterAI();
+
+    // The run state in (main) calls this at restart, before the strategies
+    // reload: a separate script group can't call it directly
+    scriptCleanupCallback.set( @Run_ClearRunAI );
+}
+
+//
 //  DESC: Clear the run's AI state before its strategies reload (on
 //        restart). Spawned in the (run) group, since its state lives here.
 //
@@ -246,6 +226,8 @@ void Run_ClearRunAI()
     ClearAIHeads();
     ClearWreckData();
     ClearMiniBossData();
+    ClearPest00Data();
+    ClearPest01Data();
     AIMgr.clearGroups();
     ClearAIData();
 }

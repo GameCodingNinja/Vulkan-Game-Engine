@@ -62,7 +62,10 @@ void DeathBurst_animation( CSprite &sprite, CSprite &shipSprite, float offsetX, 
     PlayAnim anim;
     anim.init( 24, false, sprite );
 
-    sprite.setPos( shipSprite.getPos().x + offsetX, shipSprite.getPos().y + offsetY );
+    // The ship's position at its last transform, where its collision shape was
+    // when the burst point was picked (as Explode_animation does)
+    const CPoint shipPos = shipSprite.getTransPos();
+    sprite.setPos( shipPos.x + offsetX, shipPos.y + offsetY );
     sprite.transform();
 
     while( !anim.execute() )

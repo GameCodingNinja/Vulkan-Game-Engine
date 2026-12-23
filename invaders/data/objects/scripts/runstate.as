@@ -111,6 +111,13 @@ final class CRunState : iGameState
     array<uint> mMiniBossHitIds;
     array<int> mMiniBossHitCounts;
 
+    // Pests: one shared spawn timer, the type rotation, and the swarm state
+    float mPestSpawnTimer = 0;
+    bool mPestSpawnTimerEnabled = false;
+    string mLastPestType;
+    int mPestStreakCount = 0;
+    bool mSwarmActive = false;
+
     // The health character's spawn timer (enabled from level 3)
     float mHealthSpawnTimer = 0;
     bool mHealthSpawnTimerEnabled = false;
@@ -256,6 +263,12 @@ final class CRunState : iGameState
         mBossRamTimer = 0;
         mMiniBossHitIds.resize( 0 );
         mMiniBossHitCounts.resize( 0 );
+
+        mPestSpawnTimer = RandomArbitrary( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX );
+        mPestSpawnTimerEnabled = false;
+        mLastPestType = "";
+        mPestStreakCount = 0;
+        mSwarmActive = false;
 
         mHealthSpawnTimer = 0;
         mHealthSpawnTimerEnabled = false;
@@ -510,6 +523,13 @@ final class CRunState : iGameState
         else if( event.type == NGameDefs::EGE_HEALTH_SPAWNED )
         {
             mHealthSpawnTimerEnabled = false;
+        }
+        else if( event.type == NGameDefs::EGE_PEST_KILLED )
+        {
+            UpdateHudProgress( (event.getCode() > 0) ? event.getCode() : 1 );
+
+            // The next Pest's spawn timer starts when one dies
+            mPestSpawnTimer = RandomArbitrary( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX );
         }
         else if( event.type == NStateDefs::ESE_SHOW_GAME_OVER_MENU )
         {
@@ -996,12 +1016,62 @@ final class CRunState : iGameState
                 SpawnMiniBoss();
         }
 
+        // Pests, one at a time (enabled from level 2). The swarm's spawn timer
+        // starts over when it's gone.
+        if( mSwarmActive && (CountPest01() == 0) )
+        {
+            mSwarmActive = false;
+            mPestSpawnTimer = RandomArbitrary( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX );
+        }
+
+        if( mPestSpawnTimerEnabled )
+        {
+            mPestSpawnTimer -= elapsed;
+            if( mPestSpawnTimer <= 0 )
+            {
+                mPestSpawnTimer = RandomArbitrary( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX );
+
+                // None while a mini-boss is out, until the level reaches the
+                // battle spawn level
+                if( ((mPlayerLevel >= NGameDefs::PEST_BATTLE_SPAWN_LEVEL) || !IsMiniBossActive()) &&
+                    (CountPests() == 0) )
+                {
+                    string pestType = (RandomArbitrary( 0, 1 ) < 0.5) ? "pest01_ship" : "pest00_ship";
+
+                    // After a streak of one, the other spawns next
+                    if( (pestType == mLastPestType) && (mPestStreakCount >= NGameDefs::MAX_PEST_STREAK) )
+                        pestType = (pestType == "pest01_ship") ? "pest00_ship" : "pest01_ship";
+
+                    if( pestType == mLastPestType )
+                        mPestStreakCount++;
+                    else
+                    {
+                        mLastPestType = pestType;
+                        mPestStreakCount = 1;
+                    }
+
+                    if( pestType == "pest01_ship" )
+                    {
+                        mSwarmActive = true;
+                        Spawn( "Run_SpawnPest01Swarm", "(run)" );
+                    }
+                    else
+                    {
+                        // Its AI positions it above the screen
+                        CNode @pestNode = mEnemyStrategy.create( "pest00_ship" );
+                        if( pestNode !is null )
+                            pestNode.getSprite().setPos( 0, Settings.getDeviceSize().h );
+                    }
+                }
+            }
+        }
+
         mWreck00SpawnTimer -= elapsed;
         if( mWreck00SpawnTimer <= 0 )
         {
             mWreck00SpawnTimer = mWreck00SpawnInterval;
 
-            if( int(mEnemyStrategy.getActiveCount()) < mWreck00Max )
+            if( (int(mEnemyStrategy.getActiveCount()) - CountPests()) < mWreck00Max )
             {
                 CNode @wreckNode = mEnemyStrategy.create( "wreck00_ship" );
                 if( wreckNode !is null )
@@ -1143,6 +1213,13 @@ final class CRunState : iGameState
                 mHealthSpawnTimerEnabled = true;
             }
 
+            // Enable the Pest spawns at their threshold
+            if( (mPlayerLevel >= NGameDefs::PEST_LEVEL_THRESHOLD) && !mPestSpawnTimerEnabled )
+            {
+                mPestSpawnTimer = RandomArbitrary( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX );
+                mPestSpawnTimerEnabled = true;
+            }
+
             // Enable mini-boss spawns at the first threshold
             if( (mPlayerLevel >= NGameDefs::MINI_BOSS_01_LEVEL_THRESHOLD) && !mAllowMiniBoss )
             {
@@ -1194,21 +1271,22 @@ final class CRunState : iGameState
     }
 
     //
-    //  DESC: Can this wreck collide with the ship again? Each wreck has its
+    //  DESC: Can this enemy collide with the ship again? Each enemy has its
     //        own short cooldown, as the JavaScript game's ramTime on the
     //        sprite, so one ram counts once without blocking hits on other
     //        enemies.
-    //  PARAM: CNode @wreckNode - the wreck
+    //  PARAM: CNode @node - the enemy
+    //         float cooldown - its ram cooldown (ms)
     //
-    bool CanCollide( CNode @wreckNode )
+    bool CanCollide( CNode @node, float cooldown )
     {
-        const uint id = wreckNode.getUniqueId();
+        const uint id = node.getUniqueId();
 
         for( uint i = 0; i < mRamIds.length(); ++i )
         {
             if( mRamIds[i] == id )
             {
-                if( (mRamClock - mRamTimes[i]) < NGameDefs::WRECK00_RAM_COOLDOWN )
+                if( (mRamClock - mRamTimes[i]) < cooldown )
                     return false;
 
                 mRamTimes[i] = mRamClock;
@@ -1220,6 +1298,59 @@ final class CRunState : iGameState
         mRamTimes.insertLast( mRamClock );
 
         return true;
+    }
+
+    //
+    //  DESC: Number of living Pests (not counting one that's dying)
+    //
+    int CountPests()
+    {
+        int count = 0;
+
+        for( uint i = 0; i < mEnemyStrategy.getActiveCount(); ++i )
+        {
+            CNode @node = mEnemyStrategy.getActiveNode( i );
+            const int id = node.getId();
+
+            if( ((id == NGameDefs::PEST00_SHIP_ID) || (id == NGameDefs::PEST01_SHIP_ID)) && node.getSprite().isCollisionEnabled() )
+                count++;
+        }
+
+        return count;
+    }
+
+    //
+    //  DESC: Number of living pest01 swarm members
+    //
+    int CountPest01()
+    {
+        int count = 0;
+
+        for( uint i = 0; i < mEnemyStrategy.getActiveCount(); ++i )
+        {
+            CNode @node = mEnemyStrategy.getActiveNode( i );
+
+            if( (node.getId() == NGameDefs::PEST01_SHIP_ID) && node.getSprite().isCollisionEnabled() )
+                count++;
+        }
+
+        return count;
+    }
+
+    //
+    //  DESC: Is a mini-boss out?
+    //
+    bool IsMiniBossActive()
+    {
+        for( uint i = 0; i < mEnemyStrategy.getActiveCount(); ++i )
+        {
+            const int id = mEnemyStrategy.getActiveNode( i ).getId();
+
+            if( (id == NGameDefs::MINI_BOSS_00_SHIP_ID) || (id == NGameDefs::MINI_BOSS_01_SHIP_ID) )
+                return true;
+        }
+
+        return false;
     }
 
     //
@@ -1315,7 +1446,7 @@ final class CRunState : iGameState
             // A wreck00 rammed the ship: damage both, and the wreck may die
             else if( spriteA.getNode().getId() == NGameDefs::WRECK00_SHIP_ID )
             {
-                if( CanCollide( spriteA.getNode() ) )
+                if( CanCollide( spriteA.getNode(), NGameDefs::WRECK00_RAM_COOLDOWN ) )
                 {
                     DamagePlayer( NGameDefs::WRECK00_RAM_DAMAGE, shieldHit );
                     PlayerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
@@ -1346,6 +1477,44 @@ final class CRunState : iGameState
                     DamagePlayer( NGameDefs::MINI_BOSS_RAM_DAMAGE, shieldHit );
                     PlayerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
                 }
+            }
+            // A pest projectile hit the ship
+            else if( spriteA.getNode().getId() == NGameDefs::PEST00_SHOT_ID )
+            {
+                spriteA.setCollisionEnable( false );
+
+                DamagePlayer( NGameDefs::PEST00_MISSILE_DAMAGE, shieldHit );
+                PlayerHitEffect( spriteA, "player_hit", shieldHit );
+
+                // Its hit script hides it; its flight script frees it
+                spriteA.prepare( "hit" );
+            }
+            else if( spriteA.getNode().getId() == NGameDefs::PEST01_SHOT_ID )
+            {
+                spriteA.setCollisionEnable( false );
+
+                DamagePlayer( NGameDefs::PEST01_SHOT_DAMAGE, shieldHit );
+                PlayerHitEffect( spriteA, "player_hit", shieldHit );
+
+                spriteA.prepare( "hit" );
+            }
+            // A pest00 rammed the ship: it only damages the player
+            else if( spriteA.getNode().getId() == NGameDefs::PEST00_SHIP_ID )
+            {
+                if( CanCollide( spriteA.getNode(), NGameDefs::PEST00_RAM_COOLDOWN ) )
+                {
+                    DamagePlayer( NGameDefs::PEST00_RAM_DAMAGE, shieldHit );
+                    PlayerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
+                }
+            }
+            // A pest01 swarm member rammed the ship: it dies
+            else if( spriteA.getNode().getId() == NGameDefs::PEST01_SHIP_ID )
+            {
+                DamagePlayer( NGameDefs::PEST01_RAM_DAMAGE, shieldHit );
+                PlayerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
+
+                spriteA.setCollisionEnable( false );
+                spriteA.prepare( "die", hitShip );
             }
             // The player picked up the health character
             else if( spriteA.getNode().getId() == NGameDefs::HEALTH_CHARACTER )
@@ -1407,6 +1576,16 @@ final class CRunState : iGameState
 
             mHealthSpawnTimer = RandomArbitrary( 20000, 60000 );
             mHealthSpawnTimerEnabled = true;
+        }
+        // A player shot hit a pest
+        else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
+                 ((spriteB.getNode().getId() == NGameDefs::PEST00_SHIP_ID) ||
+                  (spriteB.getNode().getId() == NGameDefs::PEST01_SHIP_ID)) )
+        {
+            spriteA.setCollisionEnable( false );
+            spriteB.prepare( "hit", spriteA );
+
+            SoundMgr.play( "(run)", "enemy_explosion" );
         }
         // A player shot hit a mini-boss
         else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&

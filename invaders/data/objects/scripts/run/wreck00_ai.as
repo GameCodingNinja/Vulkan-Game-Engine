@@ -5,6 +5,21 @@
 //         building, attack and destroy it
 //
 
+//
+//  DESC: Register the wreck00 AI scripts and load its tree
+//
+void Wreck00_RegisterAI()
+{
+    AIMgr.registerGroup( "AI_Wreck00_Group" );
+    AIMgr.registerLeaf( "AI_Wreck00_Shoot" );
+    AIMgr.registerLeaf( "AI_Wreck00_Descend" );
+    AIMgr.registerLeaf( "AI_Wreck00_Roam" );
+    AIMgr.registerLeaf( "AI_Wreck00_DescendToBuilding" );
+    AIMgr.registerLeaf( "AI_Wreck00_DestroyBuilding" );
+
+    AIMgr.loadFromXML( "data/objects/ai/wreck00.ai" );
+}
+
 // The shapes of a roam leg's path
 const int WRECK00_PATH_STRAIGHT = 0;
 const int WRECK00_PATH_DIP = 1;
@@ -678,35 +693,4 @@ class AI_Wreck00_DestroyBuilding
 
         return mState;
     }
-}
-
-//
-//  DESC: Register the AI scripts and load the enemy trees. Runs in the
-//        (run) script group, so the classes resolve there, on the main
-//        thread at level start.
-//
-void Run_RegisterAndLoadAI()
-{
-    AIMgr.registerHead( "AI_Enemy_Head" );
-
-    AIMgr.registerGroup( "AI_Wreck00_Group" );
-    AIMgr.registerLeaf( "AI_Wreck00_Shoot" );
-    AIMgr.registerLeaf( "AI_Wreck00_Descend" );
-    AIMgr.registerLeaf( "AI_Wreck00_Roam" );
-    AIMgr.registerLeaf( "AI_Wreck00_DescendToBuilding" );
-    AIMgr.registerLeaf( "AI_Wreck00_DestroyBuilding" );
-
-    AIMgr.registerLeaf( "AI_MiniBoss00_Descend" );
-    AIMgr.registerLeaf( "AI_MiniBoss00_Go" );
-    AIMgr.registerLeaf( "AI_MiniBoss00_DropMines" );
-    AIMgr.registerLeaf( "AI_MiniBoss01_Descend" );
-    AIMgr.registerLeaf( "AI_MiniBoss01_Seek_and_Destroy" );
-
-    AIMgr.loadFromXML( "data/objects/ai/wreck00.ai" );
-    AIMgr.loadFromXML( "data/objects/ai/mini_boss_00.ai" );
-    AIMgr.loadFromXML( "data/objects/ai/mini_boss_01.ai" );
-
-    // The run state in (main) calls this at restart, before the strategies
-    // reload: a separate script group can't call it directly
-    scriptCleanupCallback.set( @Run_ClearRunAI );
 }

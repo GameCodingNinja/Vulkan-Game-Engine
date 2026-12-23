@@ -7,14 +7,14 @@
             "options": {
                 "cwd": "${workspaceRoot}/build"
             },
-            "command": "cmake --build .",
+            "command": "cmake --build . --parallel 15",
             "problemMatcher": [],
             "group": {
                 "kind": "build",
                 "isDefault": true
             },
             "windows": {
-                "command": "cmake --build . --config Debug"
+                "command": "cmake --build . --config Debug --parallel 15"
             }
         },
         {
@@ -25,10 +25,10 @@
             },
             "problemMatcher": [],
             "linux": {
-                "command": "cmake --build . --parallel 10"
+                "command": "cmake --build . --parallel 15"
             },
             "windows": {
-                "command": "cmake --build . --config Debug --parallel 10"
+                "command": "cmake --build . --config Debug --parallel 15"
             }
         },
         {
@@ -39,10 +39,10 @@
             },
             "problemMatcher": [],
             "linux": {
-                "command": "cmake --build release --parallel 10"
+                "command": "cmake --build release --parallel 15"
             },
             "windows": {
-                "command": "cmake --build release --config Release --parallel 10"
+                "command": "cmake --build release --config Release --parallel 15"
             }
         },
         {
@@ -142,7 +142,7 @@
             "options": {
                 "cwd": "${workspaceRoot}"
             },
-            "command": "cmake --build mingw --parallel 10",
+            "command": "cmake --build mingw --parallel 15",
             "problemMatcher": []
         },
         {
@@ -160,7 +160,7 @@
             "options": {
                 "cwd": "${workspaceRoot}"
             },
-            "command": "cmake --build mingw-release --parallel 10",
+            "command": "cmake --build mingw-release --parallel 15",
             "problemMatcher": []
         },
         {

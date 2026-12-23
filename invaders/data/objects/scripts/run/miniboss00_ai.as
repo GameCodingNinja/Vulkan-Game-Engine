@@ -6,23 +6,15 @@
 //
 
 //
-//  DESC: What every mini-boss AI leaf needs: the node data, the head, the
-//        sprite, and the mini-boss's shared state
+//  DESC: Register the mini_boss_00 AI scripts and load its tree
 //
-class CMiniBossNode
+void MiniBoss00_RegisterAI()
 {
-    AINodeData @nodeData;
-    AIHead @head;
-    CSprite @sprite;
-    CMiniBossData @data;
+    AIMgr.registerLeaf( "AI_MiniBoss00_Descend" );
+    AIMgr.registerLeaf( "AI_MiniBoss00_Go" );
+    AIMgr.registerLeaf( "AI_MiniBoss00_DropMines" );
 
-    void setup( AINodeData @inNodeData, AIHead @inHead, CSprite @inSprite )
-    {
-        @nodeData = inNodeData;
-        @head = inHead;
-        @sprite = inSprite;
-        @data = MiniBossData( sprite, true );
-    }
+    AIMgr.loadFromXML( "data/objects/ai/mini_boss_00.ai" );
 }
 
 //

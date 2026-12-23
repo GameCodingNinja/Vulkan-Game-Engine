@@ -35,7 +35,7 @@
             <scale x="0.35" y="0.35" z="1"/>
             <scriptList>
                 <script ai_enemy="AI_Pest00" prepareOnInit="true"/>
-                <script hit="Wreck00Ship_Hit"/>
+                <script hit="Pest00Ship_Hit"/>
                 <script die="Pest00Ship_Die"/>
                 <script collision="EnemyShip_CheckForCollideWithPlayer" prepareOnInit="true"/>
             </scriptList>
@@ -49,7 +49,7 @@
             <scale x="0.25" y="0.25" z="1"/>
             <scriptList>
                 <script ai_enemy="AI_Pest01" prepareOnInit="true"/>
-                <script hit="Wreck00Ship_Hit"/>
+                <script hit="Pest01Ship_Hit"/>
                 <script die="Pest01Ship_Die"/>
                 <script collision="EnemyShip_CheckForCollideWithPlayer" prepareOnInit="true"/>
             </scriptList>
