@@ -12,6 +12,10 @@ namespace NGameDefs
     // The static background layers wrap at this distance
     const float LOOPING_BKG_WRAP_DIST = 1280;
 
+    // The enemies render across the wrap point in a wider band than the
+    // buildings (big enemies like the boss sit right up to it)
+    const float ENEMY_WRAP_RENDER_DIST = 4500;
+
     // The player ship
     const float PLAYER_SHIP_SPEED = 12;
     const float PLAYER_SHIP_BOOST_SPEED = 16;
@@ -29,6 +33,8 @@ namespace NGameDefs
     const int EGE_BUILDING_DESTROYED = 0x9100;
     const int EGE_RESTART = 0x9101;
     const int EGE_ENEMY_KILLED = 0x9102;
+    const int EGE_BUILDING_SAVED = 0x9103;
+    const int EGE_HEALTH_SPAWNED = 0x9104;
 
     // Speeds are in pixels per this unit per second
     const float PIXEL_PER_SEC_100 = 100;
@@ -37,6 +43,12 @@ namespace NGameDefs
     const float PASSIVE_SHOOTER_TIME = 2000;
     const float AGGRESSIVE_SHOOTER_TIME = 1000;
     const float DESTROY_BUILDING_SHOOTER_TIME = 500;
+
+    // Damage a wreck00 and its shot do to the player ship
+    const float WRECK00_SHOT_DAMAGE = 10;
+    const float WRECK00_AGGRESSIVE_SHOT_DAMAGE = 20;
+    const float WRECK00_RAM_DAMAGE = 15;
+    const float WRECK00_RAM_COOLDOWN = 500;
 
     // Wreck00
     const float WRECK00_HOVER_AMP = 8;
@@ -65,4 +77,5 @@ namespace NGameDefs
     const int WRECK00_SHIP_ID = -3;
     const int WRECK00_SHOT_ID = -2;
     const int HEALTH_CHARACTER = -50;
+    const int HEALTH_HELP = -51;
 }

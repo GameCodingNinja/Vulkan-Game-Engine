@@ -11,6 +11,10 @@ namespace NScriptSprite
 {
     // Register the class with AngelScript
     void Register();
+
+    // Register the prepare overload that takes a strategy and a bool.
+    // Call after CStrategy is registered.
+    void RegisterStrategyPrepare( const char * pType );
 }
 
 #endif

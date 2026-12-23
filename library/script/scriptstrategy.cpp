@@ -25,6 +25,7 @@
 #include <script/scriptmanager.h>
 #include <script/scriptglobals.h>
 #include <script/scriptobject.h>
+#include <script/scriptsprite.h>
 #include <utilities/genfunc.h>
 #include <utilities/exceptionhandling.h>
 
@@ -272,5 +273,10 @@ namespace NScriptStrategy
         Throw( pEngine->RegisterObjectMethod("CStrategyLoader", "void load(const string &in)",          WRAP_MFN(CStrategyLoader, load),                asCALL_GENERIC) );
 
         Throw( pEngine->RegisterGlobalProperty("CStrategyLoader StrategyLoader", &CStrategyLoader::Instance()) );
+
+        // The prepare overload that takes a strategy and a bool, now that
+        // CStrategy exists
+        NScriptSprite::RegisterStrategyPrepare( "CObject" );
+        NScriptSprite::RegisterStrategyPrepare( "CSprite" );
     }
 }

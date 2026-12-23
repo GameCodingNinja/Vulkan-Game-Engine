@@ -27,6 +27,43 @@ CAIData gAIData;
 
 bool gAIHeadFilled = false;
 
+// The health character's Y offset on each building type (building01 to
+// building08), from the JavaScript game's level state
+array<float> gBuildingTypeYOffset = { 80, 102, 45, 86, 110, 68, 66, 98 };
+
+// The building type of each head in run.loader, in order (the block of 14
+// repeats twice)
+array<int> gBuildingTypeOrder = { 1, 4, 7, 2, 3, 8, 1, 5, 3, 2, 7, 4, 6, 5 };
+
+// The Y offset of each living building, parallel to gAIData.buildings
+array<float> gBuildingYOffset;
+
+// The building list is filled on its first use: by the AI, or by a building
+// being destroyed (so the count is right before any enemy existed)
+bool gBuildingListFilled = false;
+
+//
+//  DESC: Fill the living building list from the buildings strategy, once
+//
+void InitBuildingList()
+{
+    if( gBuildingListFilled )
+        return;
+
+    CStrategy @buildingsStrategy = StrategyMgr.getStrategy( "_buildings_" );
+
+    gAIData.buildings.resize( 0 );
+    gBuildingYOffset.resize( 0 );
+
+    for( uint i = 0; i < buildingsStrategy.getActiveCount(); ++i )
+    {
+        gAIData.buildings.insertLast( buildingsStrategy.getActiveNode( i ) );
+        gBuildingYOffset.insertLast( gBuildingTypeYOffset[gBuildingTypeOrder[i % 14] - 1] );
+    }
+
+    gBuildingListFilled = true;
+}
+
 //
 //  DESC: Fill the AI data if it hasn't been yet
 //
@@ -42,9 +79,7 @@ void InitAIData()
     @gAIData.enemyShotStrategy = StrategyMgr.getStrategy( "_enemy_shot_" );
     @gAIData.buildingsStrategy = StrategyMgr.getStrategy( "_buildings_" );
 
-    gAIData.buildings.resize( 0 );
-    for( uint i = 0; i < gAIData.buildingsStrategy.getActiveCount(); ++i )
-        gAIData.buildings.insertLast( gAIData.buildingsStrategy.getActiveNode( i ) );
+    InitBuildingList();
 
     if( gAIData.buildings.length() > 0 )
     {
@@ -64,6 +99,8 @@ void ClearAIData()
     @gAIData.playerShipSprite = null;
     @gAIData.camera = null;
     gAIData.buildings.resize( 0 );
+    gBuildingYOffset.resize( 0 );
+    gBuildingListFilled = false;
     gAIData.minX = 0;
     gAIData.maxX = 0;
     @gAIData.enemyStrategy = null;
@@ -71,6 +108,30 @@ void ClearAIData()
     @gAIData.buildingsStrategy = null;
 
     gAIHeadFilled = false;
+}
+
+//
+//  DESC: Take a building out of the AI's list, before its node is freed
+//  PARAM: CNode @node - the building node
+//
+void RemoveBuildingData( CNode @node )
+{
+    if( node is null )
+        return;
+
+    InitBuildingList();
+
+    const uint id = node.getUniqueId();
+
+    for( uint i = 0; i < gAIData.buildings.length(); ++i )
+    {
+        if( gAIData.buildings[i].getUniqueId() == id )
+        {
+            gAIData.buildings.removeAt( i );
+            gBuildingYOffset.removeAt( i );
+            break;
+        }
+    }
 }
 
 //
@@ -134,6 +195,18 @@ void ClearAIHeads()
 
     gAIHeads.resize( 0 );
     gAIHeadIds.resize( 0 );
+}
+
+//
+//  DESC: Clear the level's AI state before its strategies reload (on
+//        restart). Spawned in the (run) group, since its state lives here.
+//
+void Run_ClearLevelAI()
+{
+    ClearAIHeads();
+    ClearWreckData();
+    AIMgr.clearGroups();
+    ClearAIData();
 }
 
 //

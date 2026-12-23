@@ -420,7 +420,10 @@ void CMenu::navigateMenu( EAction action )
         for( size_t i = 1; (i < m_controlNodeVec.size()) && (pNavNode != nullptr) && pNavNode->getControl()->isDisabled(); ++i )
             pNavNode = pNavNode->getNode( action );
 
-        if( (pNavNode != nullptr) && (pNavNode != m_pActiveNode) && !pNavNode->getControl()->isDisabled() )
+        // The JavaScript engine re-sends ACTIVE even when the nav points back
+        // to the active control: that is how a one-control menu reactivates
+        // its button after the control was deactivated (focus loss, mouse)
+        if( (pNavNode != nullptr) && !pNavNode->getControl()->isDisabled() )
         {
             m_pActiveNode = pNavNode;
 

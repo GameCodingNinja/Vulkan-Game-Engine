@@ -13,6 +13,7 @@
 
 // Game lib dependencies
 #include <sprite/sprite.h>
+#include <strategy/strategy.h>
 #include <script/scriptmanager.h>
 #include <script/scriptglobals.h>
 #include <script/scriptobject.h>
@@ -55,6 +56,16 @@ namespace NScriptSprite
     }
 
     //
+    //  DESC: Get a strategy argument's script handle for a script parameter
+    //  PARAM: asIScriptGeneric * pScriptGen - the generic call
+    //         int index - argument index
+    //
+    CScriptRef<CObject> * GetStrategyArg( asIScriptGeneric * pScriptGen, int index )
+    {
+        return NScriptObject::Get<CStrategy>( *static_cast<CObjectRef *>(pScriptGen->GetArgAddress(index)) ).getScriptRef();
+    }
+
+    //
     //  DESC: Prepare a script with extra parameters
     //
     void PrepareWithParams( asIScriptGeneric * pScriptGen, CScriptParam * pParams, size_t count )
@@ -91,6 +102,16 @@ namespace NScriptSprite
             CScriptParam( GetSpriteArg(pScriptGen, 2) ),
             CScriptParam( pScriptGen->GetArgFloat(3) ),
             CScriptParam( pScriptGen->GetArgFloat(4) ) };
+        PrepareWithParams( pScriptGen, paramAry, 4 );
+    }
+
+    void PrepareTwoSpritesStrategyBool( asIScriptGeneric * pScriptGen )
+    {
+        CScriptParam paramAry[] = {
+            CScriptParam( GetSpriteArg(pScriptGen, 1) ),
+            CScriptParam( GetSpriteArg(pScriptGen, 2) ),
+            CScriptParam( GetStrategyArg(pScriptGen, 3) ),
+            CScriptParam( pScriptGen->GetArgByte(4) != 0 ) };
         PrepareWithParams( pScriptGen, paramAry, 4 );
     }
 
@@ -153,6 +174,20 @@ namespace NScriptSprite
         Throw( pEngine->RegisterObjectMethod(pType, "bool stopAndRecycle(const string &in)", asFUNCTION(StopAndRecycle), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod(pType, "bool stopAndRestart(const string &in)", asFUNCTION(StopAndRestart), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod(pType, "void resetAndRecycle()", asFUNCTION(ResetAndRecycle), asCALL_GENERIC) );
+    }
+
+    //
+    //  DESC: Register the prepare overload that takes a strategy and a bool.
+    //        Called once CStrategy is registered.
+    //  PARAM: const char * pType - the registered script type
+    //
+    void RegisterStrategyPrepare( const char * pType )
+    {
+        using NScriptGlobals::Throw;
+
+        asIScriptEngine * pEngine = CScriptMgr::Instance().getEnginePtr();
+
+        Throw( pEngine->RegisterObjectMethod(pType, "bool prepare(const string &in, CSprite &, CSprite &, CStrategy &, bool = true)", asFUNCTION(PrepareTwoSpritesStrategyBool), asCALL_GENERIC) );
     }
 
     //

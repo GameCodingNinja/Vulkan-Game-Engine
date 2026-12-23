@@ -51,18 +51,48 @@ remove browser-only platform code.
     data, the wreck00 head/group/leaves (descend, roam, shoot, lock onto a
     building, attack and destroy it), the wreck00 ship and shot scripts,
     the wreck00 enemy and enemy-shot strategies, the enemy spawn timer,
-    collision scoring, and the collision-signal handling.
-  - Left in Phase 7: the health character, game over when all buildings
-    fall, the building-save bonus, music rotation and fades, the
-    restart/level-reload flow, and the full test matrix.
-  - Open issue: the player ship's collision polygon may not follow the
-    ship after it moves. Needs a runtime repro comparing the sprite
-    position with its transformed collision center.
+    collision scoring, and the collision-signal handling. Also the health
+    character (spawn timer from level 3, building pick with per-type Y
+    offsets, animation, help marker, pickup heal and shot death), game
+    over when the last building falls, the building-save heal and bonus
+    score, the music rotation with menu crossfades, and the full
+    restart/level-reload flow (AI groups and script data cleared, the
+    `-run-` strategies deleted and reloaded, cameras/player/HUD/timers
+    reset, game over menu closed, game start menu reopened).
+  - Left in Phase 7: the full test matrix, and the wreck00 spawn speed
+    thresholds (levels 5, 10, 20, 40) with the rising wreck00 cap.
+  - Resolved: the player ship's collision polygon does follow the ship.
+    The repro (ship moved 5 px a frame, printing its pos, transPos, the
+    collision center, and a transformed polygon point) showed all four
+    moving together, 1:1. Checks use the last transform, so a script sees
+    the ship one frame behind, as in the JavaScript engine.
   - Fixed while porting: a divide by zero in the camera edge easing
     (AngelScript throws where JS gets `Infinity`), a duplicate AI script
     registration call in `HandleTrain`, a null parent in
     `Wreck00Ship_Hit`, and collisions from the enemy before its AI has
-    positioned it.
+    positioned it. Also: the health character's template wasn't in the
+    loaded enemy strategy (it became a plain object-data sprite with no
+    scripts or id), the explosion kept a reference to a freed ship and
+    freed its node from the wrong strategy (a crash when the health
+    character was shot), and the game over menu could toggle more than
+    once when several buildings finished falling. Also a wreck spawned at
+    0,0 hit the player on its first AI frame: collision checks use the
+    last transform, so it is now spawned above the view, as the
+    JavaScript game spawns it. And the collision callback ignored wreck00
+    projectiles and rams: shots did no damage and stayed alive, and a ram
+    damaged only the player. Both now follow the JavaScript state's
+    callback (shot damage 10, aggressive 20, ram 15, which also counts a
+    hit on the wreck), and a wreck shot that hits is hidden and freed by
+    its own shoot script, since a node freed at once left the hit's
+    explosion a stale reference (a crash). And `getNode()` throws for an
+    instance that isn't there, so the health character and its help
+    marker are found by scanning active heads by id. Also: a player shot
+    hitting a wreck00 now plays its explosion sound; the boost and shield
+    bars recharged past their maximum forever (the JS stops them with an
+    `EAP_IDLE` press state), which made boost look unlimited; and a
+    one-control menu now reactivates its button on any direction press,
+    as the JS does (the port skipped the ACTIVE event when the nav
+    pointed back at the active control).
 - The JavaScript invaders game has 287 data files, about 11,800 lines of gameplay,
   AI, and menu scripts, a packed level sprite sheet, 6 AI behavior trees, 5 music
   tracks, 3 enemy sound groups, and 3 menu trees (start, pause, game over).

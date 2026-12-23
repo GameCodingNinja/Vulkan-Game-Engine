@@ -23,19 +23,25 @@ void EnemyShip_CheckForCollideWithPlayer( CSprite &sprite )
 {
     while( true )
     {
-        // The AI descend places the enemy; until then it sits at 0,0
+        // A wreck00's AI descend places it; until then it sits at 0,0. Other
+        // sprites with this script (the health character) are placed at once.
         CWreck00Data @data = WreckData( sprite );
+        const bool placed = (data is null) || data.aiReady;
 
-        if( (data !is null) && data.aiReady && gAIData.camera !is null &&
-            gAIData.camera.inView( sprite.getTransPos(), sprite.getNode().getRadius() ) )
+        CStrategy @playerStrategy = gAIData.playerShipStrategy;
+        if( playerStrategy is null )
+            @playerStrategy = StrategyMgr.getStrategy( "_player_ship_" );
+
+        if( placed && (playerStrategy !is null) &&
+            playerStrategy.getCamera().inView( sprite.getTransPos(), sprite.getNode().getRadius() ) )
         {
             bool checkChildren = false;
 
-            CNode @shieldNode = gAIData.playerShipStrategy.getNode( "player_ship" ).findChild( "player_shield" );
+            CNode @shieldNode = playerStrategy.getNode( "player_ship" ).findChild( "player_shield" );
             if( shieldNode !is null )
                 checkChildren = shieldNode.getSprite().isVisible();
 
-            sprite.checkForCollision( gAIData.playerShipStrategy, checkChildren );
+            sprite.checkForCollision( playerStrategy, checkChildren );
 
             // Shot down: the ship let go of the enemy
             if( !sprite.isCollisionEnabled() )
@@ -115,11 +121,14 @@ void SpriteCollisionCheck( CSprite &sprite, CStrategy &strategy )
 }
 
 //
-//  DESC: The wreck00 shot hit the player: free it
+//  DESC: The wreck00 shot hit the player. Hide it and let its shoot script
+//        free it when it leaves the view: the hit's explosion (and the
+//        ship's hit script) still read it this frame, and the JavaScript
+//        engine's recycled sprites stay valid for them.
 //
 void Wreck00Shot_Hit( CSprite &sprite )
 {
-    StrategyMgr.getStrategy( "_enemy_shot_" ).destroy( sprite.getNode() );
+    sprite.setVisible( false );
 }
 
 //
@@ -131,9 +140,10 @@ void Wreck00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
 {
     if( projectileSprite.getNode().getId() != NGameDefs::PLAYER_SHIP_ID )
     {
-        CNode @explodeNode = StrategyMgr.getStrategy( "_enemy_" ).create( "explode" );
+        CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
+        CNode @explodeNode = enemyStrategy.create( "explode" );
         if( explodeNode !is null )
-            explodeNode.getSprite().prepare( "explode", projectileSprite, sprite );
+            explodeNode.getSprite().prepare( "explode", projectileSprite, sprite, enemyStrategy );
     }
 
     // Hide the player shot; its script frees it when it leaves the view
@@ -158,13 +168,19 @@ void Wreck00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
 //
 void Wreck00Ship_Die( CSprite &sprite, CSprite &projectileSprite )
 {
-    // Score for the kill
-    DispatchEvent( NGameDefs::EGE_ENEMY_KILLED );
+    CWreck00Data @data = WreckData( sprite );
+
+    // Score for the kill: a passive wreck00 (frame 0) is worth 1, an
+    // aggressive one 2
+    DispatchEvent( NGameDefs::EGE_ENEMY_KILLED, (sprite.getCurrentFrame() == 0) ? 1 : 2 );
+
+    // Killed while attacking a building: the save heals the player and scores
+    if( (data !is null) && data.shaking && (data.building !is null) )
+        DispatchEvent( NGameDefs::EGE_BUILDING_SAVED );
 
     // The AI goes, and a building caught mid-attack is put back
     RemoveAIHead( sprite );
 
-    CWreck00Data @data = WreckData( sprite );
     if( data !is null )
     {
         if( data.shaking && (data.building !is null) )

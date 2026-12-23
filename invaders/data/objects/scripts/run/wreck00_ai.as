@@ -481,7 +481,7 @@ class AI_Wreck00_Roam
                     {
                         float offsetX = gAIData.playerShipSprite.getPos().x;
 
-                        if( gAIData.buildings.length() >= int(gAIData.enemyStrategy.getActiveCount()) )
+                        if( int(gAIData.buildings.length()) >= int(gAIData.enemyStrategy.getActiveCount()) )
                         {
                             offsetX = RandomInt( int(gAIData.minX), int(gAIData.maxX) );
                         }
