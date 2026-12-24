@@ -719,7 +719,7 @@
                 <texture file=""/>
                 <color r="0" g="150" b="255" a="1"/>
             </visual>
-            <size width="1280" height="66"/>
+            <size width="1280" height="69"/>
         </object>
 
         <object name="hud_frame">
@@ -733,7 +733,7 @@
                 <shader name="tintAlphaBlend"/>
                 <color r="48" g="97" b="153" a="1"/>
             </visual>
-            <size width="1288" height="74"/>
+            <size width="1288" height="77"/>
         </object>
 
         <object name="level_frame">
@@ -747,7 +747,7 @@
                 <shader name="tintAlphaBlend"/>
                 <color r="48" g="97" b="153" a="1"/>
             </visual>
-            <size width="158" height="74"/>
+            <size width="158" height="77"/>
         </object>
 
         <object name="hud_screen_frame">
@@ -761,7 +761,7 @@
                 <shader name="tintAlphaBlend"/>
                 <color r="28" g="77" b="123" a="1"/>
             </visual>
-            <size width="140" height="69"/>
+            <size width="140" height="70"/>
         </object>
 
         <object name="level_background">
@@ -771,7 +771,7 @@
                 <texture file=""/>
                 <color r="0" g="150" b="255" a="1"/>
             </visual>
-            <size width="153" height="66"/>
+            <size width="153" height="69"/>
         </object>
 
         <object name="level_font">
@@ -850,6 +850,15 @@
                 </mesh>
             </visual>
         </object>
+
+        <!-- Debug: the wrap point marker (see the marker node in buildings.strategy) -->
+        <!--<object name="marker">
+            <visual>
+                <texture file="data/textures/run/projectile02-4.png" filter="nearest"/>
+                <mesh genType="quad"/>
+                <shader name="tintAlphaBlend"/>
+            </visual>
+        </object>-->
 
     </objectList>
 

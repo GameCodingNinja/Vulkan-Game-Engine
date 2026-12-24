@@ -4,6 +4,19 @@
     <strategy name="_enemy_" defaultGroup="(run)">
         <node name="wreck00_ship" instance="wreck00_ship" active="false"/>
         <node name="explode" instance="explode" active="false"/>
+        <!-- Debug: marks the wrap point (the marker object is in runDataList.lst or runSpriteSheetDataList.lst) -->
+        <!--<node name="marker">
+            <sprite>
+                <position x="5500" y="-80"/>
+                <scale x="2" y="2" z="1"/>
+            </sprite>
+        </node>
+        <node name="marker">
+            <sprite>
+                <position x="-5700" y="-80"/>
+                <scale x="2" y="2" z="1"/>
+            </sprite>
+        </node>-->
     </strategy>
 
 </loader>

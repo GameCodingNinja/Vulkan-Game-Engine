@@ -188,6 +188,15 @@
             },
             "command": "\"$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine\" mingw-release/source/invaders.exe",
             "problemMatcher": []
+        },
+        {
+            "label": "Generate Sprite Sheet",
+            "type": "shell",
+            "options": {
+                "cwd": "${workspaceRoot}"
+            },
+            "command": "python3 ../tools/generate_spritesheet_from_lst.py data/objects/2d/objectDataList/runDataList.lst data/objects/2d/objectDataList/runSpriteSheetDataList.lst data/textures/run/run_spriteSheet.png data/objects/2d/mesh/run/run.xml 900",
+            "problemMatcher": []
         }
     ]
 }

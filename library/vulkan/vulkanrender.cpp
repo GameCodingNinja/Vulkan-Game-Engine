@@ -1273,8 +1273,8 @@ void CVulkanRender::setViewport( const CRect<float> & rect )
 {
     const float maxX = static_cast<float>(m_displaySize.w);
     const float maxY = static_cast<float>(m_displaySize.h);
-    const float x1 = std::clamp( rect.x1, 0.f, maxX );
-    const float y1 = std::clamp( rect.y1, 0.f, maxY );
+    const float x1 = std::clamp( rect.x1, -maxX, maxX );
+    const float y1 = std::clamp( rect.y1, -maxY, maxY );
     const float x2 = std::clamp( rect.x2, x1, maxX );
     const float y2 = std::clamp( rect.y2, y1, maxY );
 
