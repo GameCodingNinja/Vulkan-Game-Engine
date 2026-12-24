@@ -105,11 +105,11 @@ CNodeData::CNodeData(
     if( m_xmlNode.isAttributeSet( "objectName" ) )
         m_objectName = m_xmlNode.getAttribute( "objectName" );
 
-    else if( defObjName.empty() && (m_nodeType == ENodeType::SPRITE) )
+    /*else if( defObjName.empty() && (m_nodeType == ENodeType::SPRITE) )
         NGenFunc::PostDebugMsg(
             NGenFunc::FormatString(
                 "Node name used for object data look-up (%s, %s)!",
-                m_group, m_objectName ) );
+                m_group, m_objectName ) );*/
 }
 
 //
