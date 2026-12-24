@@ -47,13 +47,13 @@ engine's original software rasterizer.
   completes. A `prepareOnInit` script with `forceUpdate` runs on the load
   thread, so it must not play sounds or touch other main-thread state.
   `data/objects/2d/menu/` holds the menu list table, tree files, `.menu` and
-  `.ctrl` files, and `menu_action.lst`. `main_menu.cfg` has one tree,
+  `.ctrl` files, and `menu_action.json`. `main_menu.cfg` has one tree,
   `pause_tree`, with the pause, settings, key bindings, and confirmation
   menus. The `(menu)` script group holds `defs.as`, `uidefs.as`, `menu.as`,
   `confirmbtn.as`, and the settings and key binding control scripts.
   The key binding scroll box rows must match the `playerVisible` actions in
-  `controllerMapping.cfg`. Player choices go in the save file
-  `data/saves/save.xml`, never in `settings.cfg`.
+  `controllerMapping.json`. Player choices go in the save file
+  `data/settings/usersettings.json`, never in `settings.json`.
 - `CRunState` starts paused behind the pause menu: its `Init()` activates
   `_run_`, runs one strategy update so its nodes show behind
   the menu, then activates `pause_tree` and transitions it in. Its strategy
@@ -61,7 +61,7 @@ engine's original software rasterizer.
   closes; transform and render always run, strategies before menus. It reopens the
   pause menu on `EVENT_WINDOW_FOCUS_LOST`. It forwards events to `CMenuMgr`
   and renders the menus last.
-- **`data/`** — Runtime assets: `objects/`, `saves/`, `settings/`, `sound/`,
+- **`data/`** — Runtime assets: `objects/`, `settings/`, `sound/`,
   `textures/`.
 - The template has no physics scene. `data/objects/2d/physics/` holds an
   example world list table and `gamePhysics.cfg` that nothing loads, and the
@@ -72,8 +72,8 @@ engine's original software rasterizer.
 
 ## Strategy and Menu Usage
 - The game's sprites are defined in XML under `data/objects/strategy/`.
-  `strategyListTable.lst` maps a strategy to its `.strategy` templates and
-  `loaderListTable.lst` maps a load group to `.loader` files.
+  `strategyListTable.json` maps a strategy to its `.strategy` templates and
+  `loaderListTable.json` maps a load group to `.loader` files.
   `state/startup.loader` (loaded by file on the main thread, and the only
   loader that activates) builds `_startup_`. The `-run-` group's
   `run/run.loader`, loaded on the load thread by `CRunState::Load()`, builds
@@ -123,7 +123,7 @@ engine's original software rasterizer.
   script runs on the main thread while it runs: the fade in ends before it
   starts and the fade out starts after it ends. Script files live in
   `data/objects/scripts/`.
-- The load thread loads `data/settings/controllerMapping.cfg` into
+- The load thread loads `data/settings/controllerMapping.json` into
   `CActionMgr`. `CStartUpState` turns actions off with `enableAction(false)`
   until the load completes, because `CActionMgr::handleEvent()` runs on the
   main thread for every event and only reads the bindings while actions are on.
@@ -139,6 +139,6 @@ engine's original software rasterizer.
 - Load a group before any group whose playlists use its sounds (for example
   `(music)` and `(menu)` before a level group), and free them in the reverse
   order; `freeGroup()` throws otherwise.
-- `data/settings/settings.cfg` `<sound><channels>` sets the mixer channels per
+- `data/settings/settings.json` `<sound><channels>` sets the mixer channels per
   sound type. Ambient and dialog are 0 (unused); raise them before adding
   sounds of those types.

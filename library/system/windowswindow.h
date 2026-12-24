@@ -48,6 +48,9 @@ public:
     // Set the windowed size of the client area
     void SetSize(int width, int height) override;
 
+    // Center a windowed window of the given client size on the screen
+    void CenterWindow(int width, int height) override;
+
     // Get the size of the monitor the window is on
     void GetDesktopSize(int & width, int & height) override;
 

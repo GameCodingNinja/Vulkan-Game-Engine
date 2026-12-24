@@ -1,0 +1,18 @@
+{
+    "display": {
+        "fullscreen": false,
+        "height": 720,
+        "width": 1280
+    },
+    "gamepad": {
+        "stickDeadZone": 10
+    },
+    "sound": {
+        "ambient": true,
+        "dialog": true,
+        "effect": true,
+        "enabled": true,
+        "music": true
+    },
+    "version": 1
+}

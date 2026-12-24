@@ -403,6 +403,37 @@ void CWindowsWindow::SetSize(int width, int height)
 
 
 //
+//  DESC: Center a windowed window of the given client size on the monitor
+//        the window is on
+//
+void CWindowsWindow::CenterWindow(int width, int height)
+{
+    if( m_hWnd != nullptr )
+    {
+        const LONG style = m_fullscreen ? m_savedStyle : GetWindowLong(m_hWnd, GWL_STYLE);
+
+        RECT rect = { 0, 0, width, height };
+        AdjustWindowRect(&rect, style, FALSE);
+        const int windowWidth = rect.right - rect.left;
+        const int windowHeight = rect.bottom - rect.top;
+
+        MONITORINFO mi;
+        mi.cbSize = sizeof(mi);
+        if( GetMonitorInfo(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTOPRIMARY), &mi) )
+        {
+            const int monitorW = mi.rcMonitor.right - mi.rcMonitor.left;
+            const int monitorH = mi.rcMonitor.bottom - mi.rcMonitor.top;
+            const int x = mi.rcMonitor.left + ((monitorW - windowWidth) / 2);
+            const int y = mi.rcMonitor.top + ((monitorH - windowHeight) / 2);
+
+            SetWindowPos(m_hWnd, nullptr, x, y, 0, 0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER);
+        }
+    }
+}
+
+
+//
 //  DESC: Get the size of the monitor the window is on
 //
 void CWindowsWindow::GetDesktopSize(int & width, int & height)

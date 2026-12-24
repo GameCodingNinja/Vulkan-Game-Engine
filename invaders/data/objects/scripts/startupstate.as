@@ -8,7 +8,7 @@
 // The number of files LoadStartUpAssets() loads, which fill the loading
 // bar, as the JavaScript engine's STARTUP_ASSET_COUNT does. The load logs
 // the real count when it's done; update this when it changes.
-const int LOAD_FILE_COUNT = 192;
+const int LOAD_FILE_COUNT = 184;
 
 final class CStartUpState : iGameState
 {
@@ -27,12 +27,12 @@ final class CStartUpState : iGameState
     void init() override
     {
         // Load the startup screen assets
-        ObjectDataMgr.loadListTableFromJSON( "data/objects/2d/objectDataList/dataListTable.lst" );
+        ObjectDataMgr.loadListTableFromJSON( "data/objects/2d/objectDataList/dataListTable.json" );
         ObjectDataMgr.loadGroup( "(startup)" );
 
         // The strategy and loader list tables. The load thread only reads them.
-        StrategyMgr.loadListTableFromJSON( "data/objects/strategy/strategyListTable.lst" );
-        StrategyLoader.loadListTableFromJSON( "data/objects/strategy/loaderListTable.lst" );
+        StrategyMgr.loadListTableFromJSON( "data/objects/strategy/strategyListTable.json" );
+        StrategyLoader.loadListTableFromJSON( "data/objects/strategy/loaderListTable.json" );
 
         // The startup screen is the _startup_ strategy: the logo and the loading bar
         StrategyLoader.load( "data/objects/strategy/state/startup.loader" );
@@ -88,7 +88,7 @@ final class CStartUpState : iGameState
             // Sounds load on the main thread because the C++ host's
             // sound update walks the sound groups every frame. The music
             // group starts the title music through playOnLoad.
-            SoundMgr.loadListTableFromJSON( "data/sound/soundListTable.lst" );
+            SoundMgr.loadListTableFromJSON( "data/sound/soundListTable.json" );
             SoundMgr.loadGroup( "(menu)" );
             SoundMgr.loadGroup( "(music)" );
             SoundMgr.loadGroup( "(run)" );
@@ -142,14 +142,13 @@ final class CStartUpState : iGameState
 void LoadStartUpAssets()
 {
     // Load the fonts first; menus and text need them
-    FontMgr.loadFromJSON( "data/textures/fonts/font.lst" );
+    FontMgr.loadFromJSON( "data/textures/fonts/font.json" );
 
     // Load the key and mouse bindings
-    ActionMgr.loadFromJSON( "data/settings/controllerMapping.cfg" );
+    ActionMgr.loadFromJSON( "data/settings/controllerMapping.json" );
 
     // Load the list tables
-    LightMgr.loadListTableFromJSON( "data/objects/lightDataList/dataListTable.lst" );
-    MenuMgr.loadListTableFromJSON( "data/objects/2d/menu/menuListTable.lst" );
+    MenuMgr.loadListTableFromJSON( "data/objects/2d/menu/menuListTable.json" );
 
     // Build the scripts before the objects whose script lists name them
     ScriptMgr.loadGroup( "(menu)" );
@@ -160,7 +159,7 @@ void LoadStartUpAssets()
 
     // Load and init the menus. Init prepares the controls' scripts; none
     // run on the main thread until the load is done.
-    MenuMgr.loadMenuActionFromJSON( "data/objects/2d/menu/menu_action.lst" );
+    MenuMgr.loadMenuActionFromJSON( "data/objects/2d/menu/menu_action.json" );
     MenuMgr.loadGroup( "(menu)" );
 
     // Let the main thread know the load is done

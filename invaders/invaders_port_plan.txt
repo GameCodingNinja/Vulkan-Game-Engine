@@ -12,7 +12,7 @@ Decisions:
 - AI behavior-tree code goes in the shared library as reusable, non-game-specific
   C++ with script bindings; game head/leaf/condition/group behaviors stay in
   AngelScript.
-- Save the master and per-type sound enabled flags in data/saves/save.xml.
+- Save the master and per-type sound enabled flags in data/settings/usersettings.json.
 - Clean up unused template assets during the asset phase, naming the exact files
   for review before deletion.
 - Keep the project/window name "invaders" and the fixed 1280x720 design resolution.

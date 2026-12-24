@@ -127,7 +127,7 @@ CGame::~CGame()
 void CGame::Create()
 {
     // Load the settings file
-    CSettings::Instance().loadFromJSON("data/settings/settings.cfg");
+    CSettings::Instance().loadFromJSON("data/settings/settings.json");
 
     // Load the camera data early because many objects init the default camera in their constructor
     CCameraMgr::Instance().load( "data/objects/camera.lst" );
@@ -149,6 +149,12 @@ void CGame::Create()
 
     // Show the window
     CDevice::Instance().ShowWindow( true );
+
+    // Apply the first configure's size change, such as full screen at
+    // startup, before the black frame so the first buffer has that size.
+    // On Wayland, attaching the old windowed-size buffer makes the
+    // compositor keep that size even in full screen.
+    PollEvents();
 
     // Display a black screen
     CVulkanRender::Instance().beginFrame();

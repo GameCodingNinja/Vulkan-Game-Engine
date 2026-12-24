@@ -88,8 +88,8 @@ same repository. Data and script groups for the level are named `(run)`.
     updates the menus, and while no menu is active the strategies (the
     manager's, then the player, enemy, enemy shot, and HUD ones), the
     player's easing, cameras, boost, shield, and fire tail, the clouds,
-    the train, and the enemy, mini-boss, and health character spawn
-    timers. It transforms strategies then menus, and draws the world, the
+    the train, the boss screen lock, and the enemy, mini-boss, pest, and
+    health character spawn timers. It transforms strategies then menus, and draws the world, the
     wrap-around passes (enemies included in a wider band), the player, the
     radar strip (design-space top of the screen), the upper HUD, then the
     menus. It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`, opens
@@ -109,7 +109,7 @@ same repository. Data and script groups for the level are named `(run)`.
   A `prepareOnInit` script with `forceUpdate` runs on the load thread, so
   it must not play sounds or touch other main-thread state.
   `data/objects/2d/menu/` holds the menu list table, tree files, `.menu`
-  and `.ctrl` files, and `menu_action.lst`. `main_menu.cfg` has three
+  and `.ctrl` files, and `menu_action.json`. `main_menu.cfg` has three
   trees: `pause_tree` (pause, settings, key bindings, confirmation),
   `game_start_tree`, and `game_over_tree`. `game_start.menu` and
   `game_over.menu` are modal (`<menu type="modal">`): while idle they
@@ -118,9 +118,9 @@ same repository. Data and script groups for the level are named `(run)`.
   `defs.as`, `uidefs.as`, `menu.as`, `menusettings.as`, `confirmbtn.as`,
   and the settings and key binding control scripts. The key binding
   scroll box rows must match the `playerVisible` actions in
-  `controllerMapping.cfg`. Player choices go in the save file
-  `data/saves/save.xml`, never in `settings.cfg`.
-- **`data/`** — Runtime assets: `objects/`, `saves/`, `settings/`,
+  `controllerMapping.json`. Player choices go in the save file
+  `data/settings/usersettings.json`, never in `settings.json`.
+- **`data/`** — Runtime assets: `objects/`, `settings/`,
   `sound/`, `textures/`.
 - The template has no physics scene. `data/objects/2d/physics/` holds an
   example world list table and `gamePhysics.cfg` that nothing loads, and
@@ -131,8 +131,8 @@ same repository. Data and script groups for the level are named `(run)`.
 
 ## Strategy and Menu Usage
 - The game's sprites are defined in XML under `data/objects/strategy/`.
-  `strategyListTable.lst` maps a strategy to its `.strategy` templates and
-  `loaderListTable.lst` maps a load group to `.loader` files.
+  `strategyListTable.json` maps a strategy to its `.strategy` templates and
+  `loaderListTable.json` maps a load group to `.loader` files.
   `state/startup.loader` (loaded by file on the main thread, and the only
   loader that activates) builds `_startup_`. The `-run-` group's loader
   files, loaded on the load thread by `LoadRunAssets()`, build the
@@ -174,10 +174,9 @@ same repository. Data and script groups for the level are named `(run)`.
   `source/CMakeLists.txt`.
 
 ## Engine Integration
-- Light data lives in `data/objects/lightDataList/`.
 - `CGame` initializes `CSoundMgr` in `Create()` and calls its `cleanup()`
   in `~CGame()`.
-- The load thread loads `data/settings/controllerMapping.cfg` into
+- The load thread loads `data/settings/controllerMapping.json` into
   `CActionMgr`. `CStartUpState` turns actions off with
   `ActionMgr.enableAction(false)` until the load completes, because
   `CActionMgr::handleEvent()` runs on the main thread for every event and
@@ -191,6 +190,6 @@ same repository. Data and script groups for the level are named `(run)`.
 - Load a sound group before any group whose playlists use its sounds (for
   example `(music)` and `(menu)` before a level group), and free them in
   the reverse order; `freeGroup()` throws otherwise.
-- `data/settings/settings.cfg` `<sound><channels>` sets the mixer channels per
+- `data/settings/settings.json` `<sound><channels>` sets the mixer channels per
   sound type. Ambient is 0 (unused); dialog has 4 for the health character's
   sounds. Raise a count before adding sounds of that type.

@@ -77,7 +77,7 @@
                 <string text="Full Screen"/>
                 <string text="x"/>
             </fontStringList>
-            <navigate up="resolution_btn_lst" down="sound_check_box"/>
+            <navigate up="resolution_btn_lst" down="settings_apply_btn"/>
             <scriptList>
                 <script init="FullScreenCheckbox_init" prepareOnInit="true" forceUpdate="true"/>
                 <script transIn="FullScreenCheckbox_transIn"/>

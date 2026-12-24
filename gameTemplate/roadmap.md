@@ -5,8 +5,8 @@
 - **GUI / menus:** the Vulkan GUI is ported into `library/gui/`. The run
   state starts behind the pause menu, with settings, key bindings, and exit
   confirmation menus.
-- **Game save file:** `data/saves/save.xml` holds the window size, full
-  screen, stick dead zone, and key bindings. `settings.cfg` is never
+- **Game save file:** `data/settings/usersettings.json` holds the window size, full
+  screen, stick dead zone, and key bindings. `settings.json` is never
   written.
 - **Strategy system:** `CStrategy`, `CStrategyMgr`, and `CStrategyLoader`
   own the node trees, give them cameras and lights, and run their scripts.

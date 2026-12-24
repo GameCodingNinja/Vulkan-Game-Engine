@@ -39,6 +39,9 @@ public:
     // to go back to.
     virtual void SetSize(int width, int height) = 0;
 
+    // Center a windowed window of the given client size on its screen
+    virtual void CenterWindow(int width, int height) = 0;
+
     // Get the size of the desktop the window is on. 0 x 0 when unknown.
     virtual void GetDesktopSize(int & width, int & height) = 0;
 

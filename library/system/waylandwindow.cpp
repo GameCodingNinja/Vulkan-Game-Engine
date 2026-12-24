@@ -13,6 +13,7 @@
 #include <wayland-client.h>
 #include <system/xdg-shell-client-protocol.h>
 #include <system/xdg-decoration-client-protocol.h>
+#include <system/plasma-shell-client-protocol.h>
 
 // Vulkan dependencies. The window's header already includes vulkan.h,
 // so include the platform's surface header directly.
@@ -211,10 +212,11 @@ static void ToplevelWmCapabilities(void* /*data*/, struct xdg_toplevel* /*toplev
 }
 
 // --- wl_output ---
-static void OutputGeometry(void* /*data*/, struct wl_output* /*output*/, int32_t /*x*/, int32_t /*y*/,
+static void OutputGeometry(void* data, struct wl_output* /*output*/, int32_t x, int32_t y,
     int32_t /*physicalWidth*/, int32_t /*physicalHeight*/, int32_t /*subpixel*/,
     const char* /*make*/, const char* /*model*/, int32_t /*transform*/)
 {
+    static_cast<CWaylandWindow*>(data)->OnOutputGeometry(x, y);
 }
 
 static void OutputMode(void* data, struct wl_output* /*output*/, uint32_t flags,
@@ -423,6 +425,8 @@ CWaylandWindow::CWaylandWindow() :
     m_pToplevel(nullptr),
     m_pDecorationManager(nullptr),
     m_pDecoration(nullptr),
+    m_pPlasmaShell(nullptr),
+    m_pPlasmaSurface(nullptr),
     m_configured(false),
     m_fullscreen(false),
     m_width(0),
@@ -431,6 +435,8 @@ CWaylandWindow::CWaylandWindow() :
     m_reportedHeight(0),
     m_windowedWidth(0),
     m_windowedHeight(0),
+    m_desktopX(0),
+    m_desktopY(0),
     m_desktopWidth(0),
     m_desktopHeight(0),
     m_lastMouseX(0),
@@ -552,6 +558,12 @@ void CWaylandWindow::Create(int width, int height, const char* title)
 //
 void CWaylandWindow::Destroy()
 {
+    if( m_pPlasmaSurface != nullptr )
+    {
+        org_kde_plasma_surface_destroy(m_pPlasmaSurface);
+        m_pPlasmaSurface = nullptr;
+    }
+
     if( m_pPointer != nullptr )
     {
         wl_pointer_destroy(m_pPointer);
@@ -622,6 +634,12 @@ void CWaylandWindow::Destroy()
     {
         wl_registry_destroy(m_pRegistry);
         m_pRegistry = nullptr;
+    }
+
+    if( m_pPlasmaShell != nullptr )
+    {
+        org_kde_plasma_shell_destroy(m_pPlasmaShell);
+        m_pPlasmaShell = nullptr;
     }
 
     if( m_pDisplay != nullptr )
@@ -714,6 +732,30 @@ void CWaylandWindow::SetSize(int width, int height)
         CEventQueue::Instance().PushEvent(event);
     }
 
+}
+
+
+//
+//  DESC: Center a windowed window of the given client size on the output.
+//        Standard xdg-shell can't position a window; KDE's plasma shell
+//        protocol supplies absolute positioning, and other compositors
+//        keep their own placement.
+//
+void CWaylandWindow::CenterWindow(int width, int height)
+{
+    if( (m_pPlasmaShell != nullptr) && (m_pSurface != nullptr) &&
+        (m_desktopWidth > 0) && (m_desktopHeight > 0) )
+    {
+        if( m_pPlasmaSurface == nullptr )
+            m_pPlasmaSurface = org_kde_plasma_shell_get_surface(m_pPlasmaShell, m_pSurface);
+
+        const int x = m_desktopX + ((m_desktopWidth - width) / 2);
+        const int y = m_desktopY + ((m_desktopHeight - height) / 2);
+
+        // The position takes effect on the surface's next commit, which the
+        // next presented frame makes
+        org_kde_plasma_surface_set_position(m_pPlasmaSurface, x, y);
+    }
 }
 
 
@@ -833,6 +875,11 @@ void CWaylandWindow::OnRegistryGlobal(struct wl_registry* registry,
         m_pDecorationManager = static_cast<struct zxdg_decoration_manager_v1*>(
             wl_registry_bind(registry, name, &zxdg_decoration_manager_v1_interface, 1));
     }
+    else if( strcmp(interface, org_kde_plasma_shell_interface.name) == 0 )
+    {
+        m_pPlasmaShell = static_cast<struct org_kde_plasma_shell*>(
+            wl_registry_bind(registry, name, &org_kde_plasma_shell_interface, 1));
+    }
 
 }
 
@@ -915,6 +962,17 @@ void CWaylandWindow::OnToplevelConfigure(struct xdg_toplevel* /*toplevel*/,
         m_width = m_windowedWidth;
         m_height = m_windowedHeight;
     }
+
+}
+
+
+//
+//  DESC: wl_output geometry - record the output's global position
+//
+void CWaylandWindow::OnOutputGeometry(int32_t x, int32_t y)
+{
+    m_desktopX = x;
+    m_desktopY = y;
 
 }
 

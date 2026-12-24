@@ -10,7 +10,6 @@
 #include <string>
 
 // Game lib dependencies
-#include <utilities/xmlParser.h>
 #include <common/size.h>
 #include <common/defs.h>
 

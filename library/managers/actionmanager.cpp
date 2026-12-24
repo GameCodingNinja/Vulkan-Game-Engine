@@ -10,10 +10,9 @@
 
 // Game lib dependencies
 #include <utilities/jsonparsehelper.h>
-#include <utilities/xmlParser.h>
 #include <utilities/exceptionhandling.h>
 #include <utilities/genfunc.h>
-#include <utilities/savefile.h>
+#include <utilities/usersettings.h>
 #include <utilities/settings.h>
 
 // Standard lib dependencies
@@ -250,29 +249,37 @@ void CActionMgr::postLoad()
 //
 void CActionMgr::loadFromSaveFile()
 {
-    const XMLNode saveNode = CSaveFile::Instance().getNode( SAVE_NODE );
-    if( !saveNode.isEmpty() )
+    const NJsonParseHelper::Json * pSaveNode = CUserSettings::Instance().getNode( SAVE_NODE );
+    if( (pSaveNode != nullptr) && pSaveNode->is_object() )
     {
         for( size_t deviceId = 0; deviceId < m_deviceAry.size(); ++deviceId )
         {
-            const XMLNode deviceNode = saveNode.getChildNode( SAVE_DEVICE_NODE[deviceId] );
-            const int count = deviceNode.isEmpty() ? 0 : deviceNode.nChildNode( "actionMap" );
+            const auto deviceIter = pSaveNode->find( SAVE_DEVICE_NODE[deviceId] );
+            if( (deviceIter == pSaveNode->end()) || !deviceIter->is_array() )
+                continue;
 
-            for( int i = 0; i < count; ++i )
+            for( const auto & actionNode : *deviceIter )
             {
-                const XMLNode actionNode = deviceNode.getChildNode( "actionMap", i );
-                const char * pAction = actionNode.getAttribute( "action" );
-                const char * pComponentId = actionNode.getAttribute( "componetId" );
+                if( !actionNode.is_object() )
+                    continue;
 
-                if( (pAction != nullptr) && (pComponentId != nullptr) )
+                const auto actionIter = actionNode.find( "action" );
+                const auto componentIter = actionNode.find( "componetId" );
+                if( (actionIter == actionNode.end()) || (componentIter == actionNode.end()) ||
+                    !actionIter->is_string() || !componentIter->is_string() )
                 {
-                    SBinding * pBinding = findVisibleBinding( NDefs::EDeviceId(deviceId), pAction );
-                    const bool known = (std::strcmp( pComponentId, UNBOUND_KEYCODE_STR_ID ) == 0) ||
-                                       m_deviceAry[deviceId].keyCodeMap.contains( pComponentId );
-
-                    if( (pBinding != nullptr) && pBinding->configurable && known )
-                        pBinding->componentId = pComponentId;
+                    continue;
                 }
+
+                const std::string action = actionIter->get<std::string>();
+                const std::string componentId = componentIter->get<std::string>();
+
+                SBinding * pBinding = findVisibleBinding( NDefs::EDeviceId(deviceId), action );
+                const bool known = (componentId == UNBOUND_KEYCODE_STR_ID) ||
+                                   m_deviceAry[deviceId].keyCodeMap.contains( componentId );
+
+                if( (pBinding != nullptr) && pBinding->configurable && known )
+                    pBinding->componentId = componentId;
             }
         }
     }
@@ -284,24 +291,27 @@ void CActionMgr::loadFromSaveFile()
 //
 void CActionMgr::saveToFile()
 {
-    XMLNode saveNode = CSaveFile::Instance().replaceNode( SAVE_NODE );
+    NJsonParseHelper::Json & saveNode = CUserSettings::Instance().replaceNode( SAVE_NODE );
 
     for( size_t deviceId = 0; deviceId < m_deviceAry.size(); ++deviceId )
     {
-        XMLNode deviceNode = saveNode.addChild( SAVE_DEVICE_NODE[deviceId] );
+        NJsonParseHelper::Json deviceNode = NJsonParseHelper::Json::array();
 
         for( const auto & binding : m_deviceAry[deviceId].bindingVec )
         {
             if( binding.visible && binding.configurable )
             {
-                XMLNode actionNode = deviceNode.addChild( "actionMap" );
-                actionNode.addAttribute( "action", m_actionNameVec[binding.actionId].c_str() );
-                actionNode.addAttribute( "componetId", binding.componentId.c_str() );
+                NJsonParseHelper::Json actionNode = NJsonParseHelper::Json::object();
+                actionNode["action"] = m_actionNameVec[binding.actionId];
+                actionNode["componetId"] = binding.componentId;
+                deviceNode.push_back( std::move( actionNode ) );
             }
         }
+
+        saveNode[SAVE_DEVICE_NODE[deviceId]] = std::move( deviceNode );
     }
 
-    CSaveFile::Instance().save();
+    CUserSettings::Instance().save();
 }
 
 

@@ -746,8 +746,9 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   changes, and `cleanup()` in `~CGame()`. It pushes
   `EVENT_GAMEPAD_ADDED`/`REMOVED`, `BUTTON_DOWN`/`UP`, and `AXIS` events.
   Sticks run ±32767 with +y up; triggers 0 to 32767. The triggers (past
-  half) and stick directions (past 20000, as in Vulkan) are also buttons,
-  so `L STICK UP` binds like any button. Without focus, pads read as idle:
+  half) and stick directions (past 0.2 plus the stick dead zone, as in the
+  JavaScript engine) are also buttons, so `L STICK UP` binds like any
+  button. Without focus, pads read as idle:
   held buttons release, and press again when focus returns.
   Pad IDs are the lowest free number, reused after a removal.
 - `CActionMgr` loads the keyboard, mouse, and gamepad bindings of
@@ -1069,8 +1070,8 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 ## Settings and Save File
 
 - `settings.cfg` holds only static settings the game reads at startup; never
-  write player choices back to it. `CSaveFile` holds them in
-  `data/saves/save.xml`, which works on every platform.
+  write player choices back to it. `CUserSettings` holds them in
+  `data/settings/usersettings.json`, which works on every platform.
   `CSettings::loadFromJSON()` reads it after `settings.cfg`; the native aspect
   ratio still comes from `settings.cfg`'s device resolution. Resolution is the windowed size
   (`getResolution()`); full screen fills the desktop. A save file of another

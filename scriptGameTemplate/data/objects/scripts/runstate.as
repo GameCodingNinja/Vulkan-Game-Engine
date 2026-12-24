@@ -66,7 +66,6 @@ void LoadRunAssets()
 {
     // Load all of the meshes and materials in these groups
     ObjectDataMgr.loadGroupLst( {"(run)", "(menu)"} );
-    LightMgr.loadGroup( "(default)" );
 
     // Create the _run_ strategies and their nodes
     StrategyLoader.loadGroup( "-run-" );

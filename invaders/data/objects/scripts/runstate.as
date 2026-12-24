@@ -2171,7 +2171,6 @@ void LoadRunAssets()
 {
     // Load all of the textures and meshes in these groups
     ObjectDataMgr.loadGroupLst( {"(run)", "(menu)"} );
-    LightMgr.loadGroup( "(default)" );
 
     // Create the level's strategies and their nodes
     StrategyLoader.loadGroup( "-run-" );

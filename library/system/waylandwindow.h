@@ -31,6 +31,8 @@ struct xdg_surface;
 struct xdg_toplevel;
 struct zxdg_decoration_manager_v1;
 struct zxdg_toplevel_decoration_v1;
+struct org_kde_plasma_shell;
+struct org_kde_plasma_surface;
 
 class CWaylandWindow : public IWindow
 {
@@ -59,6 +61,9 @@ public:
 
     // Set the windowed size of the client area
     void SetSize(int width, int height) override;
+
+    // Center a windowed window of the given client size on the screen
+    void CenterWindow(int width, int height) override;
 
     // Get the size of the output's current mode
     void GetDesktopSize(int & width, int & height) override;
@@ -90,6 +95,7 @@ public:
     void OnToplevelClose(struct xdg_toplevel* toplevel);
 
     // wl_output
+    void OnOutputGeometry(int32_t x, int32_t y);
     void OnOutputMode(uint32_t flags, int32_t width, int32_t height);
 
     // wl_keyboard
@@ -126,6 +132,10 @@ private:
     struct zxdg_decoration_manager_v1* m_pDecorationManager;
     struct zxdg_toplevel_decoration_v1* m_pDecoration;
 
+    // KDE plasma shell positioning, when the compositor provides it
+    struct org_kde_plasma_shell* m_pPlasmaShell;
+    struct org_kde_plasma_surface* m_pPlasmaSurface;
+
     // Track state
     bool m_configured;
     bool m_fullscreen;
@@ -141,7 +151,9 @@ private:
     int m_windowedWidth;
     int m_windowedHeight;
 
-    // The output's current mode. 0 x 0 until the compositor sends it.
+    // The output's position and current mode. 0 x 0 until the compositor sends it.
+    int m_desktopX;
+    int m_desktopY;
     int m_desktopWidth;
     int m_desktopHeight;
 

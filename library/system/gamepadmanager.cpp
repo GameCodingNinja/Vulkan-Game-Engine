@@ -12,11 +12,18 @@
 // Game lib dependencies
 #include <system/eventqueue.h>
 #include <utilities/genfunc.h>
+#include <utilities/settings.h>
+
+// Standard lib dependencies
+#include <algorithm>
 
 namespace
 {
-    // A stick pushed past this far acts as a direction button, as in the Vulkan engine
-    const int STICK_PRESS = 20000;
+    // The JavaScript engine's base stick threshold, added to the player's dead zone
+    const float ANALOG_STICK_MSG_MAX = 0.2f;
+
+    // Largest stick value
+    const float STICK_MAX = 32767.f;
 
     // A trigger pulled past half way acts as a button
     const int TRIGGER_PRESS = 16384;
@@ -31,6 +38,17 @@ namespace
     uint32_t Bit( EGamepadButton button )
     {
         return (uint32_t)1 << button;
+    }
+
+    //
+    //  DESC: The stick value past which a direction acts as a button, as in
+    //        the JavaScript engine: ANALOG_STICK_MSG_MAX plus the player's
+    //        stick dead zone
+    //
+    int StickPress()
+    {
+        const float deadZone = std::clamp( CSettings::Instance().getGamePadStickDeadZone() / 100.f, 0.f, 1.f );
+        return (int)( ( ANALOG_STICK_MSG_MAX + deadZone ) * STICK_MAX );
     }
 }
 
@@ -94,12 +112,13 @@ void CGamepadMgr::updatePad( SPad & pad )
     if( m_focus )
     {
         state = pad.rawState;
+        const int stickPress = StickPress();
 
         for( int i = 0; i < 4; ++i )
         {
-            if( state.axis[i] < -STICK_PRESS )
+            if( state.axis[i] < -stickPress )
                 state.buttons |= Bit( STICK_BUTTON[i][0] );
-            else if( state.axis[i] > STICK_PRESS )
+            else if( state.axis[i] > stickPress )
                 state.buttons |= Bit( STICK_BUTTON[i][1] );
         }
 

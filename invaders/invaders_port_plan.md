@@ -20,7 +20,7 @@ remove browser-only platform code.
 - AI behavior-tree code goes in the shared library as reusable, non-game-specific
   C++ with script bindings. Game leaf/condition/head/group behaviors stay in
   AngelScript.
-- Persist the master and per-type sound enabled flags in `data/saves/save.xml`.
+- Persist the master and per-type sound enabled flags in `data/settings/usersettings.json`.
 - Clean up unused template assets as part of the port, naming the exact files to
   remove during the asset phase's review.
 - Keep the window title/project name `invaders` and the fixed 1280x720 design
@@ -256,7 +256,7 @@ the current script bindings cover only the template's limited use cases:
   has no pause/resume/interval getter). `CEasing` is already bound; adapt
   `ValueTo` usages or add small getters if needed.
 - **Settings persistence:** save/load the master and per-type sound enabled flags
-  in `data/saves/save.xml`, alongside the existing window/full-screen/dead-zone
+  in `data/settings/usersettings.json`, alongside the existing window/full-screen/dead-zone
   settings and key bindings. Provide script getters/setters so the settings menu
   can drive `SoundMgr` and `Settings.saveSettings()`.
 - **UI helpers (optional):** progress bars need min/max comparisons (`isMinValue`,
@@ -325,7 +325,7 @@ the current script bindings cover only the template's limited use cases:
   review include `data/objects/3d/`, the 3D run strategy/loader and
   `data/textures/run/`, `data/textures/3d/`, the template `runData.lst`, unused
   template menus/controls/object data entries and fonts not in the Invaders
-  `font.lst`, the unused physics example if not kept intentionally, and template
+  `font.json`, the unused physics example if not kept intentionally, and template
   sounds not used by Invaders. Do not delete any file until its removal is listed
   for review.
 

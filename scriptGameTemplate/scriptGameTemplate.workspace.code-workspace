@@ -9,14 +9,15 @@
 	],
 	"settings": {
 		"files.associations": {
-			"*.lst": "json",
+			"*.lst": "xml",
 			"*.loader": "xml",
 			"*.strategy": "xml",
 			"*.ctrl": "xml",
 			"*.menu": "xml",
 			"*.cfg": "json",
 			"*.2dm": "xml",
-			"*.stage": "xml"
+			"*.stage": "xml",
+			"*.as": "cpp"
 		}
 	}
 }

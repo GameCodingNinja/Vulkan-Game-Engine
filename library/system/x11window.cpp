@@ -135,7 +135,14 @@ CX11Window::CX11Window() :
     m_wmDeleteMessage(0),
     m_width(0),
     m_height(0),
-    m_fullscreen(false)
+    m_fullscreen(false),
+    m_frameLeft(0),
+    m_frameRight(0),
+    m_frameTop(0),
+    m_frameBottom(0),
+    m_centerPending(false),
+    m_centerWidth(0),
+    m_centerHeight(0)
 {
 }
 
@@ -206,6 +213,13 @@ void CX11Window::Create(int width, int height, const char* title)
 
     m_width = width;
     m_height = height;
+    m_frameLeft = 0;
+    m_frameRight = 0;
+    m_frameTop = 0;
+    m_frameBottom = 0;
+    m_centerPending = false;
+    m_centerWidth = 0;
+    m_centerHeight = 0;
 
 }
 
@@ -313,6 +327,243 @@ void CX11Window::SetSize(int width, int height)
         XResizeWindow(m_pDisplay, m_window, width, height);
         XFlush(m_pDisplay);
     }
+}
+
+
+//
+//  DESC: Read the frame extents the window manager publishes on the window.
+//        They are left, right, top, bottom. Returns false when not published.
+//
+bool CX11Window::ReadFrameExtents(long & left, long & right, long & top, long & bottom)
+{
+    left = 0;
+    right = 0;
+    top = 0;
+    bottom = 0;
+
+    if( (m_pDisplay == nullptr) || (m_window == 0) )
+        return false;
+
+    Atom frameExtentsAtom = XInternAtom(m_pDisplay, "_NET_FRAME_EXTENTS", True);
+    if( frameExtentsAtom == 0 )
+        return false;
+
+    Atom actualType = 0;
+    int actualFormat = 0;
+    unsigned long itemCount = 0;
+    unsigned long bytesAfter = 0;
+    unsigned char * pData = nullptr;
+
+    const bool found =
+        (XGetWindowProperty(m_pDisplay, m_window, frameExtentsAtom, 0, 4, False,
+            XA_CARDINAL, &actualType, &actualFormat, &itemCount, &bytesAfter, &pData) == Success) &&
+        (pData != nullptr) && (actualFormat == 32) && (itemCount >= 4);
+
+    if( found )
+    {
+        const long * pValues = reinterpret_cast<const long *>(pData);
+        left = pValues[0];
+        right = pValues[1];
+        top = pValues[2];
+        bottom = pValues[3];
+    }
+
+    if( pData != nullptr )
+        XFree(pData);
+
+    return found;
+}
+
+
+//
+//  DESC: Move the window so its frame of the given client size is centered
+//        in the desktop's work area. XMoveWindow positions the frame's
+//        top-left corner with these extents in mind.
+//
+void CX11Window::ApplyCenter(int width, int height, long frameLeft, long frameRight,
+    long frameTop, long frameBottom)
+{
+    if( (m_pDisplay == nullptr) || (m_window == 0) )
+        return;
+
+    const Window rootWindow = DefaultRootWindow(m_pDisplay);
+    const int screen = DefaultScreen(m_pDisplay);
+
+    // Start with the whole screen
+    long workX = 0;
+    long workY = 0;
+    long workW = DisplayWidth(m_pDisplay, screen);
+    long workH = DisplayHeight(m_pDisplay, screen);
+
+    Atom actualType = 0;
+    int actualFormat = 0;
+    unsigned long itemCount = 0;
+    unsigned long bytesAfter = 0;
+    unsigned char * pData = nullptr;
+
+    // Find the current desktop
+    long currentDesktop = 0;
+    Atom currentDesktopAtom = XInternAtom(m_pDisplay, "_NET_CURRENT_DESKTOP", True);
+    if( (currentDesktopAtom != 0) &&
+        (XGetWindowProperty(m_pDisplay, rootWindow, currentDesktopAtom, 0, 1, False,
+            XA_CARDINAL, &actualType, &actualFormat, &itemCount, &bytesAfter, &pData) == Success) )
+    {
+        if( (pData != nullptr) && (actualFormat == 32) && (itemCount >= 1) )
+            currentDesktop = *reinterpret_cast<long *>(pData);
+
+        if( pData != nullptr )
+            XFree(pData);
+    }
+    pData = nullptr;
+
+    // Prefer the current desktop's work area when published, so the
+    // window avoids panels and taskbars
+    Atom workAreaAtom = XInternAtom(m_pDisplay, "_NET_WORKAREA", True);
+    if( (currentDesktop >= 0) && (workAreaAtom != 0) &&
+        (XGetWindowProperty(m_pDisplay, rootWindow, workAreaAtom, 0, 64, False,
+            XA_CARDINAL, &actualType, &actualFormat, &itemCount, &bytesAfter, &pData) == Success) )
+    {
+        const unsigned long base = static_cast<unsigned long>(currentDesktop) * 4;
+        if( (pData != nullptr) && (actualFormat == 32) && (itemCount >= base + 4) )
+        {
+            const long * pValues = reinterpret_cast<const long *>(pData) + base;
+            workX = pValues[0];
+            workY = pValues[1];
+            workW = pValues[2];
+            workH = pValues[3];
+        }
+
+        if( pData != nullptr )
+            XFree(pData);
+    }
+
+    const long frameW = width + frameLeft + frameRight;
+    const long frameH = height + frameTop + frameBottom;
+    const int x = static_cast<int>( workX + ((workW - frameW) / 2) );
+    const int y = static_cast<int>( workY + ((workH - frameH) / 2) );
+
+    XMoveWindow(m_pDisplay, m_window, x, y);
+    XFlush(m_pDisplay);
+}
+
+
+//
+//  DESC: Center a windowed window of the given client size on the screen.
+//        The window manager processes leaving full screen after the request,
+//        so its frame extents may be temporarily cleared; use the last
+//        windowed extents and correct the position once it is done.
+//
+void CX11Window::CenterWindow(int width, int height)
+{
+    if( (m_pDisplay == nullptr) || (m_window == 0) )
+        return;
+
+    long frameLeft = 0;
+    long frameRight = 0;
+    long frameTop = 0;
+    long frameBottom = 0;
+    const bool found = ReadFrameExtents(frameLeft, frameRight, frameTop, frameBottom);
+
+    if( found && ((frameLeft != 0) || (frameRight != 0) || (frameTop != 0) || (frameBottom != 0)) )
+    {
+        // Fresh extents from the window manager
+        m_frameLeft = frameLeft;
+        m_frameRight = frameRight;
+        m_frameTop = frameTop;
+        m_frameBottom = frameBottom;
+        m_centerPending = false;
+    }
+    else if( (m_frameLeft != 0) || (m_frameRight != 0) || (m_frameTop != 0) || (m_frameBottom != 0) )
+    {
+        // The window manager hasn't restored its windowed extents yet
+        frameLeft = m_frameLeft;
+        frameRight = m_frameRight;
+        frameTop = m_frameTop;
+        frameBottom = m_frameBottom;
+        m_centerPending = true;
+        m_centerWidth = width;
+        m_centerHeight = height;
+    }
+    else
+    {
+        // No extents yet; try again once the window manager leaves full screen
+        m_centerPending = true;
+        m_centerWidth = width;
+        m_centerHeight = height;
+    }
+
+    ApplyCenter(width, height, frameLeft, frameRight, frameTop, frameBottom);
+}
+
+
+//
+//  DESC: Finish a center request that waited for the window manager to
+//        leave full screen and restore its frame extents
+//
+void CX11Window::UpdatePendingCenter()
+{
+    if( !m_centerPending || (m_pDisplay == nullptr) || (m_window == 0) )
+        return;
+
+    // Keep waiting while the window is still full screen
+    Atom wmStateAtom = XInternAtom(m_pDisplay, "_NET_WM_STATE", True);
+    Atom fullscreenAtom = XInternAtom(m_pDisplay, "_NET_WM_STATE_FULLSCREEN", True);
+    if( (wmStateAtom != 0) && (fullscreenAtom != 0) )
+    {
+        Atom actualType = 0;
+        int actualFormat = 0;
+        unsigned long itemCount = 0;
+        unsigned long bytesAfter = 0;
+        unsigned char * pData = nullptr;
+
+        if( XGetWindowProperty(m_pDisplay, m_window, wmStateAtom, 0, 16, False,
+                XA_ATOM, &actualType, &actualFormat, &itemCount, &bytesAfter, &pData) == Success )
+        {
+            bool isFullscreen = false;
+            if( (pData != nullptr) && (actualFormat == 32) )
+            {
+                const Atom * pValues = reinterpret_cast<const Atom *>(pData);
+                for( unsigned long i = 0; i < itemCount; ++i )
+                {
+                    if( pValues[i] == fullscreenAtom )
+                    {
+                        isFullscreen = true;
+                        break;
+                    }
+                }
+            }
+
+            if( pData != nullptr )
+                XFree(pData);
+
+            if( isFullscreen )
+                return;
+        }
+    }
+
+    long frameLeft = 0;
+    long frameRight = 0;
+    long frameTop = 0;
+    long frameBottom = 0;
+    const bool found = ReadFrameExtents(frameLeft, frameRight, frameTop, frameBottom);
+
+    if( found && ((frameLeft != 0) || (frameRight != 0) || (frameTop != 0) || (frameBottom != 0)) )
+    {
+        m_frameLeft = frameLeft;
+        m_frameRight = frameRight;
+        m_frameTop = frameTop;
+        m_frameBottom = frameBottom;
+    }
+    else
+    {
+        frameLeft = m_frameLeft;
+        frameRight = m_frameRight;
+        frameTop = m_frameTop;
+        frameBottom = m_frameBottom;
+    }
+
+    ApplyCenter(m_centerWidth, m_centerHeight, frameLeft, frameRight, frameTop, frameBottom);
+    m_centerPending = false;
 }
 
 
@@ -493,6 +744,8 @@ void CX11Window::PollEvents()
                 break;
         }
     }
+
+    UpdatePendingCenter();
 
 }
 

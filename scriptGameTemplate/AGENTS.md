@@ -88,14 +88,14 @@ The game moved into script following the SDL2 engine's `scriptGameTemplate`.
   A `prepareOnInit` script with `forceUpdate` runs on the load thread, so
   it must not play sounds or touch other main-thread state.
   `data/objects/2d/menu/` holds the menu list table, tree files, `.menu`
-  and `.ctrl` files, and `menu_action.lst`. `main_menu.cfg` has one tree,
+  and `.ctrl` files, and `menu_action.json`. `main_menu.cfg` has one tree,
   `pause_tree`, with the pause, settings, key bindings, and confirmation
   menus. The `(menu)` script group holds `defs.as`, `uidefs.as`,
   `menu.as`, `confirmbtn.as`, and the settings and key binding control
   scripts. The key binding scroll box rows must match the
-  `playerVisible` actions in `controllerMapping.cfg`. Player choices go
-  in the save file `data/saves/save.xml`, never in `settings.cfg`.
-- **`data/`** — Runtime assets: `objects/`, `saves/`, `settings/`,
+  `playerVisible` actions in `controllerMapping.json`. Player choices go
+  in the save file `data/settings/usersettings.json`, never in `settings.json`.
+- **`data/`** — Runtime assets: `objects/`, `settings/`,
   `sound/`, `textures/`.
 - The template has no physics scene. `data/objects/2d/physics/` holds an
   example world list table and `gamePhysics.cfg` that nothing loads, and
@@ -106,8 +106,8 @@ The game moved into script following the SDL2 engine's `scriptGameTemplate`.
 
 ## Strategy and Menu Usage
 - The game's sprites are defined in XML under `data/objects/strategy/`.
-  `strategyListTable.lst` maps a strategy to its `.strategy` templates and
-  `loaderListTable.lst` maps a load group to `.loader` files.
+  `strategyListTable.json` maps a strategy to its `.strategy` templates and
+  `loaderListTable.json` maps a load group to `.loader` files.
   `state/startup.loader` (loaded by file on the main thread, and the only
   loader that activates) builds `_startup_`. The `-run-` group's
   `run/run.loader`, loaded on the load thread by `LoadRunAssets()`,
@@ -145,10 +145,9 @@ The game moved into script following the SDL2 engine's `scriptGameTemplate`.
   `source/CMakeLists.txt`.
 
 ## Engine Integration
-- Light data lives in `data/objects/lightDataList/`.
 - `CGame` initializes `CSoundMgr` in `Create()` and calls its `cleanup()`
   in `~CGame()`.
-- The load thread loads `data/settings/controllerMapping.cfg` into
+- The load thread loads `data/settings/controllerMapping.json` into
   `CActionMgr`. `CStartUpState` turns actions off with
   `ActionMgr.enableAction(false)` until the load completes, because
   `CActionMgr::handleEvent()` runs on the main thread for every event and
@@ -162,6 +161,6 @@ The game moved into script following the SDL2 engine's `scriptGameTemplate`.
 - Load a sound group before any group whose playlists use its sounds (for
   example `(music)` and `(menu)` before a level group), and free them in
   the reverse order; `freeGroup()` throws otherwise.
-- `data/settings/settings.cfg` `<sound><channels>` sets the mixer channels per
+- `data/settings/settings.json` `<sound><channels>` sets the mixer channels per
   sound type. Ambient and dialog are 0 (unused); raise them before adding
   sounds of those types.

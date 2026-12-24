@@ -49,6 +49,9 @@ public:
     // Set the windowed size of the client area
     void SetSize(int width, int height) override;
 
+    // Center a windowed window of the given client size on the screen
+    void CenterWindow(int width, int height) override;
+
     // Get the size of the X screen
     void GetDesktopSize(int & width, int & height) override;
 
@@ -62,6 +65,16 @@ public:
     VkSurfaceKHR CreateVulkanSurface(VkInstance instance) override;
 
 private:
+
+    // Read the frame extents the window manager publishes on the window
+    bool ReadFrameExtents(long & left, long & right, long & top, long & bottom);
+
+    // Move the window so its frame of the given client size is centered
+    void ApplyCenter(int width, int height, long frameLeft, long frameRight,
+        long frameTop, long frameBottom);
+
+    // Center again once the window manager finishes leaving full screen
+    void UpdatePendingCenter();
 
     // X11 display connection
     Display* m_pDisplay;
@@ -78,6 +91,19 @@ private:
 
     // Track fullscreen state
     bool m_fullscreen;
+
+    // The frame extents last read from the window manager. Full screen
+    // clears them, so keep the windowed values to center with while the
+    // change is still being processed.
+    long m_frameLeft;
+    long m_frameRight;
+    long m_frameTop;
+    long m_frameBottom;
+
+    // A center request waiting for the window manager to leave full screen
+    bool m_centerPending;
+    int m_centerWidth;
+    int m_centerHeight;
 };
 
 #endif
