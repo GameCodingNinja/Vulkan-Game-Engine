@@ -12,7 +12,7 @@
         "dialog": true,
         "effect": true,
         "enabled": true,
-        "music": false
+        "music": true
     },
     "version": 1
 }

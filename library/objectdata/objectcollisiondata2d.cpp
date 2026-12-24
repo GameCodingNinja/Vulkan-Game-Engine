@@ -139,7 +139,7 @@ void CObjectCollisionData2D::loadRadiusFromXML( const XMLNode & shapeXMLNode, co
     m_radiusModifier = NParseHelper::loadFloat( shapeXMLNode, "radiusModifier", 0, -FLT_MAX, FLT_MAX, context );
 
     // Every shape needs the broad phase radius: one way to set it, not both
-    if( shapeXMLNode.isAttributeSet( "radius" ) == m_radiusFromVisual )
+    if( static_cast<bool>(shapeXMLNode.isAttributeSet( "radius" )) == m_radiusFromVisual )
     {
         throw NExcept::CCriticalException( "Collision Load Error!",
             NGenFunc::FormatString( "<%s> needs radius or radiusFromVisual=\"true\", but not both (%s).\n\n%s\nLine: %d",

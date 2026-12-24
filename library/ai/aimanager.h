@@ -22,7 +22,7 @@
 class CAIHead;
 class CAINode;
 class CAINodeData;
-class CAITreeData;
+struct CAITreeData;
 class asIScriptEngine;
 class asIScriptFunction;
 class asIScriptObject;
