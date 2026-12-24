@@ -11,9 +11,12 @@
 
 // Wayland lib dependencies
 #include <wayland-client.h>
+#include <wayland-cursor.h>
 #include <system/xdg-shell-client-protocol.h>
 #include <system/xdg-decoration-client-protocol.h>
 #include <system/plasma-shell-client-protocol.h>
+#include <system/pointer-constraints-unstable-v1-client-protocol.h>
+#include <system/cursor-shape-v1-client-protocol.h>
 
 // Vulkan dependencies. The window's header already includes vulkan.h,
 // so include the platform's surface header directly.
@@ -21,6 +24,7 @@
 
 // Standard lib dependencies
 #include <cstring>
+#include <cstdlib>
 #include <poll.h>
 
 
@@ -257,22 +261,16 @@ static void KeyboardKeymap(void* /*data*/, struct wl_keyboard* /*kb*/,
 
 // Keyboard focus entering or leaving the window is the window gaining or
 // losing focus
-static void KeyboardEnter(void* /*data*/, struct wl_keyboard* /*kb*/,
-    uint32_t /*serial*/, struct wl_surface* /*surface*/, struct wl_array* /*keys*/)
+static void KeyboardEnter(void* data, struct wl_keyboard* keyboard,
+    uint32_t serial, struct wl_surface* surface, struct wl_array* keys)
 {
-    CEvent event;
-    std::memset(&event, 0, sizeof(event));
-    event.type = EVENT_WINDOW_FOCUS_GAINED;
-    CEventQueue::Instance().PushEvent(event);
+    static_cast<CWaylandWindow*>(data)->OnKeyboardEnter(keyboard, serial, surface, keys);
 }
 
-static void KeyboardLeave(void* /*data*/, struct wl_keyboard* /*kb*/,
-    uint32_t /*serial*/, struct wl_surface* /*surface*/)
+static void KeyboardLeave(void* data, struct wl_keyboard* keyboard,
+    uint32_t serial, struct wl_surface* surface)
 {
-    CEvent event;
-    std::memset(&event, 0, sizeof(event));
-    event.type = EVENT_WINDOW_FOCUS_LOST;
-    CEventQueue::Instance().PushEvent(event);
+    static_cast<CWaylandWindow*>(data)->OnKeyboardLeave(keyboard, serial, surface);
 }
 
 static void KeyboardKey(void* data, struct wl_keyboard* kb,
@@ -303,15 +301,17 @@ static const struct wl_keyboard_listener keyboardListener = {
 
 
 // --- wl_pointer ---
-static void PointerEnter(void* /*data*/, struct wl_pointer* /*pointer*/,
-    uint32_t /*serial*/, struct wl_surface* /*surface*/,
-    wl_fixed_t /*sx*/, wl_fixed_t /*sy*/)
+static void PointerEnter(void* data, struct wl_pointer* pointer,
+    uint32_t serial, struct wl_surface* surface,
+    wl_fixed_t sx, wl_fixed_t sy)
 {
+    static_cast<CWaylandWindow*>(data)->OnPointerEnter(pointer, serial, surface, sx, sy);
 }
 
-static void PointerLeave(void* /*data*/, struct wl_pointer* /*pointer*/,
-    uint32_t /*serial*/, struct wl_surface* /*surface*/)
+static void PointerLeave(void* data, struct wl_pointer* pointer,
+    uint32_t serial, struct wl_surface* surface)
 {
+    static_cast<CWaylandWindow*>(data)->OnPointerLeave(pointer, serial, surface);
 }
 
 static void PointerMotion(void* data, struct wl_pointer* pointer,
@@ -379,6 +379,21 @@ static const struct wl_pointer_listener pointerListener = {
 };
 
 
+// --- zwp_confined_pointer_v1 ---
+static void ConfinedPointerConfined(void* /*data*/, struct zwp_confined_pointer_v1* /*confined*/)
+{
+}
+
+static void ConfinedPointerUnconfined(void* /*data*/, struct zwp_confined_pointer_v1* /*confined*/)
+{
+}
+
+static const struct zwp_confined_pointer_v1_listener confinedPointerListener = {
+    ConfinedPointerConfined,
+    ConfinedPointerUnconfined
+};
+
+
 // --- wl_seat ---
 static void SeatCapabilities(void* data, struct wl_seat* seat, uint32_t caps)
 {
@@ -420,6 +435,14 @@ CWaylandWindow::CWaylandWindow() :
     m_pKeyboard(nullptr),
     m_pPointer(nullptr),
     m_pOutput(nullptr),
+    m_pShm(nullptr),
+    m_pPointerConstraints(nullptr),
+    m_pConfinedPointer(nullptr),
+    m_pCursorShapeManager(nullptr),
+    m_pCursorShapeDevice(nullptr),
+    m_pCursorTheme(nullptr),
+    m_pDefaultCursor(nullptr),
+    m_pCursorSurface(nullptr),
     m_pWmBase(nullptr),
     m_pXdgSurface(nullptr),
     m_pToplevel(nullptr),
@@ -441,6 +464,12 @@ CWaylandWindow::CWaylandWindow() :
     m_desktopHeight(0),
     m_lastMouseX(0),
     m_lastMouseY(0),
+    m_pointerEnterSerial(0),
+    m_pointerInside(false),
+    m_focused(false),
+    m_mouseHidden(false),
+    m_mouseLocked(false),
+    m_cursorHidden(false),
     m_wheelValue{0.f, 0.f},
     m_wheelDiscrete{0, 0},
     m_wheelHasDiscrete{false, false}
@@ -525,7 +554,13 @@ void CWaylandWindow::Create(int width, int height, const char* title)
 
         m_pPointer = wl_seat_get_pointer(m_pSeat);
         if( m_pPointer != nullptr )
+        {
             wl_pointer_add_listener(m_pPointer, &pointerListener, this);
+
+            if( m_pCursorShapeManager != nullptr )
+                m_pCursorShapeDevice = wp_cursor_shape_manager_v1_get_pointer(
+                    m_pCursorShapeManager, m_pPointer);
+        }
     }
 
     // Commit the surface to trigger the configure event
@@ -558,6 +593,43 @@ void CWaylandWindow::Create(int width, int height, const char* title)
 //
 void CWaylandWindow::Destroy()
 {
+    if( m_pConfinedPointer != nullptr )
+    {
+        zwp_confined_pointer_v1_destroy(m_pConfinedPointer);
+        m_pConfinedPointer = nullptr;
+    }
+
+    if( m_pCursorShapeDevice != nullptr )
+    {
+        wp_cursor_shape_device_v1_destroy(m_pCursorShapeDevice);
+        m_pCursorShapeDevice = nullptr;
+    }
+
+    if( m_pCursorShapeManager != nullptr )
+    {
+        wp_cursor_shape_manager_v1_destroy(m_pCursorShapeManager);
+        m_pCursorShapeManager = nullptr;
+    }
+
+    if( m_pCursorSurface != nullptr )
+    {
+        wl_surface_destroy(m_pCursorSurface);
+        m_pCursorSurface = nullptr;
+    }
+
+    if( m_pCursorTheme != nullptr )
+    {
+        wl_cursor_theme_destroy(m_pCursorTheme);
+        m_pCursorTheme = nullptr;
+        m_pDefaultCursor = nullptr;
+    }
+
+    if( m_pPointerConstraints != nullptr )
+    {
+        zwp_pointer_constraints_v1_destroy(m_pPointerConstraints);
+        m_pPointerConstraints = nullptr;
+    }
+
     if( m_pPlasmaSurface != nullptr )
     {
         org_kde_plasma_surface_destroy(m_pPlasmaSurface);
@@ -624,6 +696,12 @@ void CWaylandWindow::Destroy()
         m_pWmBase = nullptr;
     }
 
+    if( m_pShm != nullptr )
+    {
+        wl_shm_destroy(m_pShm);
+        m_pShm = nullptr;
+    }
+
     if( m_pCompositor != nullptr )
     {
         wl_compositor_destroy(m_pCompositor);
@@ -648,6 +726,14 @@ void CWaylandWindow::Destroy()
         m_pDisplay = nullptr;
     }
 
+    m_pointerInside = false;
+    m_focused = false;
+    m_mouseHidden = false;
+    m_mouseLocked = false;
+    m_cursorHidden = false;
+    m_pointerEnterSerial = 0;
+    m_pDefaultCursor = nullptr;
+
 }
 
 
@@ -670,12 +756,209 @@ void CWaylandWindow::Show(bool visible)
     }
     else
     {
+        m_mouseHidden = false;
+        m_mouseLocked = false;
+        m_focused = false;
+        ApplyMouseCursor();
+        m_pointerInside = false;
+        ApplyMouseLock();
+
         // Attach a null buffer to hide
         wl_surface_attach(m_pSurface, nullptr, 0, 0);
         wl_surface_commit(m_pSurface);
         wl_display_flush(m_pDisplay);
     }
 
+}
+
+
+//
+//  DESC: Show or hide the mouse pointer over the window
+//
+void CWaylandWindow::SetMouseVisible(bool visible)
+{
+    if( m_pDisplay == nullptr )
+        return;
+
+    const bool hidden = !visible;
+    if( hidden == m_mouseHidden )
+        return;
+
+    m_mouseHidden = hidden;
+    ApplyMouseCursor();
+}
+
+
+//
+//  DESC: Confine or release the mouse pointer to the window
+//
+void CWaylandWindow::SetMouseLocked(bool locked)
+{
+    if( m_pDisplay == nullptr )
+        return;
+
+    if( locked == m_mouseLocked )
+        return;
+
+    m_mouseLocked = locked;
+    ApplyMouseLock();
+}
+
+
+//
+//  DESC: Can the mouse pointer be locked to the window
+//
+bool CWaylandWindow::CanLockMouse() const
+{
+    return (m_pPointerConstraints != nullptr);
+}
+
+
+//
+//  DESC: Whether the cursor may be hidden in the current window state
+//
+bool CWaylandWindow::CanHideCursor() const
+{
+    // Without the pointer-constraints protocol, hiding only happens in
+    // full screen.
+    return m_fullscreen || (m_pPointerConstraints != nullptr);
+}
+
+
+//
+//  DESC: Load the default cursor theme and cursor surface on demand
+//
+bool CWaylandWindow::EnsureDefaultCursor()
+{
+    if( (m_pDefaultCursor != nullptr) && (m_pCursorSurface != nullptr) )
+        return true;
+
+    if( (m_pShm == nullptr) || (m_pCompositor == nullptr) )
+        return false;
+
+    if( m_pCursorTheme == nullptr )
+    {
+        int cursorSize = 24;
+        const char * pCursorSize = std::getenv("XCURSOR_SIZE");
+        if( pCursorSize != nullptr )
+        {
+            const int value = std::atoi(pCursorSize);
+            if( value > 0 )
+                cursorSize = value;
+        }
+
+        const char * pTheme = std::getenv("XCURSOR_THEME");
+        m_pCursorTheme = wl_cursor_theme_load(pTheme, cursorSize, m_pShm);
+        if( m_pCursorTheme == nullptr )
+            return false;
+    }
+
+    if( m_pDefaultCursor == nullptr )
+    {
+        m_pDefaultCursor = wl_cursor_theme_get_cursor(m_pCursorTheme, "default");
+        if( m_pDefaultCursor == nullptr )
+            m_pDefaultCursor = wl_cursor_theme_get_cursor(m_pCursorTheme, "left_ptr");
+        if( m_pDefaultCursor == nullptr )
+            return false;
+    }
+
+    if( m_pCursorSurface == nullptr )
+        m_pCursorSurface = wl_compositor_create_surface(m_pCompositor);
+
+    return (m_pCursorSurface != nullptr);
+}
+
+
+//
+//  DESC: Show the default cursor (cursor-shape-v1 when available)
+//
+bool CWaylandWindow::ShowDefaultCursor()
+{
+    if( (m_pDisplay == nullptr) || (m_pPointer == nullptr) )
+        return false;
+
+    if( m_pCursorShapeDevice != nullptr )
+    {
+        wp_cursor_shape_device_v1_set_shape(
+            m_pCursorShapeDevice, m_pointerEnterSerial,
+            WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
+        return true;
+    }
+
+    if( !EnsureDefaultCursor() || (m_pDefaultCursor->image_count < 1) )
+        return false;
+
+    const struct wl_cursor_image * pImage = m_pDefaultCursor->images[0];
+    wl_surface_attach(m_pCursorSurface, wl_cursor_image_get_buffer(
+        const_cast<struct wl_cursor_image *>(pImage)), 0, 0);
+    wl_surface_damage(m_pCursorSurface, 0, 0, pImage->width, pImage->height);
+    wl_pointer_set_cursor(
+        m_pPointer, m_pointerEnterSerial, m_pCursorSurface,
+        (int32_t)pImage->hotspot_x, (int32_t)pImage->hotspot_y);
+    wl_surface_commit(m_pCursorSurface);
+    return true;
+}
+
+
+//
+//  DESC: Apply the cursor visibility for the current focus/pointer state
+//
+void CWaylandWindow::ApplyMouseCursor()
+{
+    if( (m_pDisplay == nullptr) || (m_pPointer == nullptr) || !m_pointerInside )
+        return;
+
+    const bool wantHidden = m_mouseHidden && m_focused && CanHideCursor();
+
+    if( wantHidden == m_cursorHidden )
+        return;
+
+    if( wantHidden )
+    {
+        // Without a way to restore the default cursor, leave it visible.
+        if( (m_pCursorShapeDevice == nullptr) && !EnsureDefaultCursor() )
+            return;
+
+        wl_pointer_set_cursor(m_pPointer, m_pointerEnterSerial, nullptr, 0, 0);
+        m_cursorHidden = true;
+        wl_display_flush(m_pDisplay);
+    }
+    else if( ShowDefaultCursor() )
+    {
+        m_cursorHidden = false;
+        wl_display_flush(m_pDisplay);
+    }
+}
+
+
+//
+//  DESC: Confine or release the pointer to the window surface
+//
+void CWaylandWindow::ApplyMouseLock()
+{
+    if( m_pDisplay == nullptr )
+        return;
+
+    const bool wantLocked = m_mouseLocked && m_focused && !m_fullscreen &&
+        (m_pPointerConstraints != nullptr) && (m_pSurface != nullptr) && (m_pPointer != nullptr);
+
+    if( wantLocked && (m_pConfinedPointer == nullptr) )
+    {
+        m_pConfinedPointer = zwp_pointer_constraints_v1_confine_pointer(
+            m_pPointerConstraints, m_pSurface, m_pPointer, nullptr,
+            ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_PERSISTENT);
+
+        if( m_pConfinedPointer != nullptr )
+            zwp_confined_pointer_v1_add_listener(m_pConfinedPointer, &confinedPointerListener, this);
+
+        wl_display_flush(m_pDisplay);
+    }
+    else if( !wantLocked && (m_pConfinedPointer != nullptr) )
+    {
+        zwp_confined_pointer_v1_destroy(m_pConfinedPointer);
+        m_pConfinedPointer = nullptr;
+        wl_display_flush(m_pDisplay);
+    }
 }
 
 
@@ -704,6 +987,9 @@ void CWaylandWindow::SetFullScreen(bool fullscreen)
         xdg_toplevel_set_fullscreen(m_pToplevel, nullptr);
     else
         xdg_toplevel_unset_fullscreen(m_pToplevel);
+
+    ApplyMouseCursor();
+    ApplyMouseLock();
 
 }
 
@@ -857,6 +1143,21 @@ void CWaylandWindow::OnRegistryGlobal(struct wl_registry* registry,
             wl_registry_bind(registry, name, &wl_seat_interface, 5));
         wl_seat_add_listener(m_pSeat, &seatListener, this);
     }
+    else if( strcmp(interface, wl_shm_interface.name) == 0 )
+    {
+        m_pShm = static_cast<struct wl_shm*>(
+            wl_registry_bind(registry, name, &wl_shm_interface, 1));
+    }
+    else if( strcmp(interface, zwp_pointer_constraints_v1_interface.name) == 0 )
+    {
+        m_pPointerConstraints = static_cast<struct zwp_pointer_constraints_v1*>(
+            wl_registry_bind(registry, name, &zwp_pointer_constraints_v1_interface, 1));
+    }
+    else if( strcmp(interface, wp_cursor_shape_manager_v1_interface.name) == 0 )
+    {
+        m_pCursorShapeManager = static_cast<struct wp_cursor_shape_manager_v1*>(
+            wl_registry_bind(registry, name, &wp_cursor_shape_manager_v1_interface, 1));
+    }
     else if( strcmp(interface, xdg_wm_base_interface.name) == 0 )
     {
         m_pWmBase = static_cast<struct xdg_wm_base*>(
@@ -1000,6 +1301,71 @@ void CWaylandWindow::OnToplevelClose(struct xdg_toplevel* /*toplevel*/)
     std::memset(&event, 0, sizeof(event));
     event.type = EVENT_QUIT;
     CEventQueue::Instance().PushEvent(event);
+
+}
+
+
+//
+//  DESC: Keyboard focus entered the window
+//
+void CWaylandWindow::OnKeyboardEnter(struct wl_keyboard* /*keyboard*/,
+    uint32_t /*serial*/, struct wl_surface* /*surface*/, struct wl_array* /*keys*/)
+{
+    m_focused = true;
+    ApplyMouseCursor();
+    ApplyMouseLock();
+
+    CEvent event;
+    std::memset(&event, 0, sizeof(event));
+    event.type = EVENT_WINDOW_FOCUS_GAINED;
+    CEventQueue::Instance().PushEvent(event);
+
+}
+
+
+//
+//  DESC: Keyboard focus left the window
+//
+void CWaylandWindow::OnKeyboardLeave(struct wl_keyboard* /*keyboard*/,
+    uint32_t /*serial*/, struct wl_surface* /*surface*/)
+{
+    m_focused = false;
+    ApplyMouseCursor();
+    ApplyMouseLock();
+
+    CEvent event;
+    std::memset(&event, 0, sizeof(event));
+    event.type = EVENT_WINDOW_FOCUS_LOST;
+    CEventQueue::Instance().PushEvent(event);
+
+}
+
+
+//
+//  DESC: Pointer entered the window
+//
+void CWaylandWindow::OnPointerEnter(struct wl_pointer* /*pointer*/,
+    uint32_t serial, struct wl_surface* /*surface*/,
+    int32_t /*sx*/, int32_t /*sy*/)
+{
+    m_pointerInside = true;
+    m_pointerEnterSerial = serial;
+    m_cursorHidden = false;
+
+    ApplyMouseLock();
+    ApplyMouseCursor();
+
+}
+
+
+//
+//  DESC: Pointer left the window
+//
+void CWaylandWindow::OnPointerLeave(struct wl_pointer* /*pointer*/,
+    uint32_t /*serial*/, struct wl_surface* /*surface*/)
+{
+    m_pointerInside = false;
+    m_cursorHidden = false;
 
 }
 

@@ -1,6 +1,6 @@
 {
     "display": {
-        "fullscreen": false,
+        "fullscreen": true,
         "height": 720,
         "width": 1280
     },

@@ -39,6 +39,7 @@ if(UNIX)
     find_package(PkgConfig REQUIRED)
     find_package(X11 REQUIRED)
     pkg_search_module(WAYLAND_CLIENT REQUIRED wayland-client)
+    pkg_search_module(WAYLAND_CURSOR REQUIRED wayland-cursor)
     pkg_search_module(ALSA REQUIRED alsa)
 endif()
 
@@ -46,6 +47,7 @@ endif()
 include_directories(
     $<$<BOOL:${X11_INCLUDE_DIR}>:${X11_INCLUDE_DIR}>
     $<$<BOOL:${WAYLAND_CLIENT_INCLUDE_DIRS}>:${WAYLAND_CLIENT_INCLUDE_DIRS}>
+    $<$<BOOL:${WAYLAND_CURSOR_INCLUDE_DIRS}>:${WAYLAND_CURSOR_INCLUDE_DIRS}>
     $<$<BOOL:${ALSA_INCLUDE_DIRS}>:${ALSA_INCLUDE_DIRS}>
     ../
     ../library )

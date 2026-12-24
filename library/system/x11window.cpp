@@ -132,6 +132,11 @@ static EMouseButton MapX11Button(unsigned int button)
 CX11Window::CX11Window() :
     m_pDisplay(nullptr),
     m_window(0),
+    m_blankCursor(0),
+    m_focused(false),
+    m_mouseHidden(false),
+    m_mouseLocked(false),
+    m_pointerGrabbed(false),
     m_wmDeleteMessage(0),
     m_width(0),
     m_height(0),
@@ -211,6 +216,17 @@ void CX11Window::Create(int width, int height, const char* title)
     m_wmDeleteMessage = XInternAtom(m_pDisplay, "WM_DELETE_WINDOW", False);
     XSetWMProtocols(m_pDisplay, m_window, &m_wmDeleteMessage, 1);
 
+    // Create a 1x1 transparent cursor for hiding the pointer
+    static const char blankData[1] = { 0 };
+    Pixmap blankBitmap = XCreateBitmapFromData(m_pDisplay, m_window, blankData, 1, 1);
+    if( blankBitmap != 0 )
+    {
+        XColor blankColor;
+        std::memset(&blankColor, 0, sizeof(blankColor));
+        m_blankCursor = XCreatePixmapCursor(m_pDisplay, blankBitmap, blankBitmap, &blankColor, &blankColor, 0, 0);
+        XFreePixmap(m_pDisplay, blankBitmap);
+    }
+
     m_width = width;
     m_height = height;
     m_frameLeft = 0;
@@ -231,6 +247,23 @@ void CX11Window::Destroy()
 {
     if( m_pDisplay != nullptr )
     {
+        if( m_pointerGrabbed && (m_window != 0) )
+        {
+            XUngrabPointer(m_pDisplay, CurrentTime);
+            m_pointerGrabbed = false;
+        }
+
+        if( m_window != 0 )
+        {
+            XUndefineCursor(m_pDisplay, m_window);
+        }
+
+        if( m_blankCursor != 0 )
+        {
+            XFreeCursor(m_pDisplay, m_blankCursor);
+            m_blankCursor = 0;
+        }
+
         if( m_window != 0 )
         {
             XDestroyWindow(m_pDisplay, m_window);
@@ -240,6 +273,11 @@ void CX11Window::Destroy()
         XCloseDisplay(m_pDisplay);
         m_pDisplay = nullptr;
     }
+
+    m_focused = false;
+    m_mouseHidden = false;
+    m_mouseLocked = false;
+    m_pointerGrabbed = false;
 
 }
 
@@ -259,10 +297,100 @@ void CX11Window::Show(bool visible)
     }
     else
     {
+        m_focused = false;
+        m_mouseHidden = false;
+        m_mouseLocked = false;
+        ApplyMouseLock();
+        ApplyMouseCursor();
+
         XUnmapWindow(m_pDisplay, m_window);
         XFlush(m_pDisplay);
     }
 
+}
+
+
+//
+//  DESC: Show or hide the mouse pointer over the window
+//
+void CX11Window::SetMouseVisible(bool visible)
+{
+    const bool hidden = !visible;
+    if( hidden == m_mouseHidden )
+        return;
+
+    m_mouseHidden = hidden;
+    ApplyMouseCursor();
+}
+
+
+//
+//  DESC: Confine or release the mouse pointer to the window
+//
+void CX11Window::SetMouseLocked(bool locked)
+{
+    if( locked == m_mouseLocked )
+        return;
+
+    m_mouseLocked = locked;
+    ApplyMouseLock();
+}
+
+
+//
+//  DESC: Can the mouse pointer be locked to the window
+//
+bool CX11Window::CanLockMouse() const
+{
+    return true;
+}
+
+
+//
+//  DESC: Apply the cursor visibility for the current focus state
+//
+void CX11Window::ApplyMouseCursor()
+{
+    if( (m_pDisplay == nullptr) || (m_window == 0) )
+        return;
+
+    if( m_mouseHidden && m_focused && (m_blankCursor != 0) )
+        XDefineCursor(m_pDisplay, m_window, m_blankCursor);
+    else
+        XUndefineCursor(m_pDisplay, m_window);
+
+    XFlush(m_pDisplay);
+}
+
+
+//
+//  DESC: Grab or release the pointer confined to the window
+//
+void CX11Window::ApplyMouseLock()
+{
+    if( (m_pDisplay == nullptr) || (m_window == 0) )
+        return;
+
+    if( m_mouseLocked && m_focused && !m_fullscreen && !m_pointerGrabbed )
+    {
+        const Cursor grabCursor = (m_mouseHidden && (m_blankCursor != 0)) ? m_blankCursor : None;
+        const int result = XGrabPointer(
+            m_pDisplay, m_window, True,
+            ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
+            GrabModeAsync, GrabModeAsync,
+            m_window, grabCursor, CurrentTime);
+
+        if( result == GrabSuccess )
+            m_pointerGrabbed = true;
+
+        XFlush(m_pDisplay);
+    }
+    else if( (!m_mouseLocked || !m_focused || m_fullscreen) && m_pointerGrabbed )
+    {
+        XUngrabPointer(m_pDisplay, CurrentTime);
+        m_pointerGrabbed = false;
+        XFlush(m_pDisplay);
+    }
 }
 
 
@@ -309,6 +437,8 @@ void CX11Window::SetFullScreen(bool fullscreen)
         False,
         SubstructureRedirectMask | SubstructureNotifyMask,
         &xev );
+
+    ApplyMouseLock();
 
     XFlush(m_pDisplay);
 
@@ -724,6 +854,10 @@ void CX11Window::PollEvents()
                 // Ignore the focus changes X sends around keyboard grabs
                 if( xev.xfocus.mode == NotifyNormal || xev.xfocus.mode == NotifyWhileGrabbed )
                 {
+                    m_focused = (xev.type == FocusIn);
+                    ApplyMouseCursor();
+                    ApplyMouseLock();
+
                     event.type = (xev.type == FocusIn) ? EVENT_WINDOW_FOCUS_GAINED : EVENT_WINDOW_FOCUS_LOST;
                     CEventQueue::Instance().PushEvent(event);
                 }

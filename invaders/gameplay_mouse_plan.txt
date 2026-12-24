@@ -1,0 +1,78 @@
+Plan summary: general cursor control during gameplay, controlled by a
+developer-only cursor settings group, with lock-to-window on all platforms.
+
+Behavior:
+- Two cursor settings in each game's data/settings/settings.json under the
+  "device" group's "cursor" object, both default false:
+  "device": {
+      ...
+      "cursor": {
+          "hideDuringGamePlay": false,
+          "lockToWindow": false } }
+- hideDuringGamePlay: hide the cursor during gameplay; while a menu is active,
+  keep it hidden only when the last used input device is the gamepad (mouse or
+  keyboard input shows it).
+- lockToWindow: confines the pointer to the window client area only in windowed
+  mode and only while the cursor is hidden by the rule above; released when
+  cursor shows or in fullscreen.
+  - Windows: ClipCursor to client rect.
+  - X11: XGrabPointer confined to the window.
+  - Wayland: zwp_pointer_constraints_v1 confine_pointer, only if compositor
+    advertises the global (check interface against
+    zwp_pointer_constraints_v1_interface.name).
+- If the cursor cannot be locked to the window (CDevice::CanLockMouse() false,
+  e.g. Wayland without zwp_pointer_constraints_v1), cursor hiding only happens
+  in fullscreen (windowed hiding is ignored).
+- Last-device switching matches the JS engine: mouse motion switches immediately
+  (no grace period for now).
+- Window focus loss shows default cursor and releases lock; focus regain
+  reapplies; Show(false)/destroy reset both.
+- All settings are developer-only: read from settings.json at startup (restart
+  to change), never in usersettings.json, never saved by saveSettings(), and no
+  settings menu control.
+
+Development order:
+- Start with Phase 1 only: Vulkan library + Vulkan Invaders, tested in this
+  workspace. Phases 2 and 3 (Vulkan gameTemplate/scriptGameTemplate and Software
+  Rendering Engine library + templates) wait until Howard indicates.
+
+Engine changes (both libraries eventually):
+- Add CSettings cursor members/getters (library-internal); load optional
+  "cursor" object inside "device" in loadFromJSON().
+- Add IWindow/CDevice SetMouseVisible(bool), SetMouseLocked(bool), and
+  CanLockMouse() (library-internal; no script bindings).
+- Generate pointer-constraints-unstable-v1, cursor-shape-v1, and tablet-v2
+  client header/source with the installed wayland-scanner from the local XML
+  in ~/Development/SDL/wayland-protocols/, add to library/system and CMake,
+  and link wayland-cursor in the game CMake files.
+- X11: blank cursor via XCreatePixmapCursor, XDefineCursor/XUndefineCursor;
+  lock via XGrabPointer(confine_to=window), release on unlock/focus loss/hide/
+  destroy, ignore grab failure.
+- Wayland: hide with wl_pointer_set_cursor(NULL), show with cursor-shape-v1
+  default shape or wl_cursor_theme default/left_ptr cursor through
+  libwayland-cursor (wl_shm), following SDL; bind
+  zwp_pointer_constraints_v1 if advertised, create/destroy confined pointer
+  while locked; without protocol ignore windowed hide requests and lock.
+- Windows: WM_SETCURSOR/SetCursor(nullptr) for hiding; ClipCursor to client
+  rect for lock; release on unlock/focus loss/hide/destroy; reapply on focus
+  regain; re-clip on move/resize/display changes; ignore failures.
+
+Game data:
+- Add the "cursor" group with both values false inside the "device" group
+  of the game settings.json files.
+
+Games:
+- CMenuMgr::update() (engine) applies the rule each frame after menu updates:
+  canHide = fullscreen || CanLockMouse(); hide = hideDuringGamePlay && canHide
+  && (!menuActive || lastDeviceGamepad); lock = lockToWindow && hide &&
+  !fullscreen; call SetMouseVisible(!hide) and SetMouseLocked only when hide
+  state changes (m_lastHideCursor false).
+- Run states need no cursor code; they keep calling MenuMgr.update().
+
+Phases (each ends with testing and Howard's review/commit):
+1. Vulkan library settings/cursor/lock API + Vulkan Invaders (current).
+2. Vulkan gameTemplate and scriptGameTemplate (deferred).
+3. Software Rendering Engine library settings/cursor/lock API + its gameTemplate
+   and scriptGameTemplate (deferred).
+
+Open questions: none (exact API naming can be adjusted during Phase 1 review).

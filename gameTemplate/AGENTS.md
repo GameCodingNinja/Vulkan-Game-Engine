@@ -60,7 +60,13 @@ engine's original software rasterizer.
   updates stop while `CMenuMgr::isActive()` and start when the last menu
   closes; transform and render always run, strategies before menus. It reopens the
   pause menu on `EVENT_WINDOW_FOCUS_LOST`. It forwards events to `CMenuMgr`
-  and renders the menus last.
+  and renders the menus last. `CMenuMgr::update()` also applies the
+  developer-only `device.cursor` settings from `data/settings/settings.json`
+  (`hideDuringGamePlay` and `lockToWindow`, both default `false`): hiding
+  during gameplay, staying hidden in menus for gamepad input, and confining
+  the pointer to the window while windowed and hidden. When the window cannot
+  lock the pointer (Wayland without `zwp_pointer_constraints_v1`), hiding only
+  happens in full screen.
 - **`data/`** — Runtime assets: `objects/`, `settings/`, `sound/`,
   `textures/`.
 - The template has no physics scene. `data/objects/2d/physics/` holds an

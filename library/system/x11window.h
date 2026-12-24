@@ -40,6 +40,15 @@ public:
     // Show or hide the window
     void Show(bool visible) override;
 
+    // Show or hide the mouse pointer over the window
+    void SetMouseVisible(bool visible) override;
+
+    // Confine or release the mouse pointer to the window
+    void SetMouseLocked(bool locked) override;
+
+    // Can the mouse pointer be locked to the window
+    bool CanLockMouse() const override;
+
     // Set the window title
     void SetTitle(const std::string& title) override;
 
@@ -69,6 +78,10 @@ private:
     // Read the frame extents the window manager publishes on the window
     bool ReadFrameExtents(long & left, long & right, long & top, long & bottom);
 
+    // Apply the current cursor visibility and pointer confinement state
+    void ApplyMouseCursor();
+    void ApplyMouseLock();
+
     // Move the window so its frame of the given client size is centered
     void ApplyCenter(int width, int height, long frameLeft, long frameRight,
         long frameTop, long frameBottom);
@@ -81,6 +94,15 @@ private:
 
     // X11 window handle
     Window m_window;
+
+    // Blank cursor used while the pointer is hidden
+    XID m_blankCursor;
+
+    // Mouse pointer state
+    bool m_focused;
+    bool m_mouseHidden;
+    bool m_mouseLocked;
+    bool m_pointerGrabbed;
 
     // WM_DELETE_WINDOW atom for clean close
     Atom m_wmDeleteMessage;

@@ -38,6 +38,15 @@ public:
     // Show/Hide the Window
     void ShowWindow( bool visible );
 
+    // Show/Hide the mouse pointer over the window
+    void SetMouseVisible( bool visible );
+
+    // Confine/Release the mouse pointer to the window
+    void SetMouseLocked( bool locked );
+
+    // Can the mouse pointer be locked to the window
+    bool CanLockMouse() const;
+
     // Get the native window
     IWindow* GetNativeWindow();
 

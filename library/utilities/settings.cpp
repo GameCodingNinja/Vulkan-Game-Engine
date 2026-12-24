@@ -60,6 +60,8 @@ CSettings::CSettings() :
     m_fullScreen(false),
     m_vSync(true),
     m_msaaSamples(1),
+    m_hideDuringGamePlay(false),
+    m_lockToWindow(false),
     m_gamePadStickDeadZone(0),
     m_soundEnabled(true),
     m_soundMusicEnabled(true),
@@ -118,6 +120,13 @@ void CSettings::loadFromJSON( const std::string & filePath )
     const NJsonParseHelper::Json * pDevice = NJsonParseHelper::getOptionalObject( json, "device", filePath );
     if( pDevice != nullptr )
     {
+        const NJsonParseHelper::Json * pCursor = NJsonParseHelper::getOptionalObject( *pDevice, "cursor", filePath );
+        if( pCursor != nullptr )
+        {
+            m_hideDuringGamePlay = NJsonParseHelper::loadBool( *pCursor, "hideDuringGamePlay", m_hideDuringGamePlay, filePath );
+            m_lockToWindow = NJsonParseHelper::loadBool( *pCursor, "lockToWindow", m_lockToWindow, filePath );
+        }
+
         // The device (2D design) resolution, which sets the native aspect ratio
         const NJsonParseHelper::Json * pResolution = NJsonParseHelper::getOptionalObject( *pDevice, "resolution", filePath );
         if( pResolution != nullptr )
@@ -415,6 +424,19 @@ const CSize<float> & CSettings::getResolution() const
 void CSettings::setResolution( const CSize<float> & size )
 {
     m_resolution = size;
+}
+
+//
+//  DESC: Get the developer-only cursor settings
+//
+bool CSettings::getHideDuringGamePlay() const
+{
+    return m_hideDuringGamePlay;
+}
+
+bool CSettings::getLockToWindow() const
+{
+    return m_lockToWindow;
 }
 
 //

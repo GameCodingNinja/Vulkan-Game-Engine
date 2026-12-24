@@ -1,6 +1,6 @@
 # Vulkan Game Engine Library
 
-## Rules for Working With Howard
+## Rules for Development
 
 These rules come first and apply to all work in the library and in every
 project that uses it. Follow them before any other guidance.
@@ -12,13 +12,14 @@ project that uses it. Follow them before any other guidance.
   remove software on Howard's computer (system packages, toolchains,
   libraries, or tools, with or without sudo) until he says yes. When a task
   needs software that isn't installed, stop and ask.
-- **Ask before implementing.** Before implementing anything Howard asks
-  about, ask him whether to develop a plan first. Never start implementing
+- **Ask before implementing.** Before implementing anything, asks first
+  to develop a plan. Never start implementing
   on your own.
 - **Plans:** a plan has phases, suggestions, and open questions. Write it to
   a Markdown (`.md`) file, with a summary in plain language in a `.txt`
   file. Put both in the root of the project folder (such as
-  `gameTemplate/`) unless Howard names another place.
+  `gameTemplate/`, `Invaders/`) unless another place is named. Do not place
+  `library/` or the root of the repo.
 - **Phases:** each phase ends with testing and Howard's code review. He
   commits the phase before work on the next one starts. A phase can't be
   only doc updates; fold doc work into the phase whose changes it
@@ -37,11 +38,11 @@ including work done only in that project's own files.
 Consult these engines for design and implementation patterns, using best
 judgment when adapting them to this engine:
 
-- `~/Development/SDL2-Vulkan-Game-Engine/gameTemplate/`
+- `~/Development/SDL/`
 - `~/Development/javajcript-webgl-game-engine/gameTemplate/`
 
-The Vulkan and JavaScript/WebGL engines share essentially the same architecture
-and patterns in different languages/APIs; treat them as one reference design.
+The JavaScript/WebGL engine shares essentially the same architecture and
+patterns in a different language/API.
 
 Only develop this workspace (`library/` and `gameTemplate/`). The reference
 engines are read-only: never edit their code or data, even where this engine
@@ -297,7 +298,14 @@ deliberately differs from them.
   after `CActionMgr::handleEvent()`. Scroll repeat runs in `update()` from
   the frame time. Only the top menu of a tree, and menus still visible, are
   updated and transformed. `CVulkanRender` batches their draws with the
-  rest of the frame's 2D.
+  rest of the frame's 2D. `CMenuMgr::update()` also applies the
+  developer-only `device.cursor` settings through `CDevice` each frame:
+  hides the pointer during gameplay per `hideDuringGamePlay` and keeps it
+  hidden in menus while the last input device is gamepad; it locks it to the
+  window while windowed and hidden per `lockToWindow`. If the window cannot
+  lock the pointer (`CDevice::CanLockMouse()`, which is false on Wayland
+  without `zwp_pointer_constraints_v1`), hiding happens only in full screen.
+  It calls the `CDevice` methods only when the hide state changes.
 - Load errors throw `NExcept::CCriticalException` naming the menu, file, and
   control: unknown types, actions, or states; duplicate names; missing root,
   default, `to_menu`, or `to_tree` targets; bad slider ranges, travel, or
@@ -709,6 +717,27 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 - Windows push key, mouse button, motion, and `EVENT_MOUSE_WHEEL` events.
   One wheel notch is 1.0; +y scrolls up and +x scrolls right. Wheel events
   map to no actions.
+- Cursor control: `CDevice::SetMouseVisible(bool)` / `IWindow::SetMouseVisible(bool)`
+  hides or shows the pointer over the game window, and `SetMouseLocked(bool)`
+  confines it to the window client area while windowed. The library applies
+  these from `CMenuMgr::update()`; no script bindings expose them. On X11
+  hiding uses a
+  blank 1x1 cursor (`XDefineCursor`) and locking uses `XGrabPointer` with
+  `confine_to = window`; on Windows hiding uses `WM_SETCURSOR`/`SetCursor(nullptr)`
+  and locking uses `ClipCursor`; on Wayland hiding calls
+  `wl_pointer_set_cursor( ..., nullptr, 0, 0 )` and showing uses
+  `wp_cursor_shape_manager_v1` with the default shape when the compositor
+  advertises it, otherwise a `wl_cursor_theme` `default`/`left_ptr` cursor
+  surface loaded through `libwayland-cursor` (`wl_shm`), following SDL. Locking
+  on Wayland uses `zwp_pointer_constraints_v1.confine_pointer` when the
+  compositor advertises `zwp_pointer_constraints_v1_interface.name` (without
+  that global, lock is a no-op and hiding is only allowed in full screen). Each
+  window tracks focus: focus loss releases the lock and shows the default
+  cursor, focus regain reapplies the requested state, and `Show(false)`/
+  `Destroy()` reset both. Repeated calls with the current state do nothing.
+  Generated Wayland client protocol files live in `system/`
+  (`pointer-constraints-unstable-v1`, `cursor-shape-v1`, and `tablet-v2`, which
+  cursor-shape references).
 - `CGamepadMgr` (`system/gamepadmanager.h`) reads gamepads with no SDL:
   evdev nodes in `/dev/input` on Linux, with inotify for pads plugged in
   later; XInput on Windows, checking empty slots once a second, plus Raw
@@ -1076,6 +1105,12 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   ratio still comes from `settings.cfg`'s device resolution. Resolution is the windowed size
   (`getResolution()`); full screen fills the desktop. A save file of another
   version starts over.
+- `CSettings` also reads two developer-only cursor booleans from the
+  `cursor` object inside the `device` group of `settings.json` —
+  `hideDuringGamePlay` and `lockToWindow` (default `false`) — applied by
+  `CMenuMgr::update()` each frame. They are never written to the save file,
+  shown in a settings menu, or cleared by a save version reset. Cursor hiding
+  is limited to full screen when `CDevice::CanLockMouse()` is false.
 
 ## Code Style
 

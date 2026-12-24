@@ -171,6 +171,9 @@ private:
     // Are the menu actions allowed
     bool m_allow;
 
+    // Previous cursor state applied by update()
+    bool m_lastHideCursor;
+
     // The camera the menus draw with. Not owned.
     CCamera * m_pCamera;
 };

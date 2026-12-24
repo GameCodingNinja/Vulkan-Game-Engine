@@ -97,7 +97,13 @@ same repository. Data and script groups for the level are named `(run)`.
     and restarts from it through `Run_RestartFade`: fade out, the `(run)`
     AI cleanup through `scriptCleanupCallback`, the five level strategies
     deleted and reloaded (`-reload-`), rewards and battle time applied,
-    then the game start menu.
+    then the game start menu. The developer-only `device.cursor` settings from
+    `data/settings/settings.json` are applied by `MenuMgr.update()`: the engine
+    hides the cursor during gameplay when `hideDuringGamePlay` is true, keeps
+    it hidden in menus while the last input device is a gamepad, and locks it
+    to the window while windowed and hidden when `lockToWindow` is true. If the
+    platform can't lock the cursor to the window, hiding happens only in full
+    screen.
 - The load thread must only load what the main thread doesn't read while
   it runs: object data, textures, lights, script groups, menus, and
   strategies it doesn't activate. Sound loads on the main thread because

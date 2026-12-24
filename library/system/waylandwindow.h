@@ -26,6 +26,10 @@ struct wl_seat;
 struct wl_keyboard;
 struct wl_pointer;
 struct wl_output;
+struct wl_shm;
+struct wl_buffer;
+struct wl_cursor_theme;
+struct wl_cursor;
 struct xdg_wm_base;
 struct xdg_surface;
 struct xdg_toplevel;
@@ -33,6 +37,10 @@ struct zxdg_decoration_manager_v1;
 struct zxdg_toplevel_decoration_v1;
 struct org_kde_plasma_shell;
 struct org_kde_plasma_surface;
+struct zwp_pointer_constraints_v1;
+struct zwp_confined_pointer_v1;
+struct wp_cursor_shape_manager_v1;
+struct wp_cursor_shape_device_v1;
 
 class CWaylandWindow : public IWindow
 {
@@ -52,6 +60,15 @@ public:
 
     // Show or hide the window
     void Show(bool visible) override;
+
+    // Show or hide the mouse pointer over the window
+    void SetMouseVisible(bool visible) override;
+
+    // Confine or release the mouse pointer to the window
+    void SetMouseLocked(bool locked) override;
+
+    // Can the mouse pointer be locked to the window
+    bool CanLockMouse() const override;
 
     // Set the window title
     void SetTitle(const std::string& title) override;
@@ -101,8 +118,16 @@ public:
     // wl_keyboard
     void OnKeyboardKey(struct wl_keyboard* keyboard, uint32_t serial,
                        uint32_t time, uint32_t key, uint32_t state);
+    void OnKeyboardEnter(struct wl_keyboard* keyboard, uint32_t serial,
+                         struct wl_surface* surface, struct wl_array* keys);
+    void OnKeyboardLeave(struct wl_keyboard* keyboard, uint32_t serial,
+                         struct wl_surface* surface);
 
     // wl_pointer
+    void OnPointerEnter(struct wl_pointer* pointer, uint32_t serial,
+                        struct wl_surface* surface, int32_t sx, int32_t sy);
+    void OnPointerLeave(struct wl_pointer* pointer, uint32_t serial,
+                        struct wl_surface* surface);
     void OnPointerMotion(struct wl_pointer* pointer, uint32_t time,
                          int32_t x, int32_t y);
     void OnPointerButton(struct wl_pointer* pointer, uint32_t serial,
@@ -113,6 +138,13 @@ public:
 
 private:
 
+    // Apply the cursor visibility and pointer confinement state
+    void ApplyMouseCursor();
+    void ApplyMouseLock();
+    bool EnsureDefaultCursor();
+    bool ShowDefaultCursor();
+    bool CanHideCursor() const;
+
     // Wayland globals
     struct wl_display* m_pDisplay;
     struct wl_registry* m_pRegistry;
@@ -122,6 +154,14 @@ private:
     struct wl_keyboard* m_pKeyboard;
     struct wl_pointer* m_pPointer;
     struct wl_output* m_pOutput;
+    struct wl_shm* m_pShm;
+    struct zwp_pointer_constraints_v1* m_pPointerConstraints;
+    struct zwp_confined_pointer_v1* m_pConfinedPointer;
+    struct wp_cursor_shape_manager_v1* m_pCursorShapeManager;
+    struct wp_cursor_shape_device_v1* m_pCursorShapeDevice;
+    struct wl_cursor_theme* m_pCursorTheme;
+    struct wl_cursor* m_pDefaultCursor;
+    struct wl_surface* m_pCursorSurface;
 
     // xdg shell
     struct xdg_wm_base* m_pWmBase;
@@ -160,6 +200,14 @@ private:
     // Last known mouse position (for relative motion)
     int m_lastMouseX;
     int m_lastMouseY;
+
+    // Pointer and focus state for cursor visibility and confinement
+    uint32_t m_pointerEnterSerial;
+    bool m_pointerInside;
+    bool m_focused;
+    bool m_mouseHidden;
+    bool m_mouseLocked;
+    bool m_cursorHidden;
 
     // Wheel scroll collected until the pointer frame event, per axis
     // (0 vertical, 1 horizontal): smooth amounts and wheel notches

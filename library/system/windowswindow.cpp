@@ -206,6 +206,10 @@ CWindowsWindow::CWindowsWindow() :
     m_width(0),
     m_height(0),
     m_fullscreen(false),
+    m_focused(false),
+    m_mouseHidden(false),
+    m_mouseLocked(false),
+    m_clipApplied(false),
     m_savedStyle(0)
 {
     std::memset(&m_savedPlacement, 0, sizeof(m_savedPlacement));
@@ -296,6 +300,12 @@ void CWindowsWindow::Destroy()
 {
     if( m_hWnd != nullptr )
     {
+        m_focused = false;
+        m_mouseHidden = false;
+        m_mouseLocked = false;
+        ApplyMouseLock();
+        ApplyMouseCursor();
+
         DestroyWindow(m_hWnd);
         m_hWnd = nullptr;
     }
@@ -313,10 +323,114 @@ void CWindowsWindow::Show(bool visible)
     if( m_hWnd == nullptr )
         return;
 
+    if( !visible )
+    {
+        m_focused = false;
+        m_mouseHidden = false;
+        m_mouseLocked = false;
+        ApplyMouseLock();
+        ApplyMouseCursor();
+    }
+
     ShowWindow(m_hWnd, visible ? SW_SHOW : SW_HIDE);
     if( visible )
         UpdateWindow(m_hWnd);
 
+}
+
+
+//
+//  DESC: Show or hide the mouse pointer over the window
+//
+void CWindowsWindow::SetMouseVisible(bool visible)
+{
+    if( m_hWnd == nullptr )
+        return;
+
+    const bool hidden = !visible;
+    if( hidden == m_mouseHidden )
+        return;
+
+    m_mouseHidden = hidden;
+    ApplyMouseCursor();
+}
+
+
+//
+//  DESC: Confine or release the mouse pointer to the window
+//
+void CWindowsWindow::SetMouseLocked(bool locked)
+{
+    if( m_hWnd == nullptr )
+        return;
+
+    if( locked == m_mouseLocked )
+        return;
+
+    m_mouseLocked = locked;
+    ApplyMouseLock();
+}
+
+
+//
+//  DESC: Can the mouse pointer be locked to the window
+//
+bool CWindowsWindow::CanLockMouse() const
+{
+    return true;
+}
+
+
+//
+//  DESC: Apply the cursor visibility for the current focus state
+//
+void CWindowsWindow::ApplyMouseCursor()
+{
+    if( m_hWnd == nullptr )
+        return;
+
+    POINT point;
+    if( GetCursorPos(&point) && (WindowFromPoint(point) == m_hWnd) )
+    {
+        if( m_mouseHidden && m_focused )
+            SetCursor(nullptr);
+        else
+            SetCursor(LoadCursor(nullptr, IDC_ARROW));
+    }
+}
+
+
+//
+//  DESC: Clip or release the pointer to the client area
+//
+void CWindowsWindow::ApplyMouseLock()
+{
+    if( m_hWnd == nullptr )
+        return;
+
+    if( m_mouseLocked && m_focused && !m_fullscreen )
+    {
+        RECT rect;
+        if( GetClientRect(m_hWnd, &rect) )
+        {
+            POINT topLeft = { rect.left, rect.top };
+            POINT bottomRight = { rect.right, rect.bottom };
+            ClientToScreen(m_hWnd, &topLeft);
+            ClientToScreen(m_hWnd, &bottomRight);
+
+            if( (bottomRight.x > topLeft.x) && (bottomRight.y > topLeft.y) )
+            {
+                RECT clipRect = { topLeft.x, topLeft.y, bottomRight.x, bottomRight.y };
+                if( ClipCursor(&clipRect) )
+                    m_clipApplied = true;
+            }
+        }
+    }
+    else if( m_clipApplied )
+    {
+        ClipCursor(nullptr);
+        m_clipApplied = false;
+    }
 }
 
 
@@ -370,6 +484,8 @@ void CWindowsWindow::SetFullScreen(bool fullscreen)
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
             SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
     }
+
+    ApplyMouseLock();
 
 }
 
@@ -536,15 +652,42 @@ LRESULT CWindowsWindow::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM
                 event.resize.height = newHeight;
                 CEventQueue::Instance().PushEvent(event);
             }
+
+            ApplyMouseLock();
             return 0;
         }
 
         case WM_SETFOCUS:
         case WM_KILLFOCUS:
         {
+            m_focused = (msg == WM_SETFOCUS);
+            ApplyMouseCursor();
+            ApplyMouseLock();
+
             event.type = (msg == WM_SETFOCUS) ? EVENT_WINDOW_FOCUS_GAINED : EVENT_WINDOW_FOCUS_LOST;
             CEventQueue::Instance().PushEvent(event);
             return 0;
+        }
+
+        case WM_SETCURSOR:
+        {
+            if( LOWORD(lParam) == HTCLIENT )
+            {
+                if( m_mouseHidden && m_focused )
+                    SetCursor(nullptr);
+                else
+                    SetCursor(LoadCursor(nullptr, IDC_ARROW));
+
+                return TRUE;
+            }
+            break;
+        }
+
+        case WM_MOVE:
+        case WM_DISPLAYCHANGE:
+        {
+            ApplyMouseLock();
+            break;
         }
 
         case WM_KEYDOWN:

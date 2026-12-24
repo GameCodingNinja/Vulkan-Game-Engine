@@ -129,6 +129,9 @@ if(UNIX)
         system/xdg-shell-protocol.c
         system/xdg-decoration-protocol.c
         system/plasma-shell-protocol.c
+        system/pointer-constraints-unstable-v1-protocol.c
+        system/cursor-shape-v1-protocol.c
+        system/tablet-v2-protocol.c
         system/linuxgamepad.cpp
         sound/alsaaudiodevice.cpp )
 endif()

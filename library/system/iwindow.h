@@ -28,6 +28,15 @@ public:
     // Show or hide the window
     virtual void Show(bool visible) = 0;
 
+    // Show or hide the mouse pointer over the window
+    virtual void SetMouseVisible(bool visible) = 0;
+
+    // Confine or release the mouse pointer to the window
+    virtual void SetMouseLocked(bool locked) = 0;
+
+    // Can the mouse pointer be locked to the window on this platform/window
+    virtual bool CanLockMouse() const = 0;
+
     // Set the window title
     virtual void SetTitle(const std::string& title) = 0;
 

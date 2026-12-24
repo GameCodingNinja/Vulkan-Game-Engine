@@ -16,6 +16,8 @@
 #include <managers/actionmanager.h>
 #include <managers/cameramanager.h>
 #include <utilities/highresolutiontimer.h>
+#include <utilities/settings.h>
+#include <system/device.h>
 #include <system/event.h>
 #include <utilities/xmlParser.h>
 #include <utilities/exceptionhandling.h>
@@ -45,6 +47,7 @@ CMenuMgr::CMenuMgr() :
     m_scrollTimer( 0 ),
     m_scrollDelay( 0 ),
     m_allow( false ),
+    m_lastHideCursor( false ),
     m_pCamera( &CCameraMgr::Instance().getDefault() )
 {
 }
@@ -559,6 +562,27 @@ void CMenuMgr::update()
     {
         if( pTree->isActive() )
             pTree->update();
+    }
+
+    // Apply the developer-only cursor settings after updating the menus.
+    // If the cursor can't be locked to the window, hiding only happens in
+    // full screen. A gamepad keeps the cursor hidden in menus while hiding
+    // during gameplay.
+    const CSettings & rSettings = CSettings::Instance();
+    const bool fullscreen = rSettings.getFullScreen();
+    const bool canHideCursor = fullscreen || CDevice::Instance().CanLockMouse();
+    const bool keepHiddenInMenu = CActionMgr::Instance().wasLastDeviceGamepad();
+
+    const bool hideCursor = rSettings.getHideDuringGamePlay() && canHideCursor &&
+        ( !isActive() || keepHiddenInMenu );
+
+    const bool lockCursor = rSettings.getLockToWindow() && hideCursor && !fullscreen;
+
+    if( hideCursor != m_lastHideCursor )
+    {
+        m_lastHideCursor = hideCursor;
+        CDevice::Instance().SetMouseVisible( !hideCursor );
+        CDevice::Instance().SetMouseLocked( lockCursor );
     }
 }
 

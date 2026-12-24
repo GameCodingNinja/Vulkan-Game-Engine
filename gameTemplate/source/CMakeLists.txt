@@ -33,6 +33,7 @@ else()
         library
         ${X11_LIBRARIES}
         ${WAYLAND_CLIENT_LIBRARIES}
+        ${WAYLAND_CURSOR_LIBRARIES}
         ${ALSA_LIBRARIES} )
 endif()
 

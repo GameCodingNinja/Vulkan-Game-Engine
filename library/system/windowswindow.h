@@ -39,6 +39,15 @@ public:
     // Show or hide the window
     void Show(bool visible) override;
 
+    // Show or hide the mouse pointer over the window
+    void SetMouseVisible(bool visible) override;
+
+    // Confine or release the mouse pointer to the window
+    void SetMouseLocked(bool locked) override;
+
+    // Can the mouse pointer be locked to the window
+    bool CanLockMouse() const override;
+
     // Set the window title
     void SetTitle(const std::string& title) override;
 
@@ -68,6 +77,10 @@ public:
 
 private:
 
+    // Apply the current cursor visibility and pointer confinement state
+    void ApplyMouseCursor();
+    void ApplyMouseLock();
+
     // Window handle
     HWND m_hWnd;
 
@@ -80,6 +93,10 @@ private:
 
     // Track state
     bool m_fullscreen;
+    bool m_focused;
+    bool m_mouseHidden;
+    bool m_mouseLocked;
+    bool m_clipApplied;
 
     // Saved window placement for fullscreen toggle
     WINDOWPLACEMENT m_savedPlacement;

@@ -69,6 +69,32 @@ void CDevice::ShowWindow( bool visible )
 }
 
 //
+//  DESC: Show/Hide the mouse pointer over the window
+//
+void CDevice::SetMouseVisible( bool visible )
+{
+    if( m_upWindow != nullptr )
+        m_upWindow->SetMouseVisible( visible );
+}
+
+//
+//  DESC: Confine/Release the mouse pointer to the window
+//
+void CDevice::SetMouseLocked( bool locked )
+{
+    if( m_upWindow != nullptr )
+        m_upWindow->SetMouseLocked( locked );
+}
+
+//
+//  DESC: Can the mouse pointer be locked to the window
+//
+bool CDevice::CanLockMouse() const
+{
+    return (m_upWindow != nullptr) && m_upWindow->CanLockMouse();
+}
+
+//
 //  DESC: Set full screen or windowed mode. Windowed mode sets the picked
 //        resolution again, since a window manager restores the size the
 //        window had when it went full screen, and centers the window.
