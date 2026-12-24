@@ -216,9 +216,11 @@ final class CRunState : iGameState
         CameraMgr.reset();
         CameraMgr.clearTransList();
         CameraMgr.addToTransList( "levelCamera" );
+        CameraMgr.addToTransList( "buildingsCamera" );
         CameraMgr.addToTransList( "buildingsbackCamera" );
         CameraMgr.addToTransList( "buildingsfrontCamera" );
         CameraMgr.addToTransList( "forgroundCamera" );
+        CameraMgr.addToTransList( "wrapAroundCamera" );
         CameraMgr.addToTransList( "radarCamera1" );
         CameraMgr.addToTransList( "radarCamera2" );
         CameraMgr.addToTransList( "trainCamera" );
@@ -855,7 +857,7 @@ final class CRunState : iGameState
 
         if( !menuActive )
         {
-            UpdatePlayer();
+            const float easingVal = UpdatePlayer();
 
             StrategyMgr.update();
             mUpperHudStrategy.update();
@@ -865,7 +867,7 @@ final class CRunState : iGameState
             mPlayerStrategy.update();
 
             MoveClouds();
-            HandleTrain();
+            HandleTrain( easingVal );
 
             mRamClock += HighResTimer.getElapsedTime();
             mBossRamTimer -= HighResTimer.getElapsedTime();
@@ -921,9 +923,10 @@ final class CRunState : iGameState
     }
 
     //
-    //  DESC: The player's movement, cameras, boost and shield bars, and wrap
+    //  DESC: The player's movement, cameras, boost and shield bars, and
+    //        wrap. Returns the final world/camera scroll delta.
     //
-    void UpdatePlayer()
+    float UpdatePlayer()
     {
         const float elapsed = HighResTimer.getElapsedTime();
 
@@ -1171,6 +1174,8 @@ final class CRunState : iGameState
                 mWreck00Max++;
             }
         }
+
+        return easingVal;
     }
 
     //
@@ -1353,11 +1358,11 @@ final class CRunState : iGameState
     //
     //  DESC: Spawn the train when its timer is up, and move it off screen
     //
-    void HandleTrain()
+    void HandleTrain( float easingVal )
     {
         if( mTrainSprite !is null )
         {
-            mTrainSprite.incPos( (mTrainDir * HighResTimer.getElapsedTime()) + -mEasingX.getValue() );
+            mTrainSprite.incPos( (mTrainDir * HighResTimer.getElapsedTime()) + -easingVal );
 
             if( ((mTrainDir == 1) && ((mTrainSprite.getTransPos().x - mTrainNode.getRadius()) > 640)) ||
                 ((mTrainDir == -1) && ((mTrainSprite.getTransPos().x + mTrainNode.getRadius()) < -640)) )
