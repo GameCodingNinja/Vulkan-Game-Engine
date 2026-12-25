@@ -8,6 +8,7 @@
 /gameTemplate/data/saves/
 /gameTemplate/mingw/
 /gameTemplate/mingw-release/
+/gameTemplate/data/shaders/*.spv
 
 /scriptGameTemplate/Win32/
 /scriptGameTemplate/AS_DEBUG/
@@ -19,6 +20,7 @@
 /scriptGameTemplate/data/saves/
 /scriptGameTemplate/mingw/
 /scriptGameTemplate/mingw-release/
+/scriptGameTemplate/data/shaders/*.spv
 
 /invaders/Win32/
 /invaders/AS_DEBUG/
@@ -30,3 +32,4 @@
 /invaders/data/saves/
 /invaders/mingw/
 /invaders/mingw-release/
+/invaders/data/shaders/*.spv
