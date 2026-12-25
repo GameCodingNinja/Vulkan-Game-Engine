@@ -82,6 +82,10 @@ public:
     VkPhysicalDevice getPhysicalDevice() const;
     VmaAllocator getAllocator() const;
 
+    // Does the chosen GPU support the bindless texture array? False uses
+    // the single-texture descriptor fallback.
+    bool isBindlessSupported() const;
+
     // Get the depth/stencil attachment's format, picked at create()
     VkFormat getDepthStencilFormat() const;
 
@@ -166,6 +170,7 @@ private:
     VkDevice m_device;
     VkQueue m_queue;
     uint32_t m_queueFamilyIndex;
+    bool m_bindlessSupported;
     VmaAllocator m_allocator;
     VkCommandPool m_commandPool;
 

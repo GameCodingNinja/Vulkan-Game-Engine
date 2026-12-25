@@ -108,5 +108,20 @@ foreach(SHADER ${SHADER_SOURCES})
         COMMENT "Compiling shader ${SHADER_NAME}" )
     list(APPEND SHADER_BINARIES ${SHADER_SPV})
 endforeach()
+# Single-texture fallback variants for GPUs without bindless descriptors
+# (such as V3DV); the renderer picks them by device capability.
+foreach(SHADER_NAME sprite2d.frag mesh3d.vert mesh3d.frag)
+    set(SHADER ${SHADER_DIR}/${SHADER_NAME})
+    set(SHADER_SPV ${SHADER}.fallback.spv)
+    set(SHADER_DEP ${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.fallback.d)
+    add_custom_command(
+        OUTPUT ${SHADER_SPV}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/shaders
+        COMMAND ${Vulkan_GLSLC_EXECUTABLE} --target-env=vulkan1.3 -DSINGLE_TEXTURE -MD -MF ${SHADER_DEP} -o ${SHADER_SPV} ${SHADER}
+        DEPENDS ${SHADER}
+        DEPFILE ${SHADER_DEP}
+        COMMENT "Compiling fallback shader ${SHADER_NAME}" )
+    list(APPEND SHADER_BINARIES ${SHADER_SPV})
+endforeach()
 add_custom_target(shaders ALL DEPENDS ${SHADER_BINARIES})
 add_dependencies(invaders shaders)

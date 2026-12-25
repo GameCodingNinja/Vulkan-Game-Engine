@@ -156,7 +156,9 @@ same repository. Data and script groups for the level are named `(run)`.
 - CMake ≥ 3.25, C++26, Linux (X11 + Wayland) and Windows.
 - Vulkan 1.3 headers, loader, and `glslc` (on Windows, the Vulkan SDK).
   The build compiles `data/shaders/` to `.spv` files, which are build
-  outputs and ignored by git.
+  outputs and ignored by git. It also compiles single-texture fallback
+  variants (`<name>.fallback.spv`) of `sprite2d.frag`, `mesh3d.vert`, and
+  `mesh3d.frag` for GPUs without bindless descriptors (such as V3DV).
   `sprite2d.vert` and `sprite2d.frag` draw all 2D.
 - Debug: `mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=Debug .. && make`
 - Release: `mkdir release && cd release && cmake -DCMAKE_BUILD_TYPE=Release .. && make`

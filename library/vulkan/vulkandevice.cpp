@@ -41,6 +41,7 @@ CVulkanDevice::CVulkanDevice() :
     m_device(VK_NULL_HANDLE),
     m_queue(VK_NULL_HANDLE),
     m_queueFamilyIndex(0),
+    m_bindlessSupported(false),
     m_allocator(VK_NULL_HANDLE),
     m_commandPool(VK_NULL_HANDLE),
     m_uploadCommandPool(VK_NULL_HANDLE),
@@ -264,9 +265,11 @@ void CVulkanDevice::createInstance( const char * pSurfaceExtension )
 
 //
 //  DESC: Pick a Vulkan 1.3 GPU with dynamic rendering, synchronization2,
-//        and the descriptor indexing a bindless texture array needs, and a
-//        queue family that both draws and presents to the surface. A
-//        discrete GPU wins over the others.
+//        and a queue family that both draws and presents to the surface.
+//        Devices with the descriptor indexing a bindless texture array
+//        needs are preferred, but a hardware GPU without it (such as V3DV)
+//        is accepted for the single-texture fallback. Hardware beats the
+//        CPU (llvmpipe), and a discrete GPU beats the others.
 //
 void CVulkanDevice::selectPhysicalDevice()
 {
@@ -274,6 +277,11 @@ void CVulkanDevice::selectPhysicalDevice()
     vkEnumeratePhysicalDevices( m_instance, &deviceCount, nullptr );
     std::vector<VkPhysicalDevice> deviceVec( deviceCount );
     vkEnumeratePhysicalDevices( m_instance, &deviceCount, deviceVec.data() );
+
+    VkPhysicalDevice bestDevice = VK_NULL_HANDLE;
+    uint32_t bestFamily = 0;
+    bool bestBindless = false;
+    VkPhysicalDeviceType bestType = VK_PHYSICAL_DEVICE_TYPE_OTHER;
 
     for( auto physicalDevice : deviceVec )
     {
@@ -315,27 +323,61 @@ void CVulkanDevice::selectPhysicalDevice()
 
         const bool suitable =
             (props.apiVersion >= VK_API_VERSION_1_3) && hasSwapchain && (family >= 0) &&
-            (features13.dynamicRendering == VK_TRUE) && (features13.synchronization2 == VK_TRUE) &&
+            (features13.dynamicRendering == VK_TRUE) && (features13.synchronization2 == VK_TRUE);
+
+        const bool bindless =
             (features12.descriptorBindingPartiallyBound == VK_TRUE) &&
             (features12.descriptorBindingSampledImageUpdateAfterBind == VK_TRUE) &&
             (features12.descriptorBindingUpdateUnusedWhilePending == VK_TRUE) &&
             (features12.shaderSampledImageArrayNonUniformIndexing == VK_TRUE);
 
-        if( suitable &&
-            ((m_physicalDevice == VK_NULL_HANDLE) || (props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)) )
+        if( suitable )
         {
-            m_physicalDevice = physicalDevice;
-            m_queueFamilyIndex = static_cast<uint32_t>(family);
+            bool better = (bestDevice == VK_NULL_HANDLE);
+
+            if( !better )
+            {
+                const bool candidateCpu = (props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU);
+                const bool bestCpu = (bestType == VK_PHYSICAL_DEVICE_TYPE_CPU);
+
+                if( candidateCpu != bestCpu )
+                {
+                    better = !candidateCpu;
+                }
+                else
+                {
+                    const bool candidateDiscrete = (props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU);
+                    const bool bestDiscrete = (bestType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU);
+
+                    if( candidateDiscrete != bestDiscrete )
+                        better = candidateDiscrete;
+                    else if( bindless != bestBindless )
+                        better = bindless;
+                }
+            }
+
+            if( better )
+            {
+                bestDevice = physicalDevice;
+                bestFamily = static_cast<uint32_t>(family);
+                bestBindless = bindless;
+                bestType = props.deviceType;
+            }
         }
     }
 
-    if( m_physicalDevice == VK_NULL_HANDLE )
+    if( bestDevice == VK_NULL_HANDLE )
         throw NExcept::CCriticalException( "Vulkan Error!",
-            "No graphics card supports Vulkan 1.3, bindless textures, and presenting to this window." );
+            "No graphics card supports Vulkan 1.3, dynamic rendering, synchronization2, and presenting to this window." );
+
+    m_physicalDevice = bestDevice;
+    m_queueFamilyIndex = bestFamily;
+    m_bindlessSupported = bestBindless;
 
     VkPhysicalDeviceProperties props;
     vkGetPhysicalDeviceProperties( m_physicalDevice, &props );
-    NGenFunc::PostDebugMsg( std::string("Vulkan device: ") + props.deviceName );
+    NGenFunc::PostDebugMsg( std::string("Vulkan device: ") + props.deviceName +
+        (m_bindlessSupported ? "" : " (single-texture fallback)") );
 }
 
 
@@ -364,10 +406,13 @@ void CVulkanDevice::createLogicalDevice()
     VkPhysicalDeviceVulkan12Features features12 = {};
     features12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
     features12.pNext = &features13;
-    features12.descriptorBindingPartiallyBound = VK_TRUE;
-    features12.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
-    features12.descriptorBindingUpdateUnusedWhilePending = VK_TRUE;
-    features12.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
+    if( m_bindlessSupported )
+    {
+        features12.descriptorBindingPartiallyBound = VK_TRUE;
+        features12.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
+        features12.descriptorBindingUpdateUnusedWhilePending = VK_TRUE;
+        features12.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
+    }
 
     const char * pSwapchainExt = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
 
@@ -1063,6 +1108,11 @@ VkPhysicalDevice CVulkanDevice::getPhysicalDevice() const
 VmaAllocator CVulkanDevice::getAllocator() const
 {
     return m_allocator;
+}
+
+bool CVulkanDevice::isBindlessSupported() const
+{
+    return m_bindlessSupported;
 }
 
 VkFormat CVulkanDevice::getDepthStencilFormat() const

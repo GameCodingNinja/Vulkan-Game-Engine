@@ -145,6 +145,10 @@ private:
     // Point a frame's descriptor set at its buffers
     void writeFrameDescriptors( uint32_t frameIndex );
 
+    // Fallback mode: make the frame's texture descriptor sets for the
+    // textures its draws use, keyed by texIndex (slot plus filter bit)
+    void prepareFallbackTextureSets( uint32_t frameIndex, std::map<uint32_t, VkDescriptorSet> & setMap );
+
     // Add a light list to the frame's lights, once per frame, and get
     // where it starts
     uint32_t addLights( const std::vector<CLight> & lightVec );
@@ -207,6 +211,7 @@ private:
         uint32_t indexCount;
         uint32_t meshIndex;
         uint32_t draw3DIndex;
+        uint32_t texIndex;      // Fallback mode: texture slot plus filter bit
     };
 
     // A texture array slot's image
@@ -247,14 +252,20 @@ private:
         SFrameBuffer draw3D;
         SFrameBuffer light;
         VkDescriptorSet descriptorSet = VK_NULL_HANDLE;
+
+        // Fallback mode's set 0 pool and its capacity
+        VkDescriptorPool fallbackPool = VK_NULL_HANDLE;
+        uint32_t fallbackPoolCapacity = 0;
     };
 
     bool m_initialized;
+    bool m_bindlessSupported;
 
     // 0: nearest, full size only. 1: linear with mipmaps (trilinear).
     VkSampler m_samplerAry[2];
 
-    // Set 0: the texture array and the samplers. Set 1: a frame's uniform,
+    // Set 0 in bindless mode: the texture array and the samplers.
+    // Set 0 in fallback mode: one combined image sampler. Set 1: a frame's uniform,
     // 3D draws, and lights.
     VkDescriptorSetLayout m_textureSetLayout;
     VkDescriptorSetLayout m_frameSetLayout;
