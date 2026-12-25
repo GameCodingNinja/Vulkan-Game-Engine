@@ -1,7 +1,6 @@
 // The descriptor sets every shader shares, and the lighting the 3D mesh
 // shaders run. Included, not compiled on its own.
 
-#ifndef SINGLE_TEXTURE
 #extension GL_EXT_nonuniform_qualifier : require
 
 // Must match CVulkanRender::MAX_TEXTURES
@@ -9,11 +8,6 @@ layout(set = 0, binding = 0) uniform texture2D textures[4096];
 
 // 0: nearest, full size only. 1: linear with mipmaps (trilinear).
 layout(set = 0, binding = 1) uniform sampler samplers[2];
-#else
-// Fallback mode for GPUs without descriptor indexing: set 0 holds one
-// combined image sampler, bound by CVulkanRender for each draw.
-layout(set = 0, binding = 0) uniform sampler2D fallbackTexture;
-#endif
 
 // Set in a draw's texture slot to sample with samplers[1]. Must match
 // CVulkanRender::LINEAR_FILTER_BIT.
@@ -22,16 +16,12 @@ const uint LINEAR_FILTER_BIT = 0x80000000u;
 // Sample a draw's texture with the sampler its slot's top bit picks
 vec4 sampleTexture( uint texIndex, vec2 uv )
 {
-#ifdef SINGLE_TEXTURE
-    return texture( fallbackTexture, uv );
-#else
     uint slot = texIndex & ~LINEAR_FILTER_BIT;
     uint samplerIndex = texIndex >> 31;
 
     // The combined sampler is marked non-uniform too: a 2D batch mixes
     // textures and filters, and the sample instruction reads this value
     return texture( nonuniformEXT( sampler2D( textures[nonuniformEXT(slot)], samplers[nonuniformEXT(samplerIndex)] ) ), uv );
-#endif
 }
 
 // Set once per frame. The scripts' CVisual additive color multiplies every

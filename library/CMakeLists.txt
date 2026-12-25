@@ -121,6 +121,17 @@ set(LIBRARY_SOURCES
     script/scriptvisual.cpp
     script/scriptai.cpp )
 
+if(VULKAN_PI5)
+    # The Pi 5 build replaces the desktop bindless Vulkan device and renderer
+    # with the separate single-texture implementation.
+    list(REMOVE_ITEM LIBRARY_SOURCES
+        vulkan/vulkandevice.cpp
+        vulkan/vulkanrender.cpp)
+    list(APPEND LIBRARY_SOURCES
+        vulkan/pi5/vulkan/vulkandevice.cpp
+        vulkan/pi5/vulkan/vulkanrender.cpp)
+endif()
+
 # Linux-only source files
 if(UNIX)
     list(APPEND LIBRARY_SOURCES

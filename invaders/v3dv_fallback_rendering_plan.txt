@@ -1,38 +1,41 @@
-Plan summary: V3DV-compatible fallback rendering path.
+Plan summary: V3DV-compatible fallback rendering path and Pi 5 isolation.
 
-Problem:
-- On the Pi 5, Mesa V3DV exposes the V3D GPU with Vulkan 1.3 but not the
-  bindless descriptor features the library requires (partially bound,
-  update-after-bind sampled images, update-unused-while-pending, non-uniform
-  and dynamic sampled-image array indexing).
-- The engine therefore rejects V3DV and runs on llvmpipe (CPU), giving ~40 fps
-  even in Release.
-- V3DV also limits sampled images per stage to 16 (64 per set), so the 4096-
-  entry bindless texture array cannot just be enabled or shrunk.
+Phases:
+1. Done: library fallback + Invaders on V3DV (single-texture fallback mode).
+2. Rolled back: gameTemplate and scriptGameTemplate stay on the desktop
+   renderer/shaders (out of scope once Phase 3 was scoped to Invaders only).
+3. Done (uncommitted): isolate all Pi 5 changes into separate Pi 5 rendering
+   device/shader files; Windows/Linux compile only the pre-Pi-5 files.
+4. Optional follow-up: fallback performance tuning and V3DV Wayland frame
+   pacing (FIFO present blocking/jitter).
 
-Fallback design:
-- Detect the bindless feature set at device selection; accept devices lacking
-  it for a single-texture fallback mode. Prefer hardware GPUs (V3D) over CPU
-  llvmpipe even if llvmpipe has bindless.
-- Bindless mode stays unchanged: 4096-image set 0, update-after-bind writes,
-  existing shaders.
-- Fallback mode uses a simple set 0 with one combined image sampler. Each
-  frame in flight resets its own descriptor pool after its fence and allocates
-  descriptor sets for the texture+filter pairs its draws need; binds set 0 per
-  texture batch/draw (2D draws split when texture or filter changes; 3D draws
-  bind per draw).
-- Add fallback shader variants of the fragment shaders that sample a single
-  sampler2D without non-uniform/array indexing; keep the same GLSL sources
-  with a define. No script/API changes.
+Phase 3 (implemented) details:
+- Revert the local Phase 1 commit 64bdceb (not on origin/main; origin/main is
+  d8e4ad3) so the shared renderer/shaders return to pre-Pi-5 state; restore
+  the shared pre-Pi-5 files (vulkandevice.*, vulkanrender.*, invaders
+  frame.glsl and CMake) so Windows and Linux compile only the original
+  bindless renderer and original shaders. gameTemplate/scriptGameTemplate
+  are out of scope and their uncommitted Phase 2 changes are restored to
+  d8e4ad3.
+- Add separate Pi 5 Vulkan device/renderer implementation files (e.g.
+  library/vulkan/pi5/) with the single-texture renderer and no bindless
+  branches, keeping the same CVulkanDevice/CVulkanRender names/API in Pi 5
+  headers selected by include path so shared call sites are untouched.
+- Give Invaders a separate Pi 5 shader set (data/shaders/pi5/ with
+  frame.glsl and 2D/3D vertex/fragment shaders) using plain single-texture
+  shaders, no ifdefs/non-uniform arrays; Pi 5 build compiles those, normal
+  build compiles only data/shaders/*.
+- Build switch: explicit CMake option -DVULKAN_PI5=ON, default OFF, plus a Pi
+  configure task/preset. Normal configure paths stay untouched.
+- Test: MinGW/Linux builds do not compile or reference pi5 files; Pi 5 Debug
+  and Release with -DVULKAN_PI5=ON select V3DV, load Pi 5 shaders, and run
+  Invaders. Restored shared files match d8e4ad3.
+- Frame pacing/jitter stays a separate follow-up phase, not this isolation
+  phase.
 
-Phases (each ends with testing and Howard's review/commit):
-1. Vulkan library fallback + Invaders shaders/CMake (current).
-2. gameTemplate and scriptGameTemplate shader/CMake copies (deferred).
-3. Optional fallback performance tuning if descriptor overhead shows on Pi.
-
-Open questions:
-1. Confirm Phase 1 is library + Invaders only.
-2. Device preference: hardware without bindless over CPU bindless (suggested)?
-3. Per-frame descriptor pool/cache (suggested) or global per-texture cache?
-4. Add a developer-only env override to test fallback on bindless GPUs?
-5. Keep the 4096 texture limit in fallback mode or only in bindless mode?
+Open questions: none.
+- Decisions: CMake option -DVULKAN_PI5=ON (default OFF) with Pi configure
+  tasks using build-pi5/release-pi5; same CVulkanDevice/CVulkanRender API
+  names in Pi 5 headers; Invaders only scope; shaders in
+  invaders/data/shaders/pi5/; .gitignore broadened to
+  /invaders/data/shaders/**/*.spv and build-pi5/release-pi5 added.

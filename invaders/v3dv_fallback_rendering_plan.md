@@ -103,7 +103,7 @@ around one bindless descriptor set (set 0):
 Each phase ends with testing and Howard's code review; he commits before the
 next phase starts.
 
-### Phase 1: Library fallback + Invaders on V3DV (current)
+### Phase 1: Library fallback + Invaders on V3DV (done, committed)
 - Add bindless-capability detection and fallback device ranking in
   `CVulkanDevice` (`vulkandevice.cpp/.h`); update `createLogicalDevice()`.
 - Branch descriptor creation, `createTexture()`, `endFrame()` recording, and
@@ -123,26 +123,96 @@ next phase starts.
     available, via the test override.
   - Confirm no validation errors if validation layers are available.
 
-### Phase 2: gameTemplate and scriptGameTemplate (deferred)
-- Copy the same shader fallback changes and CMake shader compilation rules
-  to `gameTemplate` and `scriptGameTemplate` data shaders/CMakeLists.
-- Test that those projects still build with bindless and fall back on V3DV.
+### Phase 2: gameTemplate and scriptGameTemplate (rolled back / out of scope)
+- The template shader fallback changes were rolled back when Phase 3 was
+  scoped to Invaders only; `gameTemplate` and `scriptGameTemplate` stay on
+  the desktop renderer, shaders, and CMake rules (matching `d8e4ad3`).
 
-### Phase 3 (optional): Fallback performance tuning
+### Phase 3: Isolate the Pi 5 rendering device and shaders (implemented, Invaders only)
+Goal: revert the local Phase 1 commit (`64bdceb`) so the Windows/Linux Vulkan
+renderer and shaders return to their pre-Pi-5 state, then move every Pi 5/V3DV
+change into its own Pi 5-only set of files for Invaders.
+`64bdceb` is not on `origin/main` (`origin/main` is `d8e4ad3`), so it can be
+reverted cleanly (`git revert 64bdceb`, or reset if preferred before pushing).
+Linux and Windows builds compile only the original bindless device, renderer,
+and shaders; the Pi 5 build compiles a completely separate Vulkan
+device/renderer and its own shader set.
+
+Scope: Invaders workspace only. `gameTemplate` and `scriptGameTemplate` get no
+Pi 5 device/shader files or build option in this phase; their uncommitted
+Phase 2 template changes are restored to `d8e4ad3` (unless told otherwise).
+
+- **Revert Phase 1 commit `64bdceb` and restore shared/pre-Pi-5 files**:
+  - Revert `64bdceb` (including its `library/vulkan/vulkandevice.*`,
+    `library/vulkan/vulkanrender.*`, `frame.glsl`, CMake fallback rules, and
+    doc changes) so shared files match `d8e4ad3`.
+  - Restore `library/vulkan/vulkandevice.{h,cpp}`,
+    `library/vulkan/vulkanrender.{h,cpp}`, and `invaders/data/shaders/frame.glsl`
+    to `d8e4ad3`; normal Invaders builds compile only the original shaders.
+  - Restore the uncommitted `gameTemplate`/`scriptGameTemplate` Phase 2
+    changes (shader, CMake, AGENTS) to `d8e4ad3`; templates stay untouched.
+  - Doc updates (AGENTS.md) go with this phase so both paths are described.
+- **New Pi 5 Vulkan device/renderer files** (separate files, not branches in
+  the original renderer), e.g. under `library/vulkan/pi5/`:
+  - Pi 5 Vulkan device: selects V3DV/V3D (Vulkan 1.3, dynamic rendering,
+    synchronization2; no bindless features requested) and keeps the separate
+    single-texture renderer's swapchain/device setup.
+  - Pi 5 Vulkan renderer: the single-texture implementation (one combined
+    image sampler in set 0, per-frame descriptor pools, 2D batches split by
+    texture/filter, per-draw descriptor bind) in its own class/files, with no
+    bindless code paths.
+  - Keep the same `CVulkanDevice`/`CVulkanRender` public API and class names
+    in Pi 5-specific headers selected by the build include path, so shared
+    call sites (`CDevice`, objectdata, managers, scripts, camera, visual
+    components, GUI) stay untouched and are never conditionally compiled.
+- **Pi 5-only shaders (Invaders)**:
+  - Add a complete separate shader set under `invaders/data/shaders/pi5/`:
+    `frame.glsl`, `sprite2d.vert`, `sprite2d.frag`, `mesh3d.vert`,
+    `mesh3d.frag`, written as plain single-texture shaders (no
+    `SINGLE_TEXTURE` ifdefs, no `EXT_nonuniform_qualifier`, no texture
+    array) and loaded by the Pi 5 renderer from `data/shaders/pi5/`.
+  - Normal builds compile only `invaders/data/shaders/*`; Pi 5 builds compile
+    only `invaders/data/shaders/pi5/*` to `.spv` there.
+- **Build selection**:
+  - Add explicit CMake option `VULKAN_PI5` (`-DVULKAN_PI5=ON`, default OFF)
+    that switches the library source list/include paths between the original
+    files and the Pi 5 files, and switches Invaders shader compilation
+    between `data/shaders/` and `data/shaders/pi5/`.
+  - Add a Pi 5 CMake configure task/preset using the option; existing
+    Windows/Linux configure paths stay unchanged.
+- **Testing**:
+  - Windows MinGW (and Linux x86 if available) build: confirm source list
+    and compile commands contain no `pi5` device/renderer/shader files;
+    bindless path still works (forced `llvmpipe` on Pi checks it too).
+  - Pi 5 Debug and Release with `-DVULKAN_PI5=ON`: V3DV selected, Pi 5
+    shaders loaded, Invaders runs; no missing-file or validation errors.
+  - Confirm restored shared files match `d8e4ad3` and the Pi 5 code lives
+    only in the new Pi 5-specific files/directories.
+- Frame pacing/jitter on V3DV Wayland (the blocking FIFO present issue) is
+  **not** part of this phase; it stays a separate follow-up phase so the
+  isolation change stays behavior-preserving.
+
+### Phase 4 (optional): Fallback performance and frame pacing
 - If profiling on the Pi shows descriptor set up-front/update cost is
   significant, cache per-texture/filter descriptor sets or use descriptor
   blocks within the per-frame pool; keep draw order and correctness.
+- Address the V3DV Wayland FIFO present blocking (non-blocking present mode
+  plus a display-refresh frame cap) separately.
+
+## Decisions (Phase 3)
+1. Build switch: explicit CMake option `VULKAN_PI5` (`-DVULKAN_PI5=ON`,
+   default OFF); the `CMake Debug/Release (Raspberry Pi)` tasks configure
+   `build-pi5`/`release-pi5` with it, and the Pi build/launch tasks use
+   those directories.
+2. API/headers: same `CVulkanDevice`/`CVulkanRender` names and API in Pi 5
+   headers selected by the include path; shared call sites untouched.
+3. Scope: Invaders workspace only; gameTemplate and scriptGameTemplate stay
+   on the original shared renderer and their uncommitted Phase 2 changes are
+   restored to `d8e4ad3`.
+4. Pi 5 shaders: `invaders/data/shaders/pi5/`.
+5. `.gitignore`: `/invaders/data/shaders/*.spv` broadened to
+   `/invaders/data/shaders/**/*.spv`; `/invaders/build-pi5/` and
+   `/invaders/release-pi5/` added.
 
 ## Open Questions
-1. Scope confirmation: Phase 1 = library + Invaders only, with templates in
-   Phase 2 as with the cursor plan?
-2. Device preference: is "any hardware GPU (even without bindless) beats
-   llvmpipe CPU" the right rule, with discrete preferred within hardware?
-   Or should bindless hardware beat non-bindless hardware when both exist?
-3. Descriptor pooling: start with per-frame descriptor pools + per-frame
-   texture cache (suggested), or cache descriptor sets globally per texture
-   with explicit invalidation on delete?
-4. Do you want a developer-only fallback override (environment variable) to
-   test the fallback path on bindless GPUs?
-5. Should `CVulkanRender::MAX_TEXTURES` (4096) still cap loaded textures in
-   fallback mode, or only in bindless mode?
+None.

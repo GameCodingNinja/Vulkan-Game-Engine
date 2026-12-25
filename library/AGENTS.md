@@ -815,13 +815,24 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 
 - `CVulkanDevice` (`vulkan/vulkandevice.h`) needs Vulkan 1.3 with dynamic
   rendering and synchronization2, picks a GPU whose graphics queue presents
-  to the window (hardware over CPU, a discrete GPU first, then bindless
-  support), and runs two frames in flight. No
+  to the window (a discrete GPU first), and runs two frames in flight. No
   SDL: each window reports its surface extension
   (`IWindow::GetVulkanSurfaceExtension()`) and creates its surface
   (`CreateVulkanSurface()`) through its platform's own Vulkan header
   (`vulkan_xlib.h`, `vulkan_wayland.h`, `vulkan_win32.h`), since
   `iwindow.h` already includes `vulkan.h`.
+- Invaders has a separate Pi 5 Vulkan device/renderer under
+  `vulkan/pi5/vulkan/` (same `CVulkanDevice`/`CVulkanRender` class names and
+  API, shadowing the desktop headers via the include path) for GPUs without
+  bindless descriptor indexing, such as V3DV. It is compiled instead of
+  `vulkan/vulkandevice.cpp` and `vulkan/vulkanrender.cpp` only when CMake is
+  configured with `-DVULKAN_PI5=ON`; normal Linux and Windows builds compile
+  only the desktop files. The Pi 5 device needs Vulkan 1.3, dynamic
+  rendering, synchronization2, and a presenting graphics queue; it prefers
+  hardware over the CPU and requests no bindless features. Its renderer
+  uses set 0 with one combined image sampler bound per draw (per-frame
+  descriptor pools, 2D batches split on texture/filter changes) and its own
+  shader set under `../invaders/data/shaders/pi5/`.
 - The swapchain is `B8G8R8A8_UNORM`. `settings.cfg` `<backbuffer VSync>`
   picks the present mode as the reference engine does: FIFO when on;
   immediate, then FIFO relaxed, then FIFO when off.
@@ -841,21 +852,16 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   they're freed `MAX_FRAMES_IN_FLIGHT` + 1 frames later.
 - Memory comes from Vulkan Memory Allocator 3.5.0, its single header kept
   unmodified in `utilities/vk_mem_alloc.h` (`VMA_IMPLEMENTATION` is in
-  `vulkandevice.cpp`). Devices with the descriptor indexing a bindless
-  texture array needs (partially bound, update after bind, update unused
-  while pending, nonuniform sampled image indexing) use the bindless path.
-  Hardware GPUs without those features (such as V3DV on the Raspberry Pi 5,
-  which also lacks sampled-image array dynamic indexing) use the
-  single-texture fallback: `m_bindlessSupported` is false, the logical
-  device requests no bindless features, set 0 is one combined image sampler
-  with a descriptor set per texture/filter pair from a per-frame pool, and
-  pipelines use shaders compiled with `SINGLE_TEXTURE`. The load thread
-  still creates textures while frames are in flight; in bindless mode it
-  writes new slots while frames use others, and `sampleTexture()` marks the
-  image, the sampler, and the combined sampler `nonuniformEXT`, since a 2D
-  batch mixes textures and filters. In fallback mode a 2D batch splits on
-  texture/filter changes and `endFrame()` binds set 0 per draw from its
-  frame's pool (set 1 is bound once).
+  `vulkandevice.cpp`). The desktop device's GPU must also have the
+  descriptor indexing a bindless texture array needs (partially bound,
+  update after bind, update unused while pending, nonuniform sampled image
+  indexing); the Pi 5 device/renderer does not use bindless descriptors.
+  The load thread writes new slots while frames in flight use others.
+  `sampleTexture()` marks the image, the sampler, and the combined sampler
+  `nonuniformEXT`, since a 2D batch mixes textures and filters. The Pi 5
+  renderer's shaders sample one `sampler2D` bound per draw instead, and its
+  `endFrame()` builds the frame's texture descriptor sets after the frame's
+  fence is waited on.
 - One queue serves the frames and the load thread's uploads, so every
   submit, present, and `waitIdle()` holds `CVulkanDevice`'s queue mutex.
   `immediateSubmit()` records, submits, and waits for one-time commands
@@ -877,26 +883,22 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   `render3D()` adds one draw per mesh. `endFrame()` copies the frame's
   lists into the frame in flight's host visible buffers, which grow as
   needed. There's no begin/end batch call.
-- Textures live in an array of `MAX_TEXTURES` (4096) sampled images in
-  bindless mode, beside two immutable samplers: nearest with only the full-size
+- Textures live in one bindless array of `MAX_TEXTURES` (4096) sampled
+  images, beside two immutable samplers: nearest with only the full-size
   image, so 1:1 art stays exact, and linear with mipmaps (trilinear). Both
-  clamp at the edges. Fallback mode uses the same slot table but binds one
-  combined image sampler per draw with the nearest or linear sampler.
-  Object data `<texture filter="nearest|linear">`
+  clamp at the edges. Object data `<texture filter="nearest|linear">`
   (`ETextureFilter`) picks one per object; 2D defaults to nearest and 3D
   to linear, and another value throws at load. Each 2D vertex and 3D draw
   carries its texture's slot (`CTexture::m_index`) with
-  `LINEAR_FILTER_BIT`, the top bit, set for linear, so in bindless mode
-  neither a texture nor a filter change splits a draw; `sampleTexture()` in
-  `frame.glsl` splits them again.
+  `LINEAR_FILTER_BIT`, the top bit, set for linear, so neither a texture
+  nor a filter change splits a draw; `sampleTexture()` in `frame.glsl`
+  splits them again.
   Slot 0 is a 1×1 white texture, which untextured (solid) draws sample.
   `CTextureMgr::load()` uploads each texture with `createTexture()`, which
   any thread may call (the load thread does) and which blits the mipmaps;
   the slot table and descriptor writes are under a mutex, and update after
-  bind lets the load thread fill slots while frames run. In fallback mode
-  `createTexture()` only fills the slot table and `endFrame()` writes the
-  per-frame descriptors. `deleteTexture()` waits for the GPU. Textures are
-  `B8G8R8A8_UNORM`.
+  bind lets the load thread fill slots while frames run. `deleteTexture()`
+  waits for the GPU. Textures are `B8G8R8A8_UNORM`.
 - Object data's `<shader name>` picks the blend mode (`EBlendMode`,
   `vulkan/vulkandefs.h`), in 2D and 3D: `default` draws the texel with no
   blending; `alphaBlend` blends the texel by its alpha; `tintAlphaBlend`
@@ -907,8 +909,8 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 - The aspect-locked 2D display rect (`getHalfDisplay()`,
   `getDisplayOffset()`) is the 2D viewport. `setClipRect()` (window pixels,
   x2/y2 exclusive) becomes the scissor until `clearClipRect()`.
-- Descriptor set 0 holds the textures and samplers (in bindless mode) or
-  one combined image sampler (fallback mode). Set 1, one per frame
+- Descriptor set 0 holds the textures and samplers (desktop) or one
+  combined image sampler bound per draw (Pi 5). Set 1, one per frame
   in flight, holds the frame's uniform (the additive color), its 3D draw
   data, and its lights, declared for every shader in
   `../gameTemplate/data/shaders/frame.glsl`. A grown buffer gets the set
@@ -955,10 +957,9 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 - `../gameTemplate/CMakeLists.txt` compiles each `data/shaders/*.vert`,
   `*.frag`, and `*.comp` to `name.stage.spv` beside it with `glslc`, and
   rebuilds one only when it or a file it includes changes. The `.spv` files
-  are build outputs and ignored by git. Invaders' `CMakeLists.txt` also
-  compiles single-texture fallback variants (`name.fallback.spv` with
-  `-DSINGLE_TEXTURE`) for `sprite2d.frag`, `mesh3d.vert`, and `mesh3d.frag`;
-  the renderer loads them when `isBindlessSupported()` is false.
+  are build outputs and ignored by git. Invaders with `-DVULKAN_PI5=ON`
+  compiles `data/shaders/pi5/*` to `.spv` there instead, for the Pi 5
+  renderer; normal builds compile only `data/shaders/*`.
 
 ## Window Resize and Projection
 

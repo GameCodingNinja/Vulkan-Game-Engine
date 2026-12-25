@@ -156,12 +156,16 @@ same repository. Data and script groups for the level are named `(run)`.
 - CMake ≥ 3.25, C++26, Linux (X11 + Wayland) and Windows.
 - Vulkan 1.3 headers, loader, and `glslc` (on Windows, the Vulkan SDK).
   The build compiles `data/shaders/` to `.spv` files, which are build
-  outputs and ignored by git. It also compiles single-texture fallback
-  variants (`<name>.fallback.spv`) of `sprite2d.frag`, `mesh3d.vert`, and
-  `mesh3d.frag` for GPUs without bindless descriptors (such as V3DV).
+  outputs and ignored by git.
   `sprite2d.vert` and `sprite2d.frag` draw all 2D.
 - Debug: `mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=Debug .. && make`
 - Release: `mkdir release && cd release && cmake -DCMAKE_BUILD_TYPE=Release .. && make`
+- Raspberry Pi 5: configure with `-DVULKAN_PI5=ON` (the CMake Debug/Release
+  (Raspberry Pi) tasks use `build-pi5`/`release-pi5`). This builds the
+  separate single-texture Vulkan device/renderer in `../library/vulkan/pi5/`
+  and the separate shader set in `data/shaders/pi5/`, instead of the desktop
+  bindless renderer and shaders. Normal `build`/`release`/`mingw` builds
+  leave `VULKAN_PI5` off and never compile the Pi 5 files or shaders.
 - Scripts are read at startup, so script changes need no rebuild.
 - Windows smoke test on Linux: cross-build with MinGW-w64 through
   `mingw-w64.cmake`, which makes the `vulkan-1` import library and

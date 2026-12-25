@@ -11,7 +11,7 @@
         "ambient": true,
         "dialog": true,
         "effect": true,
-        "enabled": false,
+        "enabled": true,
         "music": true
     },
     "version": 1

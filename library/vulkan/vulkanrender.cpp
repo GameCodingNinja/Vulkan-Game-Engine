@@ -31,7 +31,6 @@
 //
 CVulkanRender::CVulkanRender() :
     m_initialized(false),
-    m_bindlessSupported(false),
     m_samplerAry{},
     m_textureSetLayout(VK_NULL_HANDLE),
     m_frameSetLayout(VK_NULL_HANDLE),
@@ -73,8 +72,6 @@ CVulkanRender::~CVulkanRender()
 //
 void CVulkanRender::init()
 {
-    m_bindlessSupported = CVulkanDevice::Instance().isBindlessSupported();
-
     VkPhysicalDeviceVulkan12Properties props12 = {};
     props12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES;
     VkPhysicalDeviceProperties2 props = {};
@@ -82,7 +79,7 @@ void CVulkanRender::init()
     props.pNext = &props12;
     vkGetPhysicalDeviceProperties2( CVulkanDevice::Instance().getPhysicalDevice(), &props );
 
-    if( m_bindlessSupported && (props12.maxPerStageDescriptorUpdateAfterBindSampledImages < MAX_TEXTURES) )
+    if( props12.maxPerStageDescriptorUpdateAfterBindSampledImages < MAX_TEXTURES )
         throw NExcept::CCriticalException( "Vulkan Error!",
             NGenFunc::FormatString( "The graphics card allows %u textures in a shader; the engine needs %u.",
                 props12.maxPerStageDescriptorUpdateAfterBindSampledImages, MAX_TEXTURES ) );
@@ -153,72 +150,56 @@ void CVulkanRender::createDescriptors()
     samplerInfo.maxLod = VK_LOD_CLAMP_NONE;
     CVulkanDevice::check( vkCreateSampler( device, &samplerInfo, nullptr, &m_samplerAry[1] ), "vkCreateSampler" );
 
-    // Set 0. Bindless mode samples a 4096-image array with two immutable
-    // samplers; update-after-bind lets the load thread fill slots while
-    // frames are in flight. Fallback mode binds one combined image sampler
-    // per draw instead, for GPUs without descriptor indexing (V3DV).
+    // Set 0. Texture slots the frame doesn't use may be empty, and the load
+    // thread may fill slots while frames in flight that use others run
+    // (update unused while pending), even after the set is bound.
     VkDescriptorSetLayoutBinding textureBindingAry[2] = {};
     textureBindingAry[0].binding = 0;
-    textureBindingAry[0].descriptorType = m_bindlessSupported ?
-        VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    textureBindingAry[0].descriptorCount = m_bindlessSupported ? MAX_TEXTURES : 1;
-    textureBindingAry[0].stageFlags = m_bindlessSupported ?
-        VK_SHADER_STAGE_FRAGMENT_BIT :
-        (VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT);
+    textureBindingAry[0].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+    textureBindingAry[0].descriptorCount = MAX_TEXTURES;
+    textureBindingAry[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    textureBindingAry[1].binding = 1;
+    textureBindingAry[1].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
+    textureBindingAry[1].descriptorCount = 2;
+    textureBindingAry[1].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    textureBindingAry[1].pImmutableSamplers = m_samplerAry;
+
+    const VkDescriptorBindingFlags textureBindingFlagsAry[2] = {
+        VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT |
+        VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT, 0 };
+
+    VkDescriptorSetLayoutBindingFlagsCreateInfo bindingFlagsInfo = {};
+    bindingFlagsInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
+    bindingFlagsInfo.bindingCount = 2;
+    bindingFlagsInfo.pBindingFlags = textureBindingFlagsAry;
 
     VkDescriptorSetLayoutCreateInfo layoutInfo = {};
     layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+    layoutInfo.pNext = &bindingFlagsInfo;
+    layoutInfo.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
+    layoutInfo.bindingCount = 2;
+    layoutInfo.pBindings = textureBindingAry;
+    CVulkanDevice::check( vkCreateDescriptorSetLayout( device, &layoutInfo, nullptr, &m_textureSetLayout ),
+        "vkCreateDescriptorSetLayout" );
 
-    if( m_bindlessSupported )
-    {
-        textureBindingAry[1].binding = 1;
-        textureBindingAry[1].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
-        textureBindingAry[1].descriptorCount = 2;
-        textureBindingAry[1].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-        textureBindingAry[1].pImmutableSamplers = m_samplerAry;
+    const VkDescriptorPoolSize texturePoolSizeAry[] = {
+        { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, MAX_TEXTURES },
+        { VK_DESCRIPTOR_TYPE_SAMPLER, 2 } };
 
-        const VkDescriptorBindingFlags textureBindingFlagsAry[2] = {
-            VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT |
-            VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT, 0 };
+    VkDescriptorPoolCreateInfo poolInfo = {};
+    poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+    poolInfo.flags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;
+    poolInfo.maxSets = 1;
+    poolInfo.poolSizeCount = static_cast<uint32_t>(std::size(texturePoolSizeAry));
+    poolInfo.pPoolSizes = texturePoolSizeAry;
+    CVulkanDevice::check( vkCreateDescriptorPool( device, &poolInfo, nullptr, &m_texturePool ), "vkCreateDescriptorPool" );
 
-        VkDescriptorSetLayoutBindingFlagsCreateInfo bindingFlagsInfo = {};
-        bindingFlagsInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
-        bindingFlagsInfo.bindingCount = 2;
-        bindingFlagsInfo.pBindingFlags = textureBindingFlagsAry;
-
-        layoutInfo.pNext = &bindingFlagsInfo;
-        layoutInfo.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
-        layoutInfo.bindingCount = 2;
-        layoutInfo.pBindings = textureBindingAry;
-        CVulkanDevice::check( vkCreateDescriptorSetLayout( device, &layoutInfo, nullptr, &m_textureSetLayout ),
-            "vkCreateDescriptorSetLayout" );
-
-        const VkDescriptorPoolSize texturePoolSizeAry[] = {
-            { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, MAX_TEXTURES },
-            { VK_DESCRIPTOR_TYPE_SAMPLER, 2 } };
-
-        VkDescriptorPoolCreateInfo poolInfo = {};
-        poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        poolInfo.flags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;
-        poolInfo.maxSets = 1;
-        poolInfo.poolSizeCount = static_cast<uint32_t>(std::size(texturePoolSizeAry));
-        poolInfo.pPoolSizes = texturePoolSizeAry;
-        CVulkanDevice::check( vkCreateDescriptorPool( device, &poolInfo, nullptr, &m_texturePool ), "vkCreateDescriptorPool" );
-
-        VkDescriptorSetAllocateInfo textureAllocInfo = {};
-        textureAllocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-        textureAllocInfo.descriptorPool = m_texturePool;
-        textureAllocInfo.descriptorSetCount = 1;
-        textureAllocInfo.pSetLayouts = &m_textureSetLayout;
-        CVulkanDevice::check( vkAllocateDescriptorSets( device, &textureAllocInfo, &m_textureSet ), "vkAllocateDescriptorSets" );
-    }
-    else
-    {
-        layoutInfo.bindingCount = 1;
-        layoutInfo.pBindings = textureBindingAry;
-        CVulkanDevice::check( vkCreateDescriptorSetLayout( device, &layoutInfo, nullptr, &m_textureSetLayout ),
-            "vkCreateDescriptorSetLayout" );
-    }
+    VkDescriptorSetAllocateInfo allocInfo = {};
+    allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+    allocInfo.descriptorPool = m_texturePool;
+    allocInfo.descriptorSetCount = 1;
+    allocInfo.pSetLayouts = &m_textureSetLayout;
+    CVulkanDevice::check( vkAllocateDescriptorSets( device, &allocInfo, &m_textureSet ), "vkAllocateDescriptorSets" );
 
     // Set 1
     const VkShaderStageFlags stages = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
@@ -245,14 +226,10 @@ void CVulkanRender::createDescriptors()
     framePoolInfo.pPoolSizes = framePoolSizeAry;
     CVulkanDevice::check( vkCreateDescriptorPool( device, &framePoolInfo, nullptr, &m_framePool ), "vkCreateDescriptorPool" );
 
-    VkDescriptorSetAllocateInfo allocInfo = {};
-    allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-
     for( auto & frameData : m_frameDataAry )
     {
         allocInfo.descriptorPool = m_framePool;
         allocInfo.pSetLayouts = &m_frameSetLayout;
-        allocInfo.descriptorSetCount = 1;
         CVulkanDevice::check( vkAllocateDescriptorSets( device, &allocInfo, &frameData.descriptorSet ), "vkAllocateDescriptorSets" );
     }
 
@@ -276,11 +253,10 @@ void CVulkanRender::createPipelines()
 {
     VkDevice device = CVulkanDevice::Instance().getDevice();
 
-    const std::string shaderSuffix = m_bindlessSupported ? ".spv" : ".fallback.spv";
     VkShaderModule vert2DModule = createShaderModule( "data/shaders/sprite2d.vert.spv" );
-    VkShaderModule frag2DModule = createShaderModule( "data/shaders/sprite2d.frag" + shaderSuffix );
-    VkShaderModule vert3DModule = createShaderModule( "data/shaders/mesh3d.vert" + shaderSuffix );
-    VkShaderModule frag3DModule = createShaderModule( "data/shaders/mesh3d.frag" + shaderSuffix );
+    VkShaderModule frag2DModule = createShaderModule( "data/shaders/sprite2d.frag.spv" );
+    VkShaderModule vert3DModule = createShaderModule( "data/shaders/mesh3d.vert.spv" );
+    VkShaderModule frag3DModule = createShaderModule( "data/shaders/mesh3d.frag.spv" );
 
     const VkVertexInputBindingDescription binding2D = { 0, sizeof(SVertex2D), VK_VERTEX_INPUT_RATE_VERTEX };
 
@@ -561,10 +537,7 @@ void CVulkanRender::destroy()
                     vmaDestroyBuffer( allocator, pBuffer->buffer, pBuffer->allocation );
             }
 
-            if( frameData.fallbackPool != VK_NULL_HANDLE )
-                vkDestroyDescriptorPool( device, frameData.fallbackPool, nullptr );
-
-            // Freeing the pool frees the frame's set 1
+            // Freeing the pool frees the set
             frameData = SFrameData();
         }
 
@@ -587,8 +560,7 @@ void CVulkanRender::destroy()
 
         vkDestroyPipelineLayout( device, m_pipelineLayout, nullptr );
         vkDestroyDescriptorPool( device, m_framePool, nullptr );
-        if( m_texturePool != VK_NULL_HANDLE )
-            vkDestroyDescriptorPool( device, m_texturePool, nullptr );
+        vkDestroyDescriptorPool( device, m_texturePool, nullptr );
         vkDestroyDescriptorSetLayout( device, m_frameSetLayout, nullptr );
         vkDestroyDescriptorSetLayout( device, m_textureSetLayout, nullptr );
 
@@ -606,7 +578,6 @@ void CVulkanRender::destroy()
         m_textureSetLayout = VK_NULL_HANDLE;
 
         m_initialized = false;
-        m_bindlessSupported = false;
     }
 }
 
@@ -827,20 +798,17 @@ void CVulkanRender::createTexture( CTexture & texture )
             NGenFunc::FormatString( "More than %u textures are loaded.", MAX_TEXTURES ) );
     }
 
-    if( m_bindlessSupported )
-    {
-        VkDescriptorImageInfo descImageInfo = { VK_NULL_HANDLE, slot.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+    VkDescriptorImageInfo descImageInfo = { VK_NULL_HANDLE, slot.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
 
-        VkWriteDescriptorSet write = {};
-        write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        write.dstSet = m_textureSet;
-        write.dstBinding = 0;
-        write.dstArrayElement = index;
-        write.descriptorCount = 1;
-        write.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
-        write.pImageInfo = &descImageInfo;
-        vkUpdateDescriptorSets( device, 1, &write, 0, nullptr );
-    }
+    VkWriteDescriptorSet write = {};
+    write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    write.dstSet = m_textureSet;
+    write.dstBinding = 0;
+    write.dstArrayElement = index;
+    write.descriptorCount = 1;
+    write.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+    write.pImageInfo = &descImageInfo;
+    vkUpdateDescriptorSets( device, 1, &write, 0, nullptr );
 
     texture.m_index = index;
 }
@@ -1144,7 +1112,6 @@ void CVulkanRender::render2D( const CMatrix & matrix, const CVisualComponent2d &
 
     if( !m_drawVec.empty() &&
         !m_drawVec.back().is3D &&
-        (m_bindlessSupported || (m_drawVec.back().texIndex == texIndex)) &&
         (m_drawVec.back().blendMode == blendMode) &&
         (m_drawVec.back().stencilMode == stencilMode) &&
         (m_drawVec.back().stencilRef == stencilRef) &&
@@ -1156,7 +1123,7 @@ void CVulkanRender::render2D( const CMatrix & matrix, const CVisualComponent2d &
     else
     {
         m_drawVec.push_back( { false, blendMode, stencilMode, stencilRef, m_scissor, m_viewport,
-            firstIndex, static_cast<uint32_t>(indexCount), 0, 0, texIndex } );
+            firstIndex, static_cast<uint32_t>(indexCount), 0, 0 } );
     }
 }
 
@@ -1220,7 +1187,7 @@ void CVulkanRender::render3D( const CMatrix & mvpMatrix, const CMatrix & worldMa
             static_cast<float>(m_displaySize.w), static_cast<float>(m_displaySize.h), 0.f, 1.f };
 
         m_drawVec.push_back( { true, visualComponent.getBlendMode(), EStencilMode::OFF, 0, scissor, viewport,
-            0, static_cast<uint32_t>(visualComponent.getIndexCount()), meshIndex, draw3DIndex, data.texIndex } );
+            0, static_cast<uint32_t>(visualComponent.getIndexCount()), meshIndex, draw3DIndex } );
     }
 }
 
@@ -1409,97 +1376,6 @@ void CVulkanRender::writeFrameDescriptors( uint32_t frameIndex )
 
 
 //
-//  DESC: Fallback mode: make the frame's set 0 descriptor sets, one per
-//        texture+filter pair its draws use. Runs after the frame's fence was
-//        waited on, so its pool can be reset.
-//  PARAM: uint32_t frameIndex - the frame in flight
-//  PARAM: std::map<uint32_t, VkDescriptorSet> & setMap - set per texIndex
-//
-void CVulkanRender::prepareFallbackTextureSets( uint32_t frameIndex, std::map<uint32_t, VkDescriptorSet> & setMap )
-{
-    VkDevice device = CVulkanDevice::Instance().getDevice();
-    SFrameData & frameData = m_frameDataAry[frameIndex];
-
-    // Collect the texture+filter keys the frame's draws use
-    std::map<uint32_t, bool> keyMap;
-    for( const auto & draw : m_drawVec )
-        keyMap.emplace( draw.texIndex, true );
-
-    const uint32_t requiredSets = static_cast<uint32_t>(keyMap.size());
-    if( requiredSets == 0 )
-        return;
-
-    if( (frameData.fallbackPool == VK_NULL_HANDLE) || (frameData.fallbackPoolCapacity < requiredSets) )
-    {
-        if( frameData.fallbackPool != VK_NULL_HANDLE )
-            vkDestroyDescriptorPool( device, frameData.fallbackPool, nullptr );
-
-        uint32_t capacity = 64;
-        while( capacity < requiredSets )
-            capacity *= 2;
-
-        VkDescriptorPoolSize poolSize = { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, capacity };
-        VkDescriptorPoolCreateInfo poolInfo = {};
-        poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        poolInfo.maxSets = capacity;
-        poolInfo.poolSizeCount = 1;
-        poolInfo.pPoolSizes = &poolSize;
-        CVulkanDevice::check( vkCreateDescriptorPool( device, &poolInfo, nullptr, &frameData.fallbackPool ),
-            "vkCreateDescriptorPool" );
-        frameData.fallbackPoolCapacity = capacity;
-    }
-    else
-    {
-        CVulkanDevice::check( vkResetDescriptorPool( device, frameData.fallbackPool, 0 ), "vkResetDescriptorPool" );
-    }
-
-    for( const auto & keyEntry : keyMap )
-    {
-        const uint32_t texIndex = keyEntry.first;
-        const uint32_t slotIndex = texIndex & ~LINEAR_FILTER_BIT;
-        VkImageView view = VK_NULL_HANDLE;
-
-        {
-            std::lock_guard<std::mutex> lock( m_textureMutex );
-            if( slotIndex < m_textureSlotVec.size() )
-                view = m_textureSlotVec[slotIndex].view;
-        }
-
-        if( view == VK_NULL_HANDLE )
-            throw NExcept::CCriticalException( "Texture Error!",
-                NGenFunc::FormatString( "Draw uses texture slot %u, which isn't loaded.", slotIndex ) );
-
-        VkDescriptorSetAllocateInfo allocInfo = {};
-        allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-        allocInfo.descriptorPool = frameData.fallbackPool;
-        allocInfo.descriptorSetCount = 1;
-        allocInfo.pSetLayouts = &m_textureSetLayout;
-
-        VkDescriptorSet set = VK_NULL_HANDLE;
-        CVulkanDevice::check( vkAllocateDescriptorSets( device, &allocInfo, &set ), "vkAllocateDescriptorSets" );
-
-        const bool linear = (texIndex & LINEAR_FILTER_BIT) != 0;
-        VkDescriptorImageInfo imageInfo = {};
-        imageInfo.sampler = m_samplerAry[linear ? 1 : 0];
-        imageInfo.imageView = view;
-        imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-
-        VkWriteDescriptorSet write = {};
-        write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        write.dstSet = set;
-        write.dstBinding = 0;
-        write.dstArrayElement = 0;
-        write.descriptorCount = 1;
-        write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        write.pImageInfo = &imageInfo;
-        vkUpdateDescriptorSets( device, 1, &write, 0, nullptr );
-
-        setMap.emplace( texIndex, set );
-    }
-}
-
-
-//
 //  DESC: Record the collected draws in order, submit them, and present the
 //        frame. Skips the frame when there's no swapchain image, such as
 //        while minimized.
@@ -1557,26 +1433,11 @@ void CVulkanRender::endFrame()
 
         if( !m_drawVec.empty() )
         {
-            std::map<uint32_t, VkDescriptorSet> fallbackSetMap;
-            VkDescriptorSet boundTextureSet = VK_NULL_HANDLE;
+            const VkDescriptorSet setAry[] = { m_textureSet, frameData.descriptorSet };
 
-            if( m_bindlessSupported )
             {
-                const VkDescriptorSet setAry[] = { m_textureSet, frameData.descriptorSet };
-
-                {
-                    std::lock_guard<std::mutex> lock( m_textureMutex );
-                    vkCmdBindDescriptorSets( cmdBuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 0, 2, setAry, 0, nullptr );
-                }
-            }
-            else
-            {
-                // Set 1 is the frame's uniform/draw/light buffers; set 0
-                // changes with each draw's texture
-                vkCmdBindDescriptorSets( cmdBuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 1, 1,
-                    &frameData.descriptorSet, 0, nullptr );
-
-                prepareFallbackTextureSets( frameIndex, fallbackSetMap );
+                std::lock_guard<std::mutex> lock( m_textureMutex );
+                vkCmdBindDescriptorSets( cmdBuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 0, 2, setAry, 0, nullptr );
             }
 
             VkPipeline boundPipeline = VK_NULL_HANDLE;
@@ -1589,17 +1450,6 @@ void CVulkanRender::endFrame()
 
             for( const auto & draw : m_drawVec )
             {
-                if( !m_bindlessSupported )
-                {
-                    auto setIter = fallbackSetMap.find( draw.texIndex );
-                    if( setIter->second != boundTextureSet )
-                    {
-                        vkCmdBindDescriptorSets( cmdBuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 0, 1,
-                            &setIter->second, 0, nullptr );
-                        boundTextureSet = setIter->second;
-                    }
-                }
-
                 // Switching between 2D and 3D changes the buffers
                 if( static_cast<int>(draw.is3D) != bound3D )
                 {

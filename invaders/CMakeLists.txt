@@ -14,6 +14,11 @@ cmake_minimum_required(VERSION 3.25)
 
 project(invaders)
 
+# Build the separate single-texture Vulkan device/renderer and Pi 5 shaders
+# instead of the desktop bindless renderer. Off by default so normal Linux
+# and Windows builds compile only the desktop files.
+option(VULKAN_PI5 "Build the Raspberry Pi 5 single-texture Vulkan device and shaders" OFF)
+
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # The version number.
@@ -52,6 +57,12 @@ include_directories(
     ../
     ../library )
 
+if(VULKAN_PI5)
+    # The Pi 5 specific Vulkan headers shadow the desktop device and renderer
+    # headers, so shared call sites stay unchanged.
+    include_directories(BEFORE ${CMAKE_CURRENT_SOURCE_DIR}/../library/vulkan/pi5)
+endif()
+
 # AngelScript runtime, built by upstream's own CMake file. Set as a cache
 # variable because its option() call predates policy CMP0077.
 set(AS_DISABLE_INSTALL ON CACHE BOOL "Disable installation of AngelScript" FORCE)
@@ -86,10 +97,14 @@ add_subdirectory( ../box2d ${CMAKE_CURRENT_BINARY_DIR}/box2d )
 add_subdirectory( ../library ${CMAKE_CURRENT_BINARY_DIR}/library )
 add_subdirectory( source )
 
-# Compile each GLSL shader in data/shaders to SPIR-V beside it, as
-# name.stage.spv. A shader rebuilds when it or a file it includes changes:
-# glslc writes the includes to a depfile.
-set(SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/data/shaders)
+# Compile each GLSL shader in data/shaders (or data/shaders/pi5 for the Pi 5
+# build) to SPIR-V beside it, as name.stage.spv. A shader rebuilds when it or
+# a file it includes changes: glslc writes the includes to a depfile.
+if(VULKAN_PI5)
+    set(SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/data/shaders/pi5)
+else()
+    set(SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/data/shaders)
+endif()
 file(GLOB SHADER_SOURCES CONFIGURE_DEPENDS
     ${SHADER_DIR}/*.vert
     ${SHADER_DIR}/*.frag
@@ -106,21 +121,6 @@ foreach(SHADER ${SHADER_SOURCES})
         DEPENDS ${SHADER}
         DEPFILE ${SHADER_DEP}
         COMMENT "Compiling shader ${SHADER_NAME}" )
-    list(APPEND SHADER_BINARIES ${SHADER_SPV})
-endforeach()
-# Single-texture fallback variants for GPUs without bindless descriptors
-# (such as V3DV); the renderer picks them by device capability.
-foreach(SHADER_NAME sprite2d.frag mesh3d.vert mesh3d.frag)
-    set(SHADER ${SHADER_DIR}/${SHADER_NAME})
-    set(SHADER_SPV ${SHADER}.fallback.spv)
-    set(SHADER_DEP ${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.fallback.d)
-    add_custom_command(
-        OUTPUT ${SHADER_SPV}
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/shaders
-        COMMAND ${Vulkan_GLSLC_EXECUTABLE} --target-env=vulkan1.3 -DSINGLE_TEXTURE -MD -MF ${SHADER_DEP} -o ${SHADER_SPV} ${SHADER}
-        DEPENDS ${SHADER}
-        DEPFILE ${SHADER_DEP}
-        COMMENT "Compiling fallback shader ${SHADER_NAME}" )
     list(APPEND SHADER_BINARIES ${SHADER_SPV})
 endforeach()
 add_custom_target(shaders ALL DEPENDS ${SHADER_BINARIES})

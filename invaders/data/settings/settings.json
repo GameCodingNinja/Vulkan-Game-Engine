@@ -5,7 +5,7 @@
     "device": {
         "resolution": { "width": 1280, "height": 720 },
         "projection": { "minZDist": 5, "maxZDist": 10000, "view_angle": 45 },
-        "backbuffer": { "VSync": true },
+        "backbuffer": { "VSync": false },
         "antiAliasing": { "msaa": 1 },
         "gamepad": { "stickDeadZone": 0.1 },
         "cursor": { "hideDuringGamePlay": true, "lockToWindow": true } },
