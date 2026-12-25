@@ -6,8 +6,11 @@ Phases:
    renderer/shaders (out of scope once Phase 3 was scoped to Invaders only).
 3. Done (uncommitted): isolate all Pi 5 changes into separate Pi 5 rendering
    device/shader files; Windows/Linux compile only the pre-Pi-5 files.
-4. Optional follow-up: fallback performance tuning and V3DV Wayland frame
-   pacing (FIFO present blocking/jitter).
+4. Done: fallback performance/frame pacing. Profiling showed the jitter was
+   V3DV's blocking FIFO present; Pi 5 with VSync on now uses a non-blocking
+   MAILBOX swapchain plus a 60 fps steady-clock cap (60.3 fps, 16.3-17.2 ms
+   intervals). VSync off stays IMMEDIATE/uncapped. present_wait was tried
+   and gave ~24 fps, so it is not used.
 
 Phase 3 (implemented) details:
 - Revert the local Phase 1 commit 64bdceb (not on origin/main; origin/main is
@@ -35,7 +38,7 @@ Phase 3 (implemented) details:
 
 Open questions: none.
 - Decisions: CMake option -DVULKAN_PI5=ON (default OFF) with Pi configure
-  tasks using build-pi5/release-pi5; same CVulkanDevice/CVulkanRender API
-  names in Pi 5 headers; Invaders only scope; shaders in
-  invaders/data/shaders/pi5/; .gitignore broadened to
-  /invaders/data/shaders/**/*.spv and build-pi5/release-pi5 added.
+  tasks using the same build/release folders with the option; same
+  CVulkanDevice/CVulkanRender API names in Pi 5 headers; Invaders only scope;
+  shaders in invaders/data/shaders/pi5/; .gitignore broadened to
+  /invaders/data/shaders/**/*.spv.

@@ -822,7 +822,7 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   (`vulkan_xlib.h`, `vulkan_wayland.h`, `vulkan_win32.h`), since
   `iwindow.h` already includes `vulkan.h`.
 - Invaders has a separate Pi 5 Vulkan device/renderer under
-  `vulkan/pi5/vulkan/` (same `CVulkanDevice`/`CVulkanRender` class names and
+  `vulkan/pi5/` (same `CVulkanDevice`/`CVulkanRender` class names and
   API, shadowing the desktop headers via the include path) for GPUs without
   bindless descriptor indexing, such as V3DV. It is compiled instead of
   `vulkan/vulkandevice.cpp` and `vulkan/vulkanrender.cpp` only when CMake is
@@ -830,9 +830,14 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   only the desktop files. The Pi 5 device needs Vulkan 1.3, dynamic
   rendering, synchronization2, and a presenting graphics queue; it prefers
   hardware over the CPU and requests no bindless features. Its renderer
-  uses set 0 with one combined image sampler bound per draw (per-frame
-  descriptor pools, 2D batches split on texture/filter changes) and its own
-  shader set under `../invaders/data/shaders/pi5/`.
+  uses set 0 with one combined image sampler bound per draw, cached per
+  texture slot and filter across frames (rewritten only when a slot's view
+  changes; the pool grows with `waitIdle` if needed), and 2D batches split
+  on texture/filter changes. It has its own shader set under
+  `../invaders/data/shaders/pi5/`. With VSync on, the Pi 5 device presents
+  a non-blocking MAILBOX swapchain and caps `endFrame()` to 60 fps with a
+  steady-clock schedule, since V3DV's Wayland FIFO present blocks the CPU
+  and drops every other refresh.
 - The swapchain is `B8G8R8A8_UNORM`. `settings.cfg` `<backbuffer VSync>`
   picks the present mode as the reference engine does: FIFO when on;
   immediate, then FIFO relaxed, then FIFO when off.

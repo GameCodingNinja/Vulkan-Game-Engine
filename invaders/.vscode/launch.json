@@ -28,7 +28,7 @@
             "name": "(Raspberry Pi) Launch",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/build-pi5/source/invaders",
+            "program": "${workspaceFolder}/build/source/invaders",
             "args": [],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",

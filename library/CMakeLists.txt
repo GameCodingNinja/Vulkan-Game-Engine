@@ -128,8 +128,8 @@ if(VULKAN_PI5)
         vulkan/vulkandevice.cpp
         vulkan/vulkanrender.cpp)
     list(APPEND LIBRARY_SOURCES
-        vulkan/pi5/vulkan/vulkandevice.cpp
-        vulkan/pi5/vulkan/vulkanrender.cpp)
+        vulkan/pi5/vulkandevice.cpp
+        vulkan/pi5/vulkanrender.cpp)
 endif()
 
 # Linux-only source files

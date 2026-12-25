@@ -25,6 +25,7 @@
 
 // Standard lib dependencies
 #include <cstdint>
+#include <chrono>
 #include <string>
 #include <vector>
 #include <mutex>
@@ -216,6 +217,12 @@ private:
 
     // The swapchain needs recreating before the next frame
     bool m_swapchainDirty;
+
+    // Pi 5 frame pacing: V3DV's Wayland FIFO present blocks the CPU and drops
+    // refreshes, so VSync uses a non-blocking MAILBOX swapchain paced to the
+    // game's 60 fps here.
+    bool m_paceFrames;
+    std::chrono::steady_clock::time_point m_nextPresentTime;
 
     // The window size the swapchain is made for
     CSize<int> m_size;

@@ -192,18 +192,31 @@ Phase 2 template changes are restored to `d8e4ad3` (unless told otherwise).
   **not** part of this phase; it stays a separate follow-up phase so the
   isolation change stays behavior-preserving.
 
-### Phase 4 (optional): Fallback performance and frame pacing
-- If profiling on the Pi shows descriptor set up-front/update cost is
-  significant, cache per-texture/filter descriptor sets or use descriptor
-  blocks within the per-frame pool; keep draw order and correctness.
-- Address the V3DV Wayland FIFO present blocking (non-blocking present mode
-  plus a display-refresh frame cap) separately.
+### Phase 4: Fallback performance and frame pacing (implemented)
+- Profiling on the Pi showed V3DV's Wayland FIFO `vkQueuePresentKHR` blocks
+  the main thread (~23 ms) and misses every other refresh (~42 fps), while
+  MAILBOX/IMMEDIATE return immediately (~0.15 ms).
+- Fix: on the Pi 5 with VSync on, use a non-blocking `MAILBOX` swapchain and
+  pace `CVulkanDevice::endFrame()` to 60 fps with a steady-clock schedule
+  (reset after a stall). VSync off remains IMMEDIATE/uncapped.
+- The Pi 5 renderer also caches its set 0 combined-image-sampler descriptor
+  sets per texture slot and filter across frames, rewriting a set only when
+  the slot's image view changes (pool grows with `waitIdle` if needed), so
+  steady frames do no descriptor allocation or updates.
+- Tried and not kept: `VK_KHR_present_wait` (V3DV's presentation feedback
+  completes several refreshes late), Wayland frame callbacks, and
+  `wp_presentation` pacing; none improved the display cadence over the
+  steady-clock cap. The presentation-time protocol files were not kept.
+- Testing on the Pi 5 (VSync on): 60.3 fps steady, present call ~0.25 ms,
+  frame intervals 16.3–17.2 ms with no alternating 33 ms gaps; game renders
+  and loads 185 files. Desktop and Windows builds do not compile the Pi 5
+  device, so they are unaffected.
 
 ## Decisions (Phase 3)
 1. Build switch: explicit CMake option `VULKAN_PI5` (`-DVULKAN_PI5=ON`,
    default OFF); the `CMake Debug/Release (Raspberry Pi)` tasks configure
-   `build-pi5`/`release-pi5` with it, and the Pi build/launch tasks use
-   those directories.
+   `build`/`release` with it, and the Pi build/launch tasks use those same
+   directories as desktop builds on their respective platforms.
 2. API/headers: same `CVulkanDevice`/`CVulkanRender` names and API in Pi 5
    headers selected by the include path; shared call sites untouched.
 3. Scope: Invaders workspace only; gameTemplate and scriptGameTemplate stay
@@ -211,8 +224,8 @@ Phase 2 template changes are restored to `d8e4ad3` (unless told otherwise).
    restored to `d8e4ad3`.
 4. Pi 5 shaders: `invaders/data/shaders/pi5/`.
 5. `.gitignore`: `/invaders/data/shaders/*.spv` broadened to
-   `/invaders/data/shaders/**/*.spv`; `/invaders/build-pi5/` and
-   `/invaders/release-pi5/` added.
+   `/invaders/data/shaders/**/*.spv`; Pi 5 builds reuse `build`/`release`
+   (already ignored).
 
 ## Open Questions
 None.

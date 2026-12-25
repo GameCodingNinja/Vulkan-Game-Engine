@@ -58,6 +58,8 @@ CVulkanDevice::CVulkanDevice() :
     m_msaaView(VK_NULL_HANDLE),
     m_frameCount(0),
     m_swapchainDirty(false),
+    m_paceFrames(false),
+    m_nextPresentTime{},
     m_frameIndex(0),
     m_imageIndex(0)
 {
@@ -479,6 +481,7 @@ void CVulkanDevice::createSwapchain()
     }
 
     m_swapchainDirty = false;
+    m_paceFrames = false;
 
     if( (extent.width > 0) && (extent.height > 0) )
     {
@@ -506,7 +509,20 @@ void CVulkanDevice::createSwapchain()
             { return std::find( modeVec.begin(), modeVec.end(), mode ) != modeVec.end(); };
 
         VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
-        if( !CSettings::Instance().getVSync() )
+        m_paceFrames = false;
+
+        if( CSettings::Instance().getVSync() )
+        {
+            // V3DV's Wayland FIFO present blocks the CPU and drops about
+            // every other refresh. Use non-blocking MAILBOX and pace in
+            // endFrame() instead when the surface supports it.
+            if( hasMode( VK_PRESENT_MODE_MAILBOX_KHR ) )
+            {
+                presentMode = VK_PRESENT_MODE_MAILBOX_KHR;
+                m_paceFrames = true;
+            }
+        }
+        else
         {
             if( hasMode( VK_PRESENT_MODE_IMMEDIATE_KHR ) )
                 presentMode = VK_PRESENT_MODE_IMMEDIATE_KHR;
@@ -989,10 +1005,28 @@ void CVulkanDevice::endFrame()
         presentResult = vkQueuePresentKHR( m_queue, &presentInfo );
     }
 
+    const bool presentOk = (presentResult == VK_SUCCESS);
+
     if( (presentResult == VK_ERROR_OUT_OF_DATE_KHR) || (presentResult == VK_SUBOPTIMAL_KHR) )
         m_swapchainDirty = true;
     else
         check( presentResult, "vkQueuePresentKHR" );
+
+    if( m_paceFrames && presentOk )
+    {
+        // V3DV's Wayland FIFO present blocks the CPU and misses refreshes,
+        // so VSync uses MAILBOX and caps frames to the 60 fps design rate
+        // here. After a stall, restart the schedule instead of bursting.
+        const auto frameTime = std::chrono::nanoseconds( 1000000000ULL / 60ULL );
+        const auto now = std::chrono::steady_clock::now();
+
+        if( (m_nextPresentTime.time_since_epoch().count() == 0) || (now > (m_nextPresentTime + frameTime)) )
+            m_nextPresentTime = now + frameTime;
+        else
+            m_nextPresentTime += frameTime;
+
+        std::this_thread::sleep_until( m_nextPresentTime );
+    }
 
     m_frameIndex = (m_frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
     ++m_frameCount;

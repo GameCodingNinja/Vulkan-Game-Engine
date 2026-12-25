@@ -59,8 +59,16 @@ include_directories(
 
 if(VULKAN_PI5)
     # The Pi 5 specific Vulkan headers shadow the desktop device and renderer
-    # headers, so shared call sites stay unchanged.
-    include_directories(BEFORE ${CMAKE_CURRENT_SOURCE_DIR}/../library/vulkan/pi5)
+    # headers, so shared call sites stay unchanged. Generate the vulkan/
+    # include path in this build tree; the sources stay directly in
+    # library/vulkan/pi5.
+    set(PI5_INCLUDE_DIR ${CMAKE_CURRENT_BINARY_DIR}/pi5-include)
+    file(MAKE_DIRECTORY ${PI5_INCLUDE_DIR}/vulkan)
+    file(CREATE_LINK ${CMAKE_CURRENT_SOURCE_DIR}/../library/vulkan/pi5/vulkandevice.h
+        ${PI5_INCLUDE_DIR}/vulkan/vulkandevice.h SYMBOLIC)
+    file(CREATE_LINK ${CMAKE_CURRENT_SOURCE_DIR}/../library/vulkan/pi5/vulkanrender.h
+        ${PI5_INCLUDE_DIR}/vulkan/vulkanrender.h SYMBOLIC)
+    include_directories(BEFORE ${PI5_INCLUDE_DIR})
 endif()
 
 # AngelScript runtime, built by upstream's own CMake file. Set as a cache

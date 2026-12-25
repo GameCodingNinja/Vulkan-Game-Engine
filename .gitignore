@@ -32,6 +32,4 @@
 /invaders/data/saves/
 /invaders/mingw/
 /invaders/mingw-release/
-/invaders/build-pi5/
-/invaders/release-pi5/
 /invaders/data/shaders/**/*.spv

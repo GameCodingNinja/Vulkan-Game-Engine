@@ -143,9 +143,9 @@ private:
     // Point a frame's descriptor set at its buffers
     void writeFrameDescriptors( uint32_t frameIndex );
 
-    // Make the frame's texture descriptor sets for the textures its draws
-    // use, keyed by texIndex (slot plus filter bit)
-    void prepareTextureSets( uint32_t frameIndex, std::map<uint32_t, VkDescriptorSet> & setMap );
+    // Make sure the cached set 0 descriptor sets exist for the textures the
+    // frame's draws use
+    void prepareTextureSets();
 
     // Add a light list to the frame's lights, once per frame, and get
     // where it starts
@@ -250,10 +250,6 @@ private:
         SFrameBuffer draw3D;
         SFrameBuffer light;
         VkDescriptorSet descriptorSet = VK_NULL_HANDLE;
-
-        // Set 0's pool and its capacity
-        VkDescriptorPool texturePool = VK_NULL_HANDLE;
-        uint32_t texturePoolCapacity = 0;
     };
 
     bool m_initialized;
@@ -267,6 +263,18 @@ private:
     VkDescriptorSetLayout m_frameSetLayout;
     VkDescriptorPool m_framePool;
     VkPipelineLayout m_pipelineLayout;
+
+    // Set 0's cached combined-image-sampler sets, one per texture slot and
+    // filter, kept across frames. A set is rebuilt only when the slot's image
+    // view changes (slot reuse).
+    VkDescriptorPool m_texturePool;
+    uint32_t m_texturePoolCapacity;
+    struct SCachedTextureSet
+    {
+        VkDescriptorSet set = VK_NULL_HANDLE;
+        VkImageView view = VK_NULL_HANDLE;
+    };
+    std::map<uint32_t, SCachedTextureSet> m_textureSetMap;
 
     VkPipeline m_pipeline2DAry[static_cast<int>(EBlendMode::COUNT)][STENCIL_MODE_COUNT];
     VkPipeline m_pipeline3DAry[static_cast<int>(EBlendMode::COUNT)];

@@ -37,6 +37,9 @@ CVulkanRender::CVulkanRender() :
     m_frameSetLayout(VK_NULL_HANDLE),
     m_framePool(VK_NULL_HANDLE),
     m_pipelineLayout(VK_NULL_HANDLE),
+    m_texturePool(VK_NULL_HANDLE),
+    m_texturePoolCapacity(0),
+    m_textureSetMap{},
     m_pipeline2DAry{},
     m_pipeline3DAry{},
     m_scissor{ {0, 0}, {0, 0} },
@@ -492,9 +495,6 @@ void CVulkanRender::destroy()
                     vmaDestroyBuffer( allocator, pBuffer->buffer, pBuffer->allocation );
             }
 
-            if( frameData.texturePool != VK_NULL_HANDLE )
-                vkDestroyDescriptorPool( device, frameData.texturePool, nullptr );
-
             // Freeing the pool frees the frame's set 1
             frameData = SFrameData();
         }
@@ -518,6 +518,8 @@ void CVulkanRender::destroy()
 
         vkDestroyPipelineLayout( device, m_pipelineLayout, nullptr );
         vkDestroyDescriptorPool( device, m_framePool, nullptr );
+        if( m_texturePool != VK_NULL_HANDLE )
+            vkDestroyDescriptorPool( device, m_texturePool, nullptr );
         vkDestroyDescriptorSetLayout( device, m_frameSetLayout, nullptr );
         vkDestroyDescriptorSetLayout( device, m_textureSetLayout, nullptr );
 
@@ -531,6 +533,9 @@ void CVulkanRender::destroy()
         m_framePool = VK_NULL_HANDLE;
         m_frameSetLayout = VK_NULL_HANDLE;
         m_textureSetLayout = VK_NULL_HANDLE;
+        m_texturePool = VK_NULL_HANDLE;
+        m_texturePoolCapacity = 0;
+        m_textureSetMap.clear();
 
         m_initialized = false;
     }
@@ -1313,33 +1318,44 @@ void CVulkanRender::writeFrameDescriptors( uint32_t frameIndex )
 
 
 //
-//  DESC: Make the frame's set 0 descriptor sets, one per texture+filter
-//        pair its draws use. Runs after the frame's fence was waited on, so
-//        its pool can be reset.
-//  PARAM: uint32_t frameIndex - the frame in flight
-//  PARAM: std::map<uint32_t, VkDescriptorSet> & setMap - set per texIndex
+//  DESC: Make sure the cached set 0 descriptor sets exist for the textures
+//        and filters the frame's draws use. Sets are kept across frames and
+//        only rewritten when a slot's image view changes.
 //
-void CVulkanRender::prepareTextureSets( uint32_t frameIndex, std::map<uint32_t, VkDescriptorSet> & setMap )
+void CVulkanRender::prepareTextureSets()
 {
     VkDevice device = CVulkanDevice::Instance().getDevice();
-    SFrameData & frameData = m_frameDataAry[frameIndex];
 
     // Collect the texture+filter keys the frame's draws use
     std::map<uint32_t, bool> keyMap;
     for( const auto & draw : m_drawVec )
         keyMap.emplace( draw.texIndex, true );
 
-    const uint32_t requiredSets = static_cast<uint32_t>(keyMap.size());
-    if( requiredSets == 0 )
+    if( keyMap.empty() )
         return;
 
-    if( (frameData.texturePool == VK_NULL_HANDLE) || (frameData.texturePoolCapacity < requiredSets) )
+    uint32_t newSetCount = 0;
+    for( const auto & keyEntry : keyMap )
     {
-        if( frameData.texturePool != VK_NULL_HANDLE )
-            vkDestroyDescriptorPool( device, frameData.texturePool, nullptr );
+        if( m_textureSetMap.find( keyEntry.first ) == m_textureSetMap.end() )
+            ++newSetCount;
+    }
 
-        uint32_t capacity = 64;
-        while( capacity < requiredSets )
+    const uint32_t neededSets = static_cast<uint32_t>(m_textureSetMap.size()) + newSetCount;
+
+    if( (m_texturePool == VK_NULL_HANDLE) || (m_texturePoolCapacity < neededSets) )
+    {
+        // Growing the pool invalidates its sets. Wait for the GPU in case
+        // the other frame in flight still uses them, then rebuild as needed.
+        if( m_texturePool != VK_NULL_HANDLE )
+        {
+            CVulkanDevice::Instance().waitIdle();
+            vkDestroyDescriptorPool( device, m_texturePool, nullptr );
+            m_textureSetMap.clear();
+        }
+
+        uint32_t capacity = 512;
+        while( capacity < neededSets )
             capacity *= 2;
 
         VkDescriptorPoolSize poolSize = { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, capacity };
@@ -1348,13 +1364,9 @@ void CVulkanRender::prepareTextureSets( uint32_t frameIndex, std::map<uint32_t, 
         poolInfo.maxSets = capacity;
         poolInfo.poolSizeCount = 1;
         poolInfo.pPoolSizes = &poolSize;
-        CVulkanDevice::check( vkCreateDescriptorPool( device, &poolInfo, nullptr, &frameData.texturePool ),
+        CVulkanDevice::check( vkCreateDescriptorPool( device, &poolInfo, nullptr, &m_texturePool ),
             "vkCreateDescriptorPool" );
-        frameData.texturePoolCapacity = capacity;
-    }
-    else
-    {
-        CVulkanDevice::check( vkResetDescriptorPool( device, frameData.texturePool, 0 ), "vkResetDescriptorPool" );
+        m_texturePoolCapacity = capacity;
     }
 
     for( const auto & keyEntry : keyMap )
@@ -1373,14 +1385,31 @@ void CVulkanRender::prepareTextureSets( uint32_t frameIndex, std::map<uint32_t, 
             throw NExcept::CCriticalException( "Texture Error!",
                 NGenFunc::FormatString( "Draw uses texture slot %u, which isn't loaded.", slotIndex ) );
 
-        VkDescriptorSetAllocateInfo allocInfo = {};
-        allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-        allocInfo.descriptorPool = frameData.texturePool;
-        allocInfo.descriptorSetCount = 1;
-        allocInfo.pSetLayouts = &m_textureSetLayout;
+        auto setIter = m_textureSetMap.find( texIndex );
+        if( (setIter != m_textureSetMap.end()) && (setIter->second.view == view) )
+            continue;
 
         VkDescriptorSet set = VK_NULL_HANDLE;
-        CVulkanDevice::check( vkAllocateDescriptorSets( device, &allocInfo, &set ), "vkAllocateDescriptorSets" );
+
+        if( setIter == m_textureSetMap.end() )
+        {
+            VkDescriptorSetAllocateInfo allocInfo = {};
+            allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+            allocInfo.descriptorPool = m_texturePool;
+            allocInfo.descriptorSetCount = 1;
+            allocInfo.pSetLayouts = &m_textureSetLayout;
+            CVulkanDevice::check( vkAllocateDescriptorSets( device, &allocInfo, &set ), "vkAllocateDescriptorSets" );
+
+            SCachedTextureSet entry;
+            entry.set = set;
+            entry.view = view;
+            setIter = m_textureSetMap.emplace( texIndex, entry ).first;
+        }
+        else
+        {
+            set = setIter->second.set;
+            setIter->second.view = view;
+        }
 
         const bool linear = (texIndex & LINEAR_FILTER_BIT) != 0;
         VkDescriptorImageInfo imageInfo = {};
@@ -1397,8 +1426,6 @@ void CVulkanRender::prepareTextureSets( uint32_t frameIndex, std::map<uint32_t, 
         write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         write.pImageInfo = &imageInfo;
         vkUpdateDescriptorSets( device, 1, &write, 0, nullptr );
-
-        setMap.emplace( texIndex, set );
     }
 }
 
@@ -1461,7 +1488,6 @@ void CVulkanRender::endFrame()
 
         if( !m_drawVec.empty() )
         {
-            std::map<uint32_t, VkDescriptorSet> textureSetMap;
             VkDescriptorSet boundTextureSet = VK_NULL_HANDLE;
 
             // Set 1 is the frame's uniform/draw/light buffers; set 0 changes
@@ -1469,7 +1495,7 @@ void CVulkanRender::endFrame()
             vkCmdBindDescriptorSets( cmdBuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 1, 1,
                 &frameData.descriptorSet, 0, nullptr );
 
-            prepareTextureSets( frameIndex, textureSetMap );
+            prepareTextureSets();
 
             VkPipeline boundPipeline = VK_NULL_HANDLE;
             VkViewport boundViewport = {};
@@ -1481,12 +1507,12 @@ void CVulkanRender::endFrame()
 
             for( const auto & draw : m_drawVec )
             {
-                auto setIter = textureSetMap.find( draw.texIndex );
-                if( setIter->second != boundTextureSet )
+                auto setIter = m_textureSetMap.find( draw.texIndex );
+                if( setIter->second.set != boundTextureSet )
                 {
                     vkCmdBindDescriptorSets( cmdBuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 0, 1,
-                        &setIter->second, 0, nullptr );
-                    boundTextureSet = setIter->second;
+                        &setIter->second.set, 0, nullptr );
+                    boundTextureSet = setIter->second.set;
                 }
 
                 // Switching between 2D and 3D changes the buffers
