@@ -20,7 +20,16 @@
 #include <cstring>
 #include <cmath>
 #include <algorithm>
+
+// SIMD intrinsics for audio mixing and clamping. The x86 test matches
+// common/matrix.h; NEON is used on ARM, scalar otherwise.
+#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE__)
+#define MIXENGINE_USE_SSE
 #include <xmmintrin.h>
+#elif defined(__ARM_NEON) || defined(__aarch64__)
+#define MIXENGINE_USE_NEON
+#include <arm_neon.h>
+#endif
 
 
 //
@@ -609,11 +618,12 @@ void CMixEngine::mixFrames( float * pDst, const float * pSrc, uint16_t srcCh, ui
 
     if( srcCh == deviceCh )
     {
-        // SSE path — channel counts match, process 4 samples at a time
         const uint32_t totalSamples = frames * deviceCh;
-        const __m128 vol4 = _mm_set1_ps( volume );
-
         uint32_t i = 0;
+
+#if defined(MIXENGINE_USE_SSE)
+        // SSE path — channel counts match, process 4 samples at a time
+        const __m128 vol4 = _mm_set1_ps( volume );
         for( ; i + 4 <= totalSamples; i += 4 )
         {
             __m128 src = _mm_loadu_ps( pSrc + i );
@@ -621,8 +631,19 @@ void CMixEngine::mixFrames( float * pDst, const float * pSrc, uint16_t srcCh, ui
             dst = _mm_add_ps( dst, _mm_mul_ps( src, vol4 ) );
             _mm_storeu_ps( pDst + i, dst );
         }
+#elif defined(MIXENGINE_USE_NEON)
+        // NEON path — channel counts match, process 4 samples at a time
+        const float32x4_t vol4 = vdupq_n_f32( volume );
+        for( ; i + 4 <= totalSamples; i += 4 )
+        {
+            float32x4_t src = vld1q_f32( pSrc + i );
+            float32x4_t dst = vld1q_f32( pDst + i );
+            dst = vmlaq_f32( dst, src, vol4 );
+            vst1q_f32( pDst + i, dst );
+        }
+#endif
 
-        // Remainder (0–3 samples)
+        // Remainder (0–3 samples), or the whole buffer without SSE
         for( ; i < totalSamples; ++i )
             pDst[i] += pSrc[i] * volume;
     }
@@ -1107,11 +1128,13 @@ void CMixEngine::mixCallback( float * pBuffer, uint32_t frames )
         }
     }
 
-    // Clamp output buffer to [-1.0, 1.0] with SSE
+    // Clamp output buffer to [-1.0, 1.0]
+    uint32_t i = 0;
+
+#if defined(MIXENGINE_USE_SSE)
     const __m128 minVal = _mm_set1_ps( -1.0f );
     const __m128 maxVal = _mm_set1_ps( 1.0f );
 
-    uint32_t i = 0;
     for( ; i + 4 <= totalSamples; i += 4 )
     {
         __m128 v = _mm_loadu_ps( pBuffer + i );
@@ -1119,6 +1142,18 @@ void CMixEngine::mixCallback( float * pBuffer, uint32_t frames )
         v = _mm_min_ps( v, maxVal );
         _mm_storeu_ps( pBuffer + i, v );
     }
+#elif defined(MIXENGINE_USE_NEON)
+    const float32x4_t minVal = vdupq_n_f32( -1.0f );
+    const float32x4_t maxVal = vdupq_n_f32( 1.0f );
+
+    for( ; i + 4 <= totalSamples; i += 4 )
+    {
+        float32x4_t v = vld1q_f32( pBuffer + i );
+        v = vmaxq_f32( v, minVal );
+        v = vminq_f32( v, maxVal );
+        vst1q_f32( pBuffer + i, v );
+    }
+#endif
 
     for( ; i < totalSamples; ++i )
         pBuffer[i] = std::clamp( pBuffer[i], -1.0f, 1.0f );
