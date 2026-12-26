@@ -65,6 +65,10 @@ void CDevice::Create()
 //
 void CDevice::ShowWindow( bool visible )
 {
+    // A hidden window never shows its last present, so wait for it first
+    if( !visible )
+        CVulkanDevice::Instance().waitForLastPresent();
+
     m_upWindow->Show( visible );
 }
 

@@ -75,6 +75,9 @@ public:
     // Wait until the GPU is idle
     void waitIdle();
 
+    // Wait until the last present is shown. Call it before hiding the window.
+    void waitForLastPresent();
+
     // Get the frame in flight being recorded
     uint32_t getFrameIndex() const;
 
@@ -201,6 +204,15 @@ private:
 
     // One per swapchain image, since an image's present may still wait on it
     std::vector<VkSemaphore> m_renderDoneSemaphoreVec;
+
+    // VK_KHR_present_id and VK_KHR_present_wait are enabled, so the last
+    // present can be waited for before the swapchain is freed
+    bool m_presentWait;
+    PFN_vkWaitForPresentKHR m_pWaitForPresent;
+
+    // Presents made, and the ID of the last one still in flight (0 when none)
+    uint64_t m_presentCount;
+    uint64_t m_lastPresentId;
 
     // A replaced swapchain's render-done semaphores. Device idle doesn't
     // cover a present's wait, so they're freed some frames later instead

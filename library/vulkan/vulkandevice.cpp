@@ -23,6 +23,12 @@
 #include <cstring>
 #include <thread>
 
+namespace
+{
+    // How long a teardown or resize waits for the last present to be shown
+    const uint64_t PRESENT_WAIT_TIMEOUT_NS = 2000000000ULL;
+}
+
 #ifndef NDEBUG
 namespace
 {
@@ -56,6 +62,10 @@ CVulkanDevice::CVulkanDevice() :
     m_msaaImage(VK_NULL_HANDLE),
     m_msaaAllocation(VK_NULL_HANDLE),
     m_msaaView(VK_NULL_HANDLE),
+    m_presentWait(false),
+    m_pWaitForPresent(nullptr),
+    m_presentCount(0),
+    m_lastPresentId(0),
     m_frameCount(0),
     m_swapchainDirty(false),
     m_frameIndex(0),
@@ -107,9 +117,12 @@ void CVulkanDevice::destroy()
     {
         vkDeviceWaitIdle( m_device );
 
+        // The last present may still use the swapchain and its semaphores
+        waitForLastPresent();
+
         destroySwapchainImages();
 
-        // Presents are done once the device is idle at shutdown
+        // Presents are done once the last one has been waited for
         for( auto & retired : m_retiredSemaphoreVec )
             vkDestroySemaphore( m_device, retired.semaphore, nullptr );
 
@@ -369,17 +382,53 @@ void CVulkanDevice::createLogicalDevice()
     features12.descriptorBindingUpdateUnusedWhilePending = VK_TRUE;
     features12.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
 
-    const char * pSwapchainExt = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+    uint32_t extCount(0);
+    vkEnumerateDeviceExtensionProperties( m_physicalDevice, nullptr, &extCount, nullptr );
+    std::vector<VkExtensionProperties> extVec( extCount );
+    vkEnumerateDeviceExtensionProperties( m_physicalDevice, nullptr, &extCount, extVec.data() );
+
+    auto hasExt = [&extVec]( const char * pName )
+        { return std::any_of( extVec.begin(), extVec.end(),
+            [pName]( const VkExtensionProperties & ext ){ return std::strcmp( ext.extensionName, pName ) == 0; } ); };
+
+    VkPhysicalDevicePresentWaitFeaturesKHR waitFeatures = {};
+    waitFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR;
+
+    VkPhysicalDevicePresentIdFeaturesKHR idFeatures = {};
+    idFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR;
+    idFeatures.pNext = &waitFeatures;
+
+    VkPhysicalDeviceFeatures2 supported = {};
+    supported.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+    supported.pNext = &idFeatures;
+    vkGetPhysicalDeviceFeatures2( m_physicalDevice, &supported );
+
+    m_presentWait = hasExt( VK_KHR_PRESENT_ID_EXTENSION_NAME ) && hasExt( VK_KHR_PRESENT_WAIT_EXTENSION_NAME ) &&
+        (idFeatures.presentId == VK_TRUE) && (waitFeatures.presentWait == VK_TRUE);
+
+    std::vector<const char *> extensionNameVec = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+    if( m_presentWait )
+    {
+        idFeatures.presentId = VK_TRUE;
+        waitFeatures.presentWait = VK_TRUE;
+        features13.pNext = &idFeatures;
+        extensionNameVec.push_back( VK_KHR_PRESENT_ID_EXTENSION_NAME );
+        extensionNameVec.push_back( VK_KHR_PRESENT_WAIT_EXTENSION_NAME );
+    }
 
     VkDeviceCreateInfo createInfo = {};
     createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     createInfo.pNext = &features12;
     createInfo.queueCreateInfoCount = 1;
     createInfo.pQueueCreateInfos = &queueInfo;
-    createInfo.enabledExtensionCount = 1;
-    createInfo.ppEnabledExtensionNames = &pSwapchainExt;
+    createInfo.enabledExtensionCount = static_cast<uint32_t>(extensionNameVec.size());
+    createInfo.ppEnabledExtensionNames = extensionNameVec.data();
 
     check( vkCreateDevice( m_physicalDevice, &createInfo, nullptr, &m_device ), "vkCreateDevice" );
+
+    if( m_presentWait )
+        m_pWaitForPresent = reinterpret_cast<PFN_vkWaitForPresentKHR>(
+            vkGetDeviceProcAddr( m_device, "vkWaitForPresentKHR" ) );
 
     vkGetDeviceQueue( m_device, m_queueFamilyIndex, 0, &m_queue );
 }
@@ -712,6 +761,25 @@ void CVulkanDevice::destroySwapchainImages()
 
 
 //
+//  DESC: Wait until the last present is shown. Without VK_KHR_present_wait
+//        there is no way to know, so this only returns once the wait is
+//        over or the timeout has passed (logged).
+//
+void CVulkanDevice::waitForLastPresent()
+{
+    if( m_presentWait && (m_swapchain != VK_NULL_HANDLE) && (m_lastPresentId != 0) )
+    {
+        const VkResult result = m_pWaitForPresent( m_device, m_swapchain, m_lastPresentId, PRESENT_WAIT_TIMEOUT_NS );
+
+        if( result == VK_TIMEOUT )
+            NGenFunc::PostDebugMsg( "Vulkan: the last present didn't finish within the wait timeout." );
+
+        m_lastPresentId = 0;
+    }
+}
+
+
+//
 //  DESC: Does the window have area to make a swapchain for? A minimized
 //        window reports a 0x0 extent on Windows and X11; Wayland leaves the
 //        size to the client.
@@ -965,6 +1033,20 @@ void CVulkanDevice::endFrame()
     presentInfo.swapchainCount = 1;
     presentInfo.pSwapchains = &m_swapchain;
     presentInfo.pImageIndices = &m_imageIndex;
+
+    VkPresentIdKHR presentIdInfo = {};
+    uint64_t presentId(0);
+
+    if( m_presentWait )
+    {
+        presentId = ++m_presentCount;
+        m_lastPresentId = presentId;
+
+        presentIdInfo.sType = VK_STRUCTURE_TYPE_PRESENT_ID_KHR;
+        presentIdInfo.swapchainCount = 1;
+        presentIdInfo.pPresentIds = &presentId;
+        presentInfo.pNext = &presentIdInfo;
+    }
 
     VkResult presentResult;
     {
