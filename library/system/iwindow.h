@@ -8,7 +8,9 @@
 #define __iwindow_h__
 
 // Standard lib dependencies
+#include <chrono>
 #include <string>
+#include <thread>
 
 // Vulkan dependencies
 #include <vulkan/vulkan.h>
@@ -56,6 +58,23 @@ public:
 
     // Poll native events and push them to the event queue
     virtual void PollEvents() = 0;
+
+    // Display frame pacing. BeginFrameSync() requests a compositor frame
+    // callback for the frame about to be presented. TakeFrameSyncTime()
+    // returns the local time of the latest callback that arrived since the
+    // last call. WaitFramePacing() dispatches events until the deadline.
+    // A platform without frame callbacks keeps the defaults and the caller
+    // falls back to its own clock pacing.
+    virtual bool BeginFrameSync() { return false; }
+    virtual bool TakeFrameSyncTime( std::chrono::steady_clock::time_point & time )
+    {
+        (void)time;
+        return false;
+    }
+    virtual void WaitFramePacing( std::chrono::steady_clock::time_point deadline )
+    {
+        std::this_thread::sleep_until( deadline );
+    }
 
     // Get the Vulkan instance extension the window's surface needs
     virtual const char* GetVulkanSurfaceExtension() const = 0;

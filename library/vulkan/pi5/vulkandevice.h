@@ -219,10 +219,15 @@ private:
     bool m_swapchainDirty;
 
     // Pi 5 frame pacing: V3DV's Wayland FIFO present blocks the CPU and drops
-    // refreshes, so VSync uses a non-blocking MAILBOX swapchain paced to the
-    // game's 60 fps here.
+    // refreshes, so VSync uses a non-blocking MAILBOX swapchain paced by the
+    // window's compositor frame callbacks, with this steady-clock 60 fps cap
+    // as the fallback.
     bool m_paceFrames;
     std::chrono::steady_clock::time_point m_nextPresentTime;
+    bool m_frameSyncLocked;
+
+    // The window whose compositor frame callbacks pace presents
+    IWindow * m_pWindow;
 
     // The window size the swapchain is made for
     CSize<int> m_size;

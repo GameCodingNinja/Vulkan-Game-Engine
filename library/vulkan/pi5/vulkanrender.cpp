@@ -461,6 +461,20 @@ void CVulkanRender::destroy()
         VkDevice device = CVulkanDevice::Instance().getDevice();
         VmaAllocator allocator = CVulkanDevice::Instance().getAllocator();
 
+        // Free the descriptor pools before the images and buffers, so no
+        // descriptor set still references a resource being destroyed. The
+        // pools own all of set 1 and the cached set 0 descriptors.
+        if( m_texturePool != VK_NULL_HANDLE )
+        {
+            vkDestroyDescriptorPool( device, m_texturePool, nullptr );
+            m_texturePool = VK_NULL_HANDLE;
+        }
+        m_texturePoolCapacity = 0;
+        m_textureSetMap.clear();
+
+        vkDestroyDescriptorPool( device, m_framePool, nullptr );
+        m_framePool = VK_NULL_HANDLE;
+
         for( auto & slot : m_textureSlotVec )
         {
             if( slot.view != VK_NULL_HANDLE )
@@ -517,9 +531,6 @@ void CVulkanRender::destroy()
         }
 
         vkDestroyPipelineLayout( device, m_pipelineLayout, nullptr );
-        vkDestroyDescriptorPool( device, m_framePool, nullptr );
-        if( m_texturePool != VK_NULL_HANDLE )
-            vkDestroyDescriptorPool( device, m_texturePool, nullptr );
         vkDestroyDescriptorSetLayout( device, m_frameSetLayout, nullptr );
         vkDestroyDescriptorSetLayout( device, m_textureSetLayout, nullptr );
 
@@ -530,12 +541,8 @@ void CVulkanRender::destroy()
         }
 
         m_pipelineLayout = VK_NULL_HANDLE;
-        m_framePool = VK_NULL_HANDLE;
         m_frameSetLayout = VK_NULL_HANDLE;
         m_textureSetLayout = VK_NULL_HANDLE;
-        m_texturePool = VK_NULL_HANDLE;
-        m_texturePoolCapacity = 0;
-        m_textureSetMap.clear();
 
         m_initialized = false;
     }
@@ -764,13 +771,35 @@ void CVulkanRender::deleteTexture( CTexture & texture )
 {
     if( m_initialized && (texture.m_index != 0) )
     {
-        CVulkanDevice::Instance().waitIdle();
+        CVulkanDevice & rDevice = CVulkanDevice::Instance();
+        rDevice.waitIdle();
+
+        VkDevice device = rDevice.getDevice();
+
+        // Free the cached set 0 descriptors for this slot first, so none
+        // keeps referencing the image view that is about to be destroyed.
+        // Recreating a slot always builds new sets rather than trusting a
+        // possibly-reused VkImageView handle.
+        if( m_texturePool != VK_NULL_HANDLE )
+        {
+            const uint32_t keyAry[2] = { texture.m_index, texture.m_index | LINEAR_FILTER_BIT };
+
+            for( uint32_t key : keyAry )
+            {
+                auto setIter = m_textureSetMap.find( key );
+                if( setIter != m_textureSetMap.end() )
+                {
+                    vkFreeDescriptorSets( device, m_texturePool, 1, &setIter->second.set );
+                    m_textureSetMap.erase( setIter );
+                }
+            }
+        }
 
         std::lock_guard<std::mutex> lock( m_textureMutex );
 
         STextureSlot & slot = m_textureSlotVec[texture.m_index];
-        vkDestroyImageView( CVulkanDevice::Instance().getDevice(), slot.view, nullptr );
-        vmaDestroyImage( CVulkanDevice::Instance().getAllocator(), slot.image, slot.allocation );
+        vkDestroyImageView( device, slot.view, nullptr );
+        vmaDestroyImage( rDevice.getAllocator(), slot.image, slot.allocation );
         slot = STextureSlot();
 
         m_freeSlotVec.push_back( texture.m_index );
@@ -1361,6 +1390,7 @@ void CVulkanRender::prepareTextureSets()
         VkDescriptorPoolSize poolSize = { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, capacity };
         VkDescriptorPoolCreateInfo poolInfo = {};
         poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+        poolInfo.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
         poolInfo.maxSets = capacity;
         poolInfo.poolSizeCount = 1;
         poolInfo.pPoolSizes = &poolSize;

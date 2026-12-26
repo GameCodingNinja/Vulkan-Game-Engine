@@ -609,8 +609,8 @@ void CMixEngine::audioCallback( void * pUserData, float * pBuffer, uint32_t fram
 
 //
 //  DESC: Add frames of interleaved source samples to the output
-//        buffer. Uses SSE when source and device channel counts
-//        match, scalar path with conversion otherwise.
+//        buffer. Uses SSE on x86 or NEON on ARM/AArch64 when source and
+//        device channel counts match, scalar path with conversion otherwise.
 //
 void CMixEngine::mixFrames( float * pDst, const float * pSrc, uint16_t srcCh, uint32_t frames, float volume ) const
 {
@@ -643,7 +643,7 @@ void CMixEngine::mixFrames( float * pDst, const float * pSrc, uint16_t srcCh, ui
         }
 #endif
 
-        // Remainder (0–3 samples), or the whole buffer without SSE
+        // Remainder (0–3 samples), or the whole buffer without SIMD
         for( ; i < totalSamples; ++i )
             pDst[i] += pSrc[i] * volume;
     }

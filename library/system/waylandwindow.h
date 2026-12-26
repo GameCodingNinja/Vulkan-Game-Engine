@@ -10,6 +10,7 @@
 #ifdef __linux__
 
 // Standard lib dependencies
+#include <chrono>
 #include <memory>
 #include <string>
 #include <cstdint>
@@ -24,6 +25,8 @@ struct wl_compositor;
 struct wl_surface;
 struct wl_seat;
 struct wl_keyboard;
+struct wl_callback;
+struct wl_event_queue;
 struct wl_pointer;
 struct wl_output;
 struct wl_shm;
@@ -88,6 +91,14 @@ public:
     // Poll native events and push them to the event queue
     void PollEvents() override;
 
+    // Display frame pacing through wayland frame callbacks. A callback is
+    // requested before the Vulkan present commits the surface, their arrival
+    // times report the compositor's refresh, and WaitFramePacing dispatches
+    // window events until the paced frame start.
+    bool BeginFrameSync() override;
+    bool TakeFrameSyncTime( std::chrono::steady_clock::time_point & time ) override;
+    void WaitFramePacing( std::chrono::steady_clock::time_point deadline ) override;
+
     // Get the Vulkan instance extension the window's surface needs
     const char* GetVulkanSurfaceExtension() const override;
 
@@ -135,6 +146,9 @@ public:
     void OnPointerAxis(uint32_t axis, int32_t value);
     void OnPointerAxisDiscrete(uint32_t axis, int32_t discrete);
     void OnPointerFrame();
+
+    // wl_callback
+    void OnFrameSyncDone(struct wl_callback* callback, uint32_t time);
 
 private:
 
@@ -214,6 +228,14 @@ private:
     float m_wheelValue[2];
     int m_wheelDiscrete[2];
     bool m_wheelHasDiscrete[2];
+
+    // The frame callbacks' event queue, the pending callbacks, and the
+    // latest completed callback time.
+    static constexpr int MAX_FRAME_CALLBACKS = 4;
+    struct wl_event_queue* m_pFrameQueue;
+    struct wl_callback* m_pFrameCallbacks[MAX_FRAME_CALLBACKS];
+    bool m_hasFrameSyncTime;
+    std::chrono::steady_clock::time_point m_lastFrameSyncTime;
 };
 
 #endif

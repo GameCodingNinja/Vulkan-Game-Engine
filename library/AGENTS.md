@@ -642,8 +642,11 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 
 1. Use bit shifts instead of division for power-of-two operations.
 2. Minimize branching and memory access in inner loops.
-3. Use threading and SSE intrinsics for performance-critical paths.
-4. Prefer `__m128`/`__m128i` and `_mm_*` intrinsics in sample-processing code.
+3. Use threading and platform SIMD intrinsics for performance-critical paths.
+4. Guard intrinsics by architecture the way `common/matrix.h` does. On x86,
+   prefer `__m128`/`__m128i` and `_mm_*`; on ARM/AArch64, use NEON
+   (`float32x4_t`, `vld1q_f32`/`vst1q_f32`, `vmlaq_f32`, etc.), with scalar
+   remainder and fallback paths kept for other targets.
 5. Keep inner loops tight: avoid function calls, virtual dispatch, and heap
    allocation. The renderer's frame lists keep their capacity between
    frames, so a frame allocates nothing once they've grown.
@@ -832,12 +835,18 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   hardware over the CPU and requests no bindless features. Its renderer
   uses set 0 with one combined image sampler bound per draw, cached per
   texture slot and filter across frames (rewritten only when a slot's view
-  changes; the pool grows with `waitIdle` if needed), and 2D batches split
-  on texture/filter changes. It has its own shader set under
+  changes; the cached sets are freed when a texture is deleted, and the
+  pool grows with `waitIdle` if needed), and 2D batches split on
+  texture/filter changes. It has its own shader set under
   `../invaders/data/shaders/pi5/`. With VSync on, the Pi 5 device presents
-  a non-blocking MAILBOX swapchain and caps `endFrame()` to 60 fps with a
-  steady-clock schedule, since V3DV's Wayland FIFO present blocks the CPU
-  and drops every other refresh.
+  a non-blocking MAILBOX swapchain because V3DV's Wayland FIFO present
+  blocks the CPU and drops every other refresh. It requests a Wayland
+  frame callback with each present and uses the callback's arrival time
+  to start the next frame just after the compositor's refresh, with a
+  steady-clock 60 fps schedule as the fallback until callbacks arrive or
+  when they stop (such as while the surface is occluded). The default
+  `IWindow` frame-pacing methods have no sync; `CWaylandWindow` supplies
+  the callback time and pumps Wayland events while waiting.
 - The swapchain is `B8G8R8A8_UNORM`. `settings.cfg` `<backbuffer VSync>`
   picks the present mode as the reference engine does: FIFO when on;
   immediate, then FIFO relaxed, then FIFO when off.
@@ -1020,8 +1029,10 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   `WaitForSingleObject` on WASAPI. Linux uses `SCHED_FIFO`; Windows uses MMCSS
   `"Pro Audio"`.
 - Mix internally in F32. ALSA converts to S16LE; WASAPI uses F32 with
-  AUTOCONVERTPCM. Hot mixing and clamp loops use SSE intrinsics such as
-  `_mm_mul_ps`, `_mm_add_ps`, `_mm_min_ps`, and `_mm_max_ps`.
+  AUTOCONVERTPCM. Hot mixing and clamp loops use guarded SIMD intrinsics:
+  SSE (`_mm_mul_ps`, `_mm_add_ps`, `_mm_min_ps`, `_mm_max_ps`) on x86 and
+  NEON (`vmlaq_f32`, `vmaxq_f32`, `vminq_f32`) on ARM/AArch64, with scalar
+  remainder and fallback loops on other targets.
 - WAV is built in; OGG uses stb_vorbis, MP3 uses minimp3, and FLAC uses dr_flac.
   These dependencies are bundled header-only. `NCodecFactory::load()` detects
   formats by magic bytes and decodes the whole file; streamed sounds use
@@ -1063,10 +1074,11 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   rate and volume once; the mixer channel keeps them through pause and resume,
   and `setVolume()` multiplies the sound volume by each voice's random volume.
 - Mixer channels have a 16.16 fixed-point playback rate. Rate 1.0 must stay on
-  the original SSE path (`mixChannel`), bit-identical to unpitched playback;
-  other rates use `mixChannelPitched` with linear interpolation and no
-  division, allocation, or function calls in the per-frame loop. Streams always
-  play at rate 1.0.
+  the original SIMD path (`mixChannel`; SSE on x86, NEON on ARM/AArch64),
+  preserving the x86 SSE result bit-identically to unpitched playback; other
+  rates use `mixChannelPitched` with linear interpolation and no division,
+  allocation, or function calls in the per-frame loop. Streams always play at
+  rate 1.0.
 - Fades run on the audio thread. `CMixEngine::fadeChannelTo()` ramps a
   channel's volume once per buffer, then does its end action (none, pause,
   stop). `CSound::fadeTo()` fades each voice to the target times its random
