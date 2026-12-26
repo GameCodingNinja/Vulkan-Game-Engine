@@ -6,9 +6,10 @@
 /gameTemplate/build/
 /gameTemplate/release/
 /gameTemplate/data/saves/
+/gameTemplate/data/settings/usersettings.json
 /gameTemplate/mingw/
 /gameTemplate/mingw-release/
-/gameTemplate/data/shaders/*.spv
+/gameTemplate/data/shaders/**/*.spv
 
 /scriptGameTemplate/Win32/
 /scriptGameTemplate/AS_DEBUG/
@@ -18,9 +19,10 @@
 /scriptGameTemplate/build/
 /scriptGameTemplate/release/
 /scriptGameTemplate/data/saves/
+/scriptGameTemplate/data/settings/usersettings.json
 /scriptGameTemplate/mingw/
 /scriptGameTemplate/mingw-release/
-/scriptGameTemplate/data/shaders/*.spv
+/scriptGameTemplate/data/shaders/**/*.spv
 
 /invaders/Win32/
 /invaders/AS_DEBUG/
@@ -30,6 +32,7 @@
 /invaders/build/
 /invaders/release/
 /invaders/data/saves/
+/invaders/data/settings/usersettings.json
 /invaders/mingw/
 /invaders/mingw-release/
 /invaders/data/shaders/**/*.spv

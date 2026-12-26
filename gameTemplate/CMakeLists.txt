@@ -14,6 +14,11 @@ cmake_minimum_required(VERSION 3.25)
 
 project(gametemplate)
 
+# Build the separate single-texture Vulkan device/renderer and Pi 5 shaders
+# instead of the desktop bindless renderer. Off by default so normal Linux
+# and Windows builds compile only the desktop files.
+option(VULKAN_PI5 "Build the Raspberry Pi 5 single-texture Vulkan device and shaders" OFF)
+
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # The version number.
@@ -52,6 +57,20 @@ include_directories(
     ../
     ../library )
 
+if(VULKAN_PI5)
+    # The Pi 5 specific Vulkan headers shadow the desktop device and renderer
+    # headers, so shared call sites stay unchanged. Generate the vulkan/
+    # include path in this build tree; the sources stay directly in
+    # library/vulkan/pi5.
+    set(PI5_INCLUDE_DIR ${CMAKE_CURRENT_BINARY_DIR}/pi5-include)
+    file(MAKE_DIRECTORY ${PI5_INCLUDE_DIR}/vulkan)
+    file(CREATE_LINK ${CMAKE_CURRENT_SOURCE_DIR}/../library/vulkan/pi5/vulkandevice.h
+        ${PI5_INCLUDE_DIR}/vulkan/vulkandevice.h SYMBOLIC)
+    file(CREATE_LINK ${CMAKE_CURRENT_SOURCE_DIR}/../library/vulkan/pi5/vulkanrender.h
+        ${PI5_INCLUDE_DIR}/vulkan/vulkanrender.h SYMBOLIC)
+    include_directories(BEFORE ${PI5_INCLUDE_DIR})
+endif()
+
 # AngelScript runtime, built by upstream's own CMake file. Set as a cache
 # variable because its option() call predates policy CMP0077.
 set(AS_DISABLE_INSTALL ON CACHE BOOL "Disable installation of AngelScript" FORCE)
@@ -86,10 +105,14 @@ add_subdirectory( ../box2d ${CMAKE_CURRENT_BINARY_DIR}/box2d )
 add_subdirectory( ../library ${CMAKE_CURRENT_BINARY_DIR}/library )
 add_subdirectory( source )
 
-# Compile each GLSL shader in data/shaders to SPIR-V beside it, as
-# name.stage.spv. A shader rebuilds when it or a file it includes changes:
-# glslc writes the includes to a depfile.
-set(SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/data/shaders)
+# Compile each GLSL shader in data/shaders (or data/shaders/pi5 for the Pi 5
+# build) to SPIR-V beside it, as name.stage.spv. A shader rebuilds when it or
+# a file it includes changes: glslc writes the includes to a depfile.
+if(VULKAN_PI5)
+    set(SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/data/shaders/pi5)
+else()
+    set(SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/data/shaders)
+endif()
 file(GLOB SHADER_SOURCES CONFIGURE_DEPENDS
     ${SHADER_DIR}/*.vert
     ${SHADER_DIR}/*.frag
