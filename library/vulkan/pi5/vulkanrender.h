@@ -275,6 +275,7 @@ private:
         VkImageView view = VK_NULL_HANDLE;
     };
     std::map<uint32_t, SCachedTextureSet> m_textureSetMap;
+    std::vector<uint32_t> m_textureKeyVec;
 
     VkPipeline m_pipeline2DAry[static_cast<int>(EBlendMode::COUNT)][STENCIL_MODE_COUNT];
     VkPipeline m_pipeline3DAry[static_cast<int>(EBlendMode::COUNT)];

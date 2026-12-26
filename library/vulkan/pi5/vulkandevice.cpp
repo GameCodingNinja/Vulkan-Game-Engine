@@ -60,8 +60,6 @@ CVulkanDevice::CVulkanDevice() :
     m_swapchainDirty(false),
     m_paceFrames(false),
     m_nextPresentTime{},
-    m_frameSyncLocked(false),
-    m_pWindow(nullptr),
     m_frameIndex(0),
     m_imageIndex(0)
 {
@@ -85,7 +83,6 @@ CVulkanDevice::~CVulkanDevice()
 void CVulkanDevice::create( IWindow & window, const CSize<int> & size )
 {
     m_size = size;
-    m_pWindow = &window;
 
     createInstance( window.GetVulkanSurfaceExtension() );
     m_surface = window.CreateVulkanSurface( m_instance );
@@ -189,7 +186,6 @@ void CVulkanDevice::destroy()
     }
 
     m_physicalDevice = VK_NULL_HANDLE;
-    m_pWindow = nullptr;
 }
 
 
@@ -486,8 +482,6 @@ void CVulkanDevice::createSwapchain()
 
     m_swapchainDirty = false;
     m_paceFrames = false;
-    m_frameSyncLocked = false;
-    m_nextPresentTime = {};
 
     if( (extent.width > 0) && (extent.height > 0) )
     {
@@ -1004,11 +998,6 @@ void CVulkanDevice::endFrame()
     presentInfo.pSwapchains = &m_swapchain;
     presentInfo.pImageIndices = &m_imageIndex;
 
-    // Request the compositor frame callback before vkQueuePresentKHR
-    // commits the surface, so the present itself carries the callback.
-    if( m_paceFrames && (m_pWindow != nullptr) )
-        m_pWindow->BeginFrameSync();
-
     VkResult presentResult;
     {
         std::lock_guard<std::mutex> lock( m_queueMutex );
@@ -1026,59 +1015,17 @@ void CVulkanDevice::endFrame()
     if( m_paceFrames && presentOk )
     {
         // V3DV's Wayland FIFO present blocks the CPU and misses refreshes,
-        // so VSync uses MAILBOX. Frame callbacks report each compositor
-        // refresh: start the next frame just after the callback so its
-        // present lands at the start of a refresh period with the whole
-        // interval available for GPU work. The steady-clock 60 fps cap
-        // below is the fallback until callbacks arrive or when they stop
-        // (for example while the surface is fully occluded).
+        // so VSync uses MAILBOX and caps frames to the 60 fps design rate
+        // here. After a stall, restart the schedule instead of bursting.
         const auto frameTime = std::chrono::nanoseconds( 1000000000ULL / 60ULL );
-        const auto syncMargin = std::chrono::milliseconds( 2 );
         const auto now = std::chrono::steady_clock::now();
 
-        std::chrono::steady_clock::time_point nextTime;
-        bool scheduleSet = false;
-
-        if( m_pWindow != nullptr )
-        {
-            std::chrono::steady_clock::time_point syncTime;
-            if( m_pWindow->TakeFrameSyncTime( syncTime ) )
-            {
-                nextTime = syncTime + frameTime + syncMargin;
-                while( nextTime <= now )
-                    nextTime += frameTime;
-
-                m_frameSyncLocked = true;
-                scheduleSet = true;
-            }
-            else if( m_frameSyncLocked )
-            {
-                // No new callback this frame: keep the phase-locked 60 fps
-                // schedule running rather than stalling the game loop.
-                nextTime = m_nextPresentTime + frameTime;
-                if( nextTime <= now )
-                    nextTime = now + frameTime;
-
-                scheduleSet = true;
-            }
-        }
-
-        if( !scheduleSet )
-        {
-            // No compositor callback yet: cap to 60 fps, restarting after a
-            // stall instead of bursting.
-            if( (m_nextPresentTime.time_since_epoch().count() == 0) || (now > (m_nextPresentTime + frameTime)) )
-                nextTime = now + frameTime;
-            else
-                nextTime = m_nextPresentTime + frameTime;
-        }
-
-        m_nextPresentTime = nextTime;
-
-        if( m_pWindow != nullptr )
-            m_pWindow->WaitFramePacing( m_nextPresentTime );
+        if( (m_nextPresentTime.time_since_epoch().count() == 0) || (now > (m_nextPresentTime + frameTime)) )
+            m_nextPresentTime = now + frameTime;
         else
-            std::this_thread::sleep_until( m_nextPresentTime );
+            m_nextPresentTime += frameTime;
+
+        std::this_thread::sleep_until( m_nextPresentTime );
     }
 
     m_frameIndex = (m_frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;

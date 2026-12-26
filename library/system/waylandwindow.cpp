@@ -23,13 +23,9 @@
 #include <vulkan/vulkan_wayland.h>
 
 // Standard lib dependencies
-#include <algorithm>
-#include <cerrno>
-#include <chrono>
 #include <cstring>
 #include <cstdlib>
 #include <poll.h>
-#include <thread>
 
 
 // Game lib dependencies
@@ -423,17 +419,6 @@ static const struct wl_seat_listener seatListener = {
 };
 
 
-// --- wl_callback ---
-static void FrameSyncDone(void* data, struct wl_callback* callback, uint32_t time)
-{
-    static_cast<CWaylandWindow*>(data)->OnFrameSyncDone(callback, time);
-}
-
-static const struct wl_callback_listener frameSyncListener = {
-    FrameSyncDone
-};
-
-
 // ======================================================================
 //  CWaylandWindow implementation
 // ======================================================================
@@ -487,11 +472,7 @@ CWaylandWindow::CWaylandWindow() :
     m_cursorHidden(false),
     m_wheelValue{0.f, 0.f},
     m_wheelDiscrete{0, 0},
-    m_wheelHasDiscrete{false, false},
-    m_pFrameQueue(nullptr),
-    m_pFrameCallbacks{},
-    m_hasFrameSyncTime(false),
-    m_lastFrameSyncTime{}
+    m_wheelHasDiscrete{false, false}
 {
 }
 
@@ -521,9 +502,6 @@ void CWaylandWindow::Create(int width, int height, const char* title)
     if( m_pDisplay == nullptr )
         throw NExcept::CCriticalException("Wayland Window Error!",
             "Failed to connect to Wayland display.");
-
-    // A dedicated queue keeps frame callbacks separate from input events.
-    m_pFrameQueue = wl_display_create_queue(m_pDisplay);
 
     // Get the registry and bind globals
     m_pRegistry = wl_display_get_registry(m_pDisplay);
@@ -615,23 +593,6 @@ void CWaylandWindow::Create(int width, int height, const char* title)
 //
 void CWaylandWindow::Destroy()
 {
-    for( auto & pCallback : m_pFrameCallbacks )
-    {
-        if( pCallback != nullptr )
-        {
-            wl_callback_destroy( pCallback );
-            pCallback = nullptr;
-        }
-    }
-
-    if( m_pFrameQueue != nullptr )
-    {
-        wl_event_queue_destroy( m_pFrameQueue );
-        m_pFrameQueue = nullptr;
-    }
-
-    m_hasFrameSyncTime = false;
-
     if( m_pConfinedPointer != nullptr )
     {
         zwp_confined_pointer_v1_destroy(m_pConfinedPointer);
@@ -1097,149 +1058,6 @@ void CWaylandWindow::GetDesktopSize(int & width, int & height)
 
 
 //
-//  DESC: Request a compositor frame callback for the frame about to be
-//        presented. Called before vkQueuePresentKHR commits the surface.
-//        Up to MAX_FRAME_CALLBACKS may be pending so a frame is still
-//        reported while one or two earlier frames are still in flight.
-//  RET: bool - true when a callback was requested
-//
-bool CWaylandWindow::BeginFrameSync()
-{
-    if( (m_pDisplay == nullptr) || (m_pSurface == nullptr) || (m_pFrameQueue == nullptr) )
-        return false;
-
-    int slot = -1;
-    for( int i = 0; i < MAX_FRAME_CALLBACKS; ++i )
-    {
-        if( m_pFrameCallbacks[i] == nullptr )
-        {
-            slot = i;
-            break;
-        }
-    }
-
-    if( slot < 0 )
-        return false;
-
-    struct wl_callback* pCallback = wl_surface_frame(m_pSurface);
-    if( pCallback == nullptr )
-        return false;
-
-    wl_proxy_set_queue( reinterpret_cast<struct wl_proxy *>(pCallback), m_pFrameQueue );
-    wl_callback_add_listener( pCallback, &frameSyncListener, this );
-    m_pFrameCallbacks[slot] = pCallback;
-
-    return true;
-}
-
-
-//
-//  DESC: Take the local time of the latest compositor frame callback that
-//        arrived since the previous call.
-//  PARAM: time - receives the callback's local steady time
-//  RET: bool - true when a new callback time was available
-//
-bool CWaylandWindow::TakeFrameSyncTime( std::chrono::steady_clock::time_point & time )
-{
-    if( !m_hasFrameSyncTime )
-        return false;
-
-    time = m_lastFrameSyncTime;
-    m_hasFrameSyncTime = false;
-    return true;
-}
-
-
-//
-//  DESC: Frame callback done. Records when the compositor signaled the
-//        frame and releases the callback object.
-//
-void CWaylandWindow::OnFrameSyncDone( struct wl_callback* callback, uint32_t /*time*/ )
-{
-    for( auto & pCallback : m_pFrameCallbacks )
-    {
-        if( pCallback == callback )
-        {
-            pCallback = nullptr;
-            break;
-        }
-    }
-
-    m_lastFrameSyncTime = std::chrono::steady_clock::now();
-    m_hasFrameSyncTime = true;
-
-    wl_callback_destroy( callback );
-}
-
-
-//
-//  DESC: Dispatch Wayland events while waiting for the next paced frame
-//        start. Reading events here timestamps frame callbacks when the
-//        compositor sends them, rather than when the next frame polls.
-//  PARAM: deadline - steady-clock time to wait until
-//
-void CWaylandWindow::WaitFramePacing( std::chrono::steady_clock::time_point deadline )
-{
-    if( m_pDisplay == nullptr )
-    {
-        std::this_thread::sleep_until( deadline );
-        return;
-    }
-
-    while( true )
-    {
-        wl_display_dispatch_pending( m_pDisplay );
-        if( m_pFrameQueue != nullptr )
-            wl_display_dispatch_queue_pending( m_pDisplay, m_pFrameQueue );
-
-        const auto now = std::chrono::steady_clock::now();
-        if( now >= deadline )
-            break;
-
-        if( (wl_display_flush(m_pDisplay) < 0) && (errno != EAGAIN) )
-            break;
-
-        const auto remaining = std::chrono::ceil<std::chrono::milliseconds>( deadline - now ).count();
-        if( remaining <= 0 )
-            break;
-
-        while( wl_display_prepare_read(m_pDisplay) != 0 )
-        {
-            wl_display_dispatch_pending( m_pDisplay );
-            if( m_pFrameQueue != nullptr )
-                wl_display_dispatch_queue_pending( m_pDisplay, m_pFrameQueue );
-
-            if( std::chrono::steady_clock::now() >= deadline )
-                return;
-        }
-
-        struct pollfd pfd;
-        pfd.fd = wl_display_get_fd( m_pDisplay );
-        pfd.events = POLLIN;
-        pfd.revents = 0;
-
-        const int pollResult = poll( &pfd, 1, static_cast<int>( remaining ) );
-        if( pollResult > 0 )
-        {
-            if( wl_display_read_events( m_pDisplay ) < 0 )
-                break;
-
-            wl_display_dispatch_pending( m_pDisplay );
-            if( m_pFrameQueue != nullptr )
-                wl_display_dispatch_queue_pending( m_pDisplay, m_pFrameQueue );
-        }
-        else
-        {
-            wl_display_cancel_read( m_pDisplay );
-            if( (pollResult < 0) && (errno == EINTR) )
-                continue;
-            break;
-        }
-    }
-}
-
-
-//
 //  DESC: Poll Wayland events and push to the event queue
 //
 void CWaylandWindow::PollEvents()
@@ -1252,8 +1070,6 @@ void CWaylandWindow::PollEvents()
 
     // Dispatch any pending events (non-blocking)
     wl_display_dispatch_pending(m_pDisplay);
-    if( m_pFrameQueue != nullptr )
-        wl_display_dispatch_queue_pending(m_pDisplay, m_pFrameQueue);
 
     // Read events if available (non-blocking via prepare/read/cancel)
     while( wl_display_prepare_read(m_pDisplay) != 0 )
@@ -1271,8 +1087,6 @@ void CWaylandWindow::PollEvents()
         wl_display_cancel_read(m_pDisplay);
 
     wl_display_dispatch_pending(m_pDisplay);
-    if( m_pFrameQueue != nullptr )
-        wl_display_dispatch_queue_pending(m_pDisplay, m_pFrameQueue);
 
 }
 

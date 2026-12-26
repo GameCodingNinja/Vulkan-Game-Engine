@@ -1355,18 +1355,21 @@ void CVulkanRender::prepareTextureSets()
 {
     VkDevice device = CVulkanDevice::Instance().getDevice();
 
-    // Collect the texture+filter keys the frame's draws use
-    std::map<uint32_t, bool> keyMap;
+    // Collect the sorted, unique texture+filter keys the frame's draws use
+    m_textureKeyVec.clear();
     for( const auto & draw : m_drawVec )
-        keyMap.emplace( draw.texIndex, true );
+        m_textureKeyVec.push_back( draw.texIndex );
 
-    if( keyMap.empty() )
+    if( m_textureKeyVec.empty() )
         return;
 
+    std::sort( m_textureKeyVec.begin(), m_textureKeyVec.end() );
+    m_textureKeyVec.erase( std::unique( m_textureKeyVec.begin(), m_textureKeyVec.end() ), m_textureKeyVec.end() );
+
     uint32_t newSetCount = 0;
-    for( const auto & keyEntry : keyMap )
+    for( uint32_t texIndex : m_textureKeyVec )
     {
-        if( m_textureSetMap.find( keyEntry.first ) == m_textureSetMap.end() )
+        if( m_textureSetMap.find( texIndex ) == m_textureSetMap.end() )
             ++newSetCount;
     }
 
@@ -1399,9 +1402,9 @@ void CVulkanRender::prepareTextureSets()
         m_texturePoolCapacity = capacity;
     }
 
-    for( const auto & keyEntry : keyMap )
+    bool gpuIdle = false;
+    for( uint32_t texIndex : m_textureKeyVec )
     {
-        const uint32_t texIndex = keyEntry.first;
         const uint32_t slotIndex = texIndex & ~LINEAR_FILTER_BIT;
         VkImageView view = VK_NULL_HANDLE;
 
@@ -1437,6 +1440,14 @@ void CVulkanRender::prepareTextureSets()
         }
         else
         {
+            // The other frame in flight may still use this set, and the pool
+            // doesn't allow updating a set in use, so wait for the GPU first
+            if( !gpuIdle )
+            {
+                CVulkanDevice::Instance().waitIdle();
+                gpuIdle = true;
+            }
+
             set = setIter->second.set;
             setIter->second.view = view;
         }

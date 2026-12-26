@@ -834,19 +834,14 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   rendering, synchronization2, and a presenting graphics queue; it prefers
   hardware over the CPU and requests no bindless features. Its renderer
   uses set 0 with one combined image sampler bound per draw, cached per
-  texture slot and filter across frames (rewritten only when a slot's view
-  changes; the cached sets are freed when a texture is deleted, and the
+  texture slot and filter across frames (rewritten after `waitIdle()` only when
+  a slot's view changes; the cached sets are freed when a texture is deleted, and the
   pool grows with `waitIdle` if needed), and 2D batches split on
   texture/filter changes. It has its own shader set under
   `../invaders/data/shaders/pi5/`. With VSync on, the Pi 5 device presents
-  a non-blocking MAILBOX swapchain because V3DV's Wayland FIFO present
-  blocks the CPU and drops every other refresh. It requests a Wayland
-  frame callback with each present and uses the callback's arrival time
-  to start the next frame just after the compositor's refresh, with a
-  steady-clock 60 fps schedule as the fallback until callbacks arrive or
-  when they stop (such as while the surface is occluded). The default
-  `IWindow` frame-pacing methods have no sync; `CWaylandWindow` supplies
-  the callback time and pumps Wayland events while waiting.
+  a non-blocking MAILBOX swapchain and caps `endFrame()` to 60 fps with a
+  steady-clock schedule, since V3DV's Wayland FIFO present blocks the CPU
+  and drops every other refresh.
 - The swapchain is `B8G8R8A8_UNORM`. `settings.cfg` `<backbuffer VSync>`
   picks the present mode as the reference engine does: FIFO when on;
   immediate, then FIFO relaxed, then FIFO when off.
