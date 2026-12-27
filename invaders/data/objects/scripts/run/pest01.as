@@ -98,8 +98,13 @@ void Pest01Ship_Die( CSprite &sprite, CSprite &projectileSprite )
             remaining++;
     }
 
-    DispatchEvent( NGameDefs::EGE_PEST_KILLED,
-        NGameDefs::PEST01_SHIP_HIT_VALUE + ((remaining == 0) ? NGameDefs::PEST01_SWARM_BONUS : 0) );
+    // The last member resets the Pest spawn timer, as killing a pest00 does.
+    // Other kills only score.
+    const int score = NGameDefs::PEST01_SHIP_HIT_VALUE + ((remaining == 0) ? NGameDefs::PEST01_SWARM_BONUS : 0);
+    if( remaining == 0 )
+        DispatchEvent( NGameDefs::EGE_PEST_KILLED, score );
+    else
+        DispatchEvent( NGameDefs::EGE_ENEMY_KILLED, score );
 
     RemoveAIHead( sprite );
 
