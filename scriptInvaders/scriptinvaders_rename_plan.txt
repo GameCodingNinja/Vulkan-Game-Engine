@@ -1,0 +1,16 @@
+Plan summary: rename the workspace from invaders to scriptInvaders.
+
+Settled decisions:
+- Folder invaders/ becomes scriptInvaders/.
+- Workspace file invaders.code-workspace becomes scriptInvaders.code-workspace.
+- CMake project, target, executable, and version variables use exact-case scriptInvaders.
+- Wine prefix path uses lowercase scriptinvaders: $HOME/.local/share/wineprefixes/scriptinvaders.
+- Historical plan documents stay unchanged.
+- Delete the stale generated build tree (scriptInvaders/build after the rename) and reconfigure fresh.
+- Game content, scripts, data, library code, and the JavaScript reference stay unchanged.
+
+Phase 1 (the only phase):
+Rename the folder and workspace file, update CMake project/target and VS Code run paths,
+update .gitignore folder and artifact names, update active docs (AGENTS.md, library/AGENTS.md),
+delete the stale build tree, reconfigure and build, run the Linux smoke test, and check for stale paths.
+Howard reviews and commits.

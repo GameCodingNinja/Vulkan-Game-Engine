@@ -1,10 +1,10 @@
-# To build a release version on Linux, from within the invaders folder
+# To build a release version on Linux, from within the scriptInvaders folder
 # mkdir release
 # cd release
 # cmake -DCMAKE_BUILD_TYPE=Release ..
 # make
 
-# To build a debug version on Linux, from within the invaders folder
+# To build a debug version on Linux, from within the scriptInvaders folder
 # mkdir build
 # cd build
 # cmake -DCMAKE_BUILD_TYPE=Debug ..
@@ -12,7 +12,7 @@
 
 cmake_minimum_required(VERSION 3.25)
 
-project(invaders)
+project(scriptInvaders)
 
 # Build the separate single-texture Vulkan device/renderer and Pi 5 shaders
 # instead of the desktop bindless renderer. Off by default so normal Linux
@@ -22,8 +22,8 @@ option(VULKAN_PI5 "Build the Raspberry Pi 5 single-texture Vulkan device and sha
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # The version number.
-set(invaders_VERSION_MAJOR 1)
-set(invaders_VERSION_MINOR 0)
+set(scriptInvaders_VERSION_MAJOR 1)
+set(scriptInvaders_VERSION_MINOR 0)
 
 if(MSVC)
     # MSVC doesn't advertise C++26 to CMake yet; use C++23 + /std:c++latest
@@ -132,4 +132,4 @@ foreach(SHADER ${SHADER_SOURCES})
     list(APPEND SHADER_BINARIES ${SHADER_SPV})
 endforeach()
 add_custom_target(shaders ALL DEPENDS ${SHADER_BINARIES})
-add_dependencies(invaders shaders)
+add_dependencies(scriptInvaders shaders)

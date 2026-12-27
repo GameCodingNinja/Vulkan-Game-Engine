@@ -18,7 +18,7 @@ project that uses it. Follow them before any other guidance.
 - **Plans:** a plan has phases, suggestions, and open questions. Write it to
   a Markdown (`.md`) file, with a summary in plain language in a `.txt`
   file. Put both in the root of the project folder (such as
-  `gameTemplate/`, `Invaders/`) unless another place is named. Do not place
+  `gameTemplate/`, `scriptInvaders/`) unless another place is named. Do not place
   `library/` or the root of the repo.
 - **Phases:** each phase ends with testing and Howard's code review. He
   commits the phase before work on the next one starts. A phase can't be
@@ -841,7 +841,7 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   a slot's view changes; the cached sets are freed when a texture is deleted, and the
   pool grows with `waitIdle` if needed), and 2D batches split on
   texture/filter changes. It has its own shader set under
-  `../invaders/data/shaders/pi5/`. With VSync on, the Pi 5 device presents
+  `../scriptInvaders/data/shaders/pi5/`. With VSync on, the Pi 5 device presents
   a non-blocking MAILBOX swapchain and caps `endFrame()` to 60 fps with a
   steady-clock schedule, since V3DV's Wayland FIFO present blocks the CPU
   and drops every other refresh.

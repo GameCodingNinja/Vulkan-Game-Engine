@@ -131,10 +131,10 @@
             "options": {
                 "cwd": "${workspaceRoot}"
             },
-            "command": "${workspaceRoot}/build/source/invaders",
+            "command": "${workspaceRoot}/build/source/scriptInvaders",
             "problemMatcher": [],
             "windows": {
-                "command": ".\\build\\source\\Debug\\invaders.exe"
+                "command": ".\\build\\source\\Debug\\scriptInvaders.exe"
             }
         },
         {
@@ -143,10 +143,10 @@
             "options": {
                 "cwd": "${workspaceRoot}"
             },
-            "command": "${workspaceRoot}/release/source/invaders",
+            "command": "${workspaceRoot}/release/source/scriptInvaders",
             "problemMatcher": [],
             "windows": {
-                "command": ".\\release\\source\\Release\\invaders.exe"
+                "command": ".\\release\\source\\Release\\scriptInvaders.exe"
             }
         },
         {
@@ -191,11 +191,11 @@
             "options": {
                 "cwd": "${workspaceRoot}",
                 "env": {
-                    "WINEPREFIX": "${env:HOME}/.local/share/wineprefixes/invaders",
+                    "WINEPREFIX": "${env:HOME}/.local/share/wineprefixes/scriptinvaders",
                     "WINEPATH": "Z:\\usr\\x86_64-w64-mingw32\\bin"
                 }
             },
-            "command": "\"$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine\" mingw/source/invaders.exe",
+            "command": "\"$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine\" mingw/source/scriptInvaders.exe",
             "problemMatcher": []
         },
         {
@@ -204,11 +204,11 @@
             "options": {
                 "cwd": "${workspaceRoot}",
                 "env": {
-                    "WINEPREFIX": "${env:HOME}/.local/share/wineprefixes/invaders",
+                    "WINEPREFIX": "${env:HOME}/.local/share/wineprefixes/scriptinvaders",
                     "WINEPATH": "Z:\\usr\\x86_64-w64-mingw32\\bin"
                 }
             },
-            "command": "\"$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine\" mingw-release/source/invaders.exe",
+            "command": "\"$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine\" mingw-release/source/scriptInvaders.exe",
             "problemMatcher": []
         },
         {

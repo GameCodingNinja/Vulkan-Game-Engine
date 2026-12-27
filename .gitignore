@@ -24,15 +24,15 @@
 /scriptGameTemplate/mingw-release/
 /scriptGameTemplate/data/shaders/**/*.spv
 
-/invaders/Win32/
-/invaders/AS_DEBUG/
-/invaders/.vs/
-/invaders/invaders.sdf
-/invaders/invaders.VC.opendb
-/invaders/build/
-/invaders/release/
-/invaders/data/saves/
-/invaders/data/settings/usersettings.json
-/invaders/mingw/
-/invaders/mingw-release/
-/invaders/data/shaders/**/*.spv
+/scriptInvaders/Win32/
+/scriptInvaders/AS_DEBUG/
+/scriptInvaders/.vs/
+/scriptInvaders/scriptInvaders.sdf
+/scriptInvaders/scriptInvaders.VC.opendb
+/scriptInvaders/build/
+/scriptInvaders/release/
+/scriptInvaders/data/saves/
+/scriptInvaders/data/settings/usersettings.json
+/scriptInvaders/mingw/
+/scriptInvaders/mingw-release/
+/scriptInvaders/data/shaders/**/*.spv

@@ -2,12 +2,12 @@
 # Add the game level executable files
 if(WIN32)
     add_executable(
-        invaders WIN32
+        scriptInvaders WIN32
         game/game.cpp
         game/main.cpp )
 else()
     add_executable(
-        invaders
+        scriptInvaders
         game/game.cpp
         game/main.cpp )
 endif()
@@ -15,7 +15,7 @@ endif()
 # List all the libraries to link against
 if(WIN32)
     target_link_libraries(
-        invaders
+        scriptInvaders
         library
         user32
         gdi32
@@ -25,7 +25,7 @@ if(WIN32)
         avrt )
 else()
     target_link_libraries(
-        invaders
+        scriptInvaders
         library
         ${X11_LIBRARIES}
         ${WAYLAND_CLIENT_LIBRARIES}
@@ -33,4 +33,4 @@ else()
         ${ALSA_LIBRARIES} )
 endif()
 
-install(TARGETS invaders DESTINATION ${CMAKE_BINARY_DIR})
+install(TARGETS scriptInvaders DESTINATION ${CMAKE_BINARY_DIR})

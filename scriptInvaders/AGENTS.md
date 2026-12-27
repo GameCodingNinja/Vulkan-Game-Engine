@@ -1,4 +1,4 @@
-# Vulkan Game Engine - Invaders
+# Vulkan Game Engine - Script Invaders
 
 **Before doing anything, read and follow `../library/AGENTS.md`.**
 
@@ -177,14 +177,14 @@ same repository. Data and script groups for the level are named `(run)`.
 - Windows smoke test on Linux: cross-build with MinGW-w64 through
   `mingw-w64.cmake`, which makes the `vulkan-1` import library and
   copies the system Vulkan headers, then run the `.exe` under Steam's
-  Proton, whose Wine passes Vulkan to the host driver. From `invaders/`:
+  Proton, whose Wine passes Vulkan to the host driver. From `scriptInvaders/`:
 
   ```bash
   cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug
   cmake --build mingw
-  WINEPREFIX=$HOME/.local/share/wineprefixes/invaders WINEPATH='Z:\usr\x86_64-w64-mingw32\bin' \
+  WINEPREFIX=$HOME/.local/share/wineprefixes/scriptinvaders WINEPATH='Z:\usr\x86_64-w64-mingw32\bin' \
       "$HOME/.steam/steam/steamapps/common/Proton - Experimental/files/bin/wine" \
-      mingw/source/invaders.exe
+      mingw/source/scriptInvaders.exe
   ```
 
   `WINEPATH` finds MinGW's runtime DLLs. Wine isn't Windows: Howard still
