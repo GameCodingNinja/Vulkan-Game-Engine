@@ -1,0 +1,54 @@
+Plan summary: bring the Vulkan Invaders run-state gameplay logic in
+invaders/data/objects/scripts/runstate.as in line with the JavaScript
+reference state/level1state.js for all shared desktop gameplay rules.
+
+The 13 logic inconsistencies, each handled as its own phase:
+1. Camera soft brake and ship edge bounds (no soft-limit brake, missing
+   PLAYER_SCREEN_EDGE clamp, old 0.25s vertical edge stop).
+2. Boost/shield state and unlimited boost (missing unlimited bypass and
+   boss-brake release guard, bars not hiding at full, unlimited boost bar
+   never hiding).
+3. Wreck maximum-count timer only advancing one frame per wreck spawn.
+4. Pest01 kills incorrectly resetting the shared Pest spawn timer.
+5. Enemy spawn scheduling/order (move spawn pass before movement/wrap, use
+   JS wreck/mini-boss/health if/else chain, keep deferred Spawn calls).
+6. Every level-up resetting the wreck spawn timer instead of only at
+   levels 5/10/20/40 when the interval changes.
+7. Health spawn timer rerolling its interval on pickup/shot instead of
+   keeping the initial per-run random interval.
+8. Battle-time selection skipping the inactive train strategy, so trains
+   spawned after restart use the wrong frame.
+9. Clouds being re-randomized on restart instead of persisting.
+10. Missing menu/focus/game-over input reset (fire/shield/shield drop) and
+    missing duplicate restart-pick guard.
+11. Extra buildingsback/buildingsfront wrap-pass renders not in JS.
+12. Split wreck/building-save score events changing level-up timing vs one
+    combined score update.
+13. Menus freezing slow-heal and ram cooldown/clock timers instead of
+    keeping JS wall-clock time.
+
+Each phase has its own detailed change instructions, focused play tests,
+docs note update, and Howard's review/commit step. See the companion Markdown
+plan (runstate_parity_plan.md) for standalone context, file paths, build/test
+commands, engine notes, and exact per-phase checks.
+
+Out of scope (existing port decisions): rewarded ads/ad game-over tree,
+mobile touch controls, GOD_MODE, platform score/gameplay lifecycle hooks, and
+the JS cursor call handled by the engine menu manager.
+
+Phases:
+1. Camera soft brake and ship edge bounds.
+2. Boost/shield state and unlimited boost.
+3. Wreck maximum-count timer.
+4. Pest spawn timer resets.
+5. Enemy spawn scheduling and order.
+6. Level-up wreck spawn timer reset.
+7. Health spawn timer interval.
+8. Battle-time train frame.
+9. Clouds across restart.
+10. Menu/focus/game-over input reset and restart-picked guard.
+11. Wrap-pass render list.
+12. Wreck/building-save score grouping.
+13. Pause timing for slow-heal and ram timers.
+
+Open questions: none.

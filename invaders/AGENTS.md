@@ -97,7 +97,11 @@ same repository. Data and script groups for the level are named `(run)`.
     and restarts from it through `Run_RestartFade`: fade out, the `(run)`
     AI cleanup through `scriptCleanupCallback`, the five level strategies
     deleted and reloaded (`-reload-`), rewards and battle time applied,
-    then the game start menu. The developer-only `device.cursor` settings from
+    then the game start menu. The camera easing brakes as it nears 400 px
+    from the screen center, like the JavaScript game, so the ship stops
+    without overshoot, and the ship stays 90 px from the screen sides (60 px
+    while the boss screen is locked). The vertical edge stop resets the Y
+    easing at once. The developer-only `device.cursor` settings from
     `data/settings/settings.json` are applied by `MenuMgr.update()`: the engine
     hides the cursor during gameplay when `hideDuringGamePlay` is true, keeps
     it hidden in menus while the last input device is a gamepad, and locks it

@@ -66,7 +66,7 @@
                 <fade to="0" duration="2000" end="stop"/>
             </sound>
             <sound channel="music" restoreTo="before_boss" loop="true">
-                <fade to="default" duration="2000" end="stop"/>
+                <fade to="default" duration="2000"/>
             </sound>
         </playList>
     </playlistSet>

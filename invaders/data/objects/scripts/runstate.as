@@ -13,7 +13,11 @@ const int MOVE_UP = 2;
 const int MOVE_DOWN = 3;
 
 const float CAMERA_EASING_SPEED = 10;
-const float CAMERA_EASING_DIVISOR = 4;
+// Camera easing brake, as the JavaScript game: px from the screen center
+const float CAMERA_EASING_SOFT_LIMIT = 400;
+const float CAMERA_EASING_BRAKE_DIST = 120;
+const float CAMERA_EASING_BRAKE_ACCEL = (CAMERA_EASING_SPEED * CAMERA_EASING_SPEED) / (2 * CAMERA_EASING_BRAKE_DIST);
+const float PLAYER_SCREEN_EDGE = 90;
 
 // The game's collision signal callback needs the state
 CRunState @gRunState = null;
@@ -818,7 +822,8 @@ final class CRunState : iGameState
         mBoostSpeed = 0;
         mBoostButtonDown = false;
 
-        if( mLastMoveAction == EAP_DOWN )
+        // During the boss slow-down the brake owns the ship's easing
+        if( (mLastMoveAction == EAP_DOWN) && !mBossBrake )
             EaseToCruiseSpeed();
     }
 
@@ -936,6 +941,23 @@ final class CRunState : iGameState
 
         float easingVal = (mEasingX.getValue() + mCameraEasingX.getValue()) * HighResTimer.getTimeScale();
 
+        // Smooth edge brake: the camera easing slides the ship on the screen,
+        // so cap its move to a braking curve near the soft limit. The easing
+        // itself is left alone.
+        const float camEase = mCameraEasingX.getValue();
+        if( camEase != 0 )
+        {
+            const float shipScreenX = mShipSprite.getPos().x + CameraMgr.get( "levelCamera" ).getPos().x;
+            const float distLeft = (camEase > 0) ? (CAMERA_EASING_SOFT_LIMIT + shipScreenX) : (CAMERA_EASING_SOFT_LIMIT - shipScreenX);
+            const float absEase = abs( camEase );
+
+            if( distLeft < (absEase * absEase) / (2 * CAMERA_EASING_BRAKE_ACCEL) )
+            {
+                const float brakeEase = sqrt( 2 * CAMERA_EASING_BRAKE_ACCEL * ((distLeft > 0) ? distLeft : 0) );
+                easingVal += (((camEase > 0) ? brakeEase : -brakeEase) - camEase) * HighResTimer.getTimeScale();
+            }
+        }
+
         // Boost bar: drain while boosting, recharge while the button is up.
         // Stop at full, as the JavaScript game's EAP_IDLE press state does.
         if( !mUnlimitedBoost && (mBoostSpeed == NGameDefs::PLAYER_SHIP_BOOST_SPEED) && !IsBarMin( mBoostBar ) )
@@ -1032,39 +1054,18 @@ final class CRunState : iGameState
             ((mMoveDirY == MOVE_DOWN) && (shipPos.y < -(halfSize.h * 0.92))) )
         {
             mMoveDirY = MOVE_NULL;
-            mEasingY.init( 0, 0, 0.25, NEasing::linear );
-        }
-
-        // At the screen's edge, the camera easing stops (it positions the
-        // ship at the end of the screen facing inwards)
-        if( mMoveDirX > MOVE_NULL )
-        {
-            const float dir = (-levelCamera.getTransPos().x - shipPos.x) * ((mMoveDirX == MOVE_LEFT) ? -1 : 1);
-
-            if( dir > (halfSize.w - NGameDefs::CAMERA_EASING_OFFSET) )
-            {
-                mMoveDirX = MOVE_NULL;
-
-                // The JavaScript engine divides by zero here and gets Infinity
-                const float camEase = abs( mCameraEasingX.getValue() );
-                const float time = (camEase > 0.0001) ? (CAMERA_EASING_DIVISOR / camEase) : 99999;
-
-                if( (time < CAMERA_EASING_DIVISOR) && (dir < NGameDefs::CAMERA_EASING_OFFSET) )
-                    mCameraEasingX.init( mCameraEasingX.getValue(), 0, time, NEasing::linear );
-                else
-                    mCameraEasingX.init( mCameraEasingX.getValue(), 0, 0.25, NEasing::linear );
-            }
+            mEasingY.init( 0, 0, 0, NEasing::linear, 0, 0, true );
         }
 
         // Move the ship
         const float timeScale = HighResTimer.getTimeScale();
         mShipSprite.incPos( mEasingX.getValue() * timeScale, mEasingY.getValue() * timeScale );
 
-        // Screen locked for the boss: keep the ship on the screen
-        if( mBossScreenLock )
+        // Keep the ship on the screen, in X. Tighter while the boss screen is
+        // locked, so the fight keeps the ship in view
         {
             const float shipScreenX = mShipSprite.getPos().x + levelCamera.getPos().x;
-            const float shipLimitX = halfSize.w - NGameDefs::BOSS00_SCREEN_LOCK_EDGE;
+            const float shipLimitX = halfSize.w - (mBossScreenLock ? float(NGameDefs::BOSS00_SCREEN_LOCK_EDGE) : PLAYER_SCREEN_EDGE);
 
             if( shipScreenX > shipLimitX )
                 mShipSprite.incPos( shipLimitX - shipScreenX );
