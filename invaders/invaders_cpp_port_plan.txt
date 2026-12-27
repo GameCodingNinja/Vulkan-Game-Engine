@@ -1,0 +1,91 @@
+This plan ports the JavaScript Invaders game into the C++ invaders workspace.
+The game loop and states (Game, StartUpState, RunState, game/state defines)
+become C++ with exact JavaScript camelCase method/member names, like
+SDL3-Vulkan-Game-Engine/gameTemplate. Menu, sprite/entity, utility and fade
+scripts become AngelScript under data/scripts; AI behavior-tree logic
+(aidata.js and all *aiscripts.js) is coded in C++, using the library AI
+manager and C++ behavior classes while keeping the .ai XML trees as data.
+All converted data comes from ../scriptInvaders/data exclusively: assets,
+XML/object/strategy data, .ai trees, menus/controls, shaders, settings,
+sounds/music lists, script data keys and desktop script support. Do not
+reconcile this data with the JavaScript browser game. scriptInvaders and this
+workspace are desktop apps, so desktop differences from the browser JS
+(Exit Game button and confirmation flow, DeathBurst_animation,
+Pest00Ship_Hit/Pest01Ship_Hit, level_* names and "Level N" text, level_up,
+levelCamera, -reload-, desktop settings controls/layouts and converted XML
+conventions) are intentional and kept. JavaScript remains the source for game
+behavior, code order, logic, functions and C++/AS naming (no scriptInvaders
+code renames); data lookups/keys follow the scriptInvaders desktop data.
+Desktop only, no touch/mobile or portal/ad code, and the normal non-ad game
+over menu with rewards and battle time is kept. Startup matches JavaScript
+timing: 500 ms ScreenFade and MIN_LOAD_TIME 1500 ms wait. Any remaining engine
+logic difference will be raised before changing it.
+
+Unused assets already deleted from this workspace only before changes:
+52 files not referenced/loaded by the current workspace (4 unused menu
+controls, 2 physics example files, 4 3D/run3d files, 3D cube texture, one
+unreferenced sound, and 20 unlisted font pairs). Files still used by the
+current data (e.g. fonts in font.json, title background, button_list.ctrl,
+shaders, settings) were kept. Other workspaces, invaders/js empty folders and
+prompt.txt were left untouched.
+
+Phases:
+1. Engine bridge: C++ AI behavior registration/loading in the library AI
+   manager plus tests; typed node user data on CNode (type-erased unique_ptr
+   behind setUserData(unique_ptr<T>) / getUserData<T>(), null in constructor,
+   freed automatically in destructor) for game C++ structs attached by the
+   level (no property map/lookups, narrow game script helpers for the few
+   shared script operations); C++ script prepare with sprite arguments;
+   design-space radar viewport helper; JavaScript-style Timer.
+2. Data import exclusively from ../scriptInvaders/data; C++ host (CGame),
+   state interface, startup load thread, JS-timed ScreenFade/startup waits,
+   state/game events and constants, shared AngelScript utilities.
+3. Menus: scriptInvaders desktop menu data/scripts exclusively, desktop
+   settings and save file, key bindings, confirmation, game start and non-ad
+   game over menu with reward/battle-time selections and Exit Game flow, menu
+   events and pause/focus handling.
+4. Run state world shell: strategies, cameras, parallax backgrounds,
+   buildings, clouds, train, HUD, radar strip, wrap render passes, menus
+   wired, and helper scripts (explosion, building die, health character,
+   enemy collision check).
+5. Player ship: input, movement, boost, shield, camera easing/brake and edge
+   bounds, player shots and scripts, collision callback player branches,
+   HUD/score/level progress, rewards/battle time applied on restart, game
+   over trigger and restart flow.
+6. Core enemies: C++ AI data/head/registration/loading/cleanup and wreck00
+   AI in C++; wreck00/health/shot scripts in AngelScript; enemy shots, health
+   character spawn/pickup, spawn timers, scoring/levels, building destruction
+   and game over, music rotation and sounds.
+7. Mini-bosses 00 and 01: AI in C++; hit/die/mine scripts in AngelScript with
+   mines, death bursts, spawn rotation, collision branches, sounds and
+   cleanup.
+8. Pests 00 and 01: pest00 AI and swarm group AI in C++; pest00/pest01 shot
+   and hit/die scripts in AngelScript using scriptInvaders desktop data;
+   shared Pest spawn timer, collision/damage rules and cleanup.
+9. Boss 00: boss AI in C++; hit/die/missile scripts in AngelScript with
+   beam/health/hit bars, death bursts, boss music playlists, spawn after both
+   mini-bosses, screen lock/brake, collision branches, game over/restart.
+10. Parity audit: JS behavior/constants/logic against JS; data/menus/sounds/
+    .ai trees against scriptInvaders desktop source; cleanup of approved
+    unused files, documentation, and full Linux (and optional MinGW/Proton)
+    play testing from startup through boss, game over, settings, restart and
+    quit.
+
+Each phase ends with a build, focused testing, documentation notes folded into
+that phase, and Howard's code review before he commits and the next phase
+starts.
+
+No open questions remain. Resolved answers:
+- Unused assets (OQ1): delete only in this workspace and before changes.
+- Naming (OQ2): keep exact JavaScript camelCase names in C++/scripts.
+- Shared runtime fields (OQ3): typed CNode user data using a type-erased
+  unique_ptr, owned and freed automatically by the node; C++ game structs are
+  accessed directly, with narrow script helpers for the few shared operations.
+- AI (OQ4): code AI in C++ with AngelScript where it applies; keep .ai XML
+  trees as data loaded by the library AI manager.
+- Startup timing (OQ5): 500 ms ScreenFade and MIN_LOAD_TIME 1500 ms wait.
+- Desktop data source (OQ6): use ../scriptInvaders/data exclusively; keep its
+  desktop menus, Exit Game, DeathBurst_animation, pest hit keys, level data,
+  settings controls and converted XML conventions; do not reconcile to
+  browser JS data.
+- Other logic differences (OQ7): ask before changing any behavior.
