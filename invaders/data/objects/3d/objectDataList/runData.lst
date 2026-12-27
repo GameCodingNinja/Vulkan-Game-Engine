@@ -1,0 +1,34 @@
+<objectDataList3D>
+
+  <!-- DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT -->
+  <default  name="">
+    <visual>
+      <texture file=""/>
+      <mesh genType="quad">
+        <quad uv.x1="0" uv.y1="0" uv.x2="1" uv.y2="1"/>
+        <mesh file=""/>
+      </mesh>
+      <color r="1" g="1" b="1" a="1"/>
+      <shader name="default"/>
+    </visual>
+    <scale x="1" y="1" z="1"/>
+    <size width="0" height="0"/>
+  </default>
+  <!-- DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT -->
+  
+  <objectList>
+
+    <object name="cube">
+      <visual>
+        <texture file="data/textures/3d/cube.png"/>
+        <mesh genType="mesh">
+          <mesh file="data/objects/3d/mesh/cube.obj"/>
+          <shader name="default"/>
+        </mesh>
+      </visual>
+    </object>
+
+  </objectList>
+
+</objectDataList3D>
+

@@ -486,6 +486,20 @@ final class CRunState : iGameState
     }
 
     //
+    //  DESC: Change the music every 5 minutes (not during the boss battle)
+    //
+    void HandleMusicChange()
+    {
+        mMusicTimer -= HighResTimer.getElapsedTime();
+        if( (mMusicTimer <= 0) && !mBossBattleActive )
+        {
+            mMusicTimer = 300000;
+            mMusicCounter = (mMusicCounter + 1) % int(mMusicAry.length());
+            SoundMgr.playOnChannel( "music", SoundMgr.getSound( "(music)", GetRotationMusic() ), 500, NDefs::ESND_FADE_STOP );
+        }
+    }
+
+    //
     //  DESC: Is a progress bar at its min or max
     //
     bool IsBarMin( uiControl @bar )
@@ -864,6 +878,10 @@ final class CRunState : iGameState
 
         if( !menuActive )
         {
+            // Spawn enemies before the player and cameras move, as the
+            // JavaScript game's update() does
+            HandleEnemySpawn();
+
             const float easingVal = UpdatePlayer();
 
             StrategyMgr.update();
@@ -879,23 +897,7 @@ final class CRunState : iGameState
             mRamClock += HighResTimer.getElapsedTime();
             mBossRamTimer -= HighResTimer.getElapsedTime();
 
-            // The health character spawns from level 3. Like the JavaScript
-            // game's timer, it stays expired until a spawn succeeds.
-            if( mHealthSpawnTimerEnabled )
-            {
-                mHealthSpawnTimer -= HighResTimer.getElapsedTime();
-                if( mHealthSpawnTimer <= 0 )
-                    Spawn( "Run_TrySpawnHealthCharacter", "(run)" );
-            }
-
-            // Change the music every 5 minutes (not during the boss battle)
-            mMusicTimer -= HighResTimer.getElapsedTime();
-            if( (mMusicTimer <= 0) && !mBossBattleActive )
-            {
-                mMusicTimer = 300000;
-                mMusicCounter = (mMusicCounter + 1) % int(mMusicAry.length());
-                SoundMgr.playOnChannel( "music", SoundMgr.getSound( "(music)", GetRotationMusic() ), 500, NDefs::ESND_FADE_STOP );
-            }
+            HandleMusicChange();
 
             // Rapid Fire: keep firing while the button is held
             if( mRapidFire && mShootHeld && mShipSprite.isCollisionEnabled() )
@@ -1099,25 +1101,28 @@ final class CRunState : iGameState
         // The radar strip follows the level camera, at RADAR_SCALE
         HandleRadar( easingVal );
 
-        // Spawn the wreck00 enemies, above the view: the AI moves them in
-        // its first update, after this frame's transform, so the collision
-        // check must not see them at 0,0 (the JavaScript game does the same)
-        // Mini-bosses, one at a time (enabled from level 3)
-        if( mMiniBossSpawnTimerEnabled )
-        {
-            mMiniBossSpawnTimer -= elapsed;
-            if( mMiniBossSpawnTimer <= 0 )
-                SpawnMiniBoss();
-        }
+        return easingVal;
+    }
 
-        // Pests, one at a time (enabled from level 2). The swarm's spawn timer
-        // starts over when it's gone.
+    //
+    //  DESC: Run the enemy spawn timers, as the JavaScript game's
+    //        handleEnemySpawn() does: the swarm-gone Pest timer reset and
+    //        Pest spawn timer, then one of wreck00, mini-boss, or health
+    //        character. Called near the top of each gameplay frame, before the
+    //        player and cameras move.
+    //
+    void HandleEnemySpawn()
+    {
+        const float elapsed = HighResTimer.getElapsedTime();
+
+        // The swarm is gone (all killed): the Pest spawn timer starts over
         if( mSwarmActive && (CountPest01() == 0) )
         {
             mSwarmActive = false;
             mPestSpawnTimer = RandomArbitrary( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX );
         }
 
+        // Pests, one at a time (enabled from level 2)
         if( mPestSpawnTimerEnabled )
         {
             mPestSpawnTimer -= elapsed;
@@ -1160,8 +1165,18 @@ final class CRunState : iGameState
             }
         }
 
+        // The spawn timers count down every frame, as the JavaScript game's
+        // Timer objects keep wall time while they aren't checked
         mWreck00SpawnTimer -= elapsed;
         mWreck00MaxTimer -= elapsed;
+        if( mMiniBossSpawnTimerEnabled )
+            mMiniBossSpawnTimer -= elapsed;
+        if( mHealthSpawnTimerEnabled )
+            mHealthSpawnTimer -= elapsed;
+
+        // Spawn the wreck00 enemies, above the view: the AI moves them in
+        // its first update, after this frame's transform, so the collision
+        // check must not see them at 0,0 (the JavaScript game does the same)
         if( mWreck00SpawnTimer <= 0 )
         {
             mWreck00SpawnTimer = mWreck00SpawnInterval;
@@ -1185,8 +1200,18 @@ final class CRunState : iGameState
                     mWreck00Max++;
             }
         }
-
-        return easingVal;
+        // Mini-bosses, one at a time (enabled from level 3). The timer is
+        // disabled until its death resets it.
+        else if( mMiniBossSpawnTimerEnabled && (mMiniBossSpawnTimer <= 0) )
+        {
+            SpawnMiniBoss();
+        }
+        // The health character spawns from level 3. Like the JavaScript
+        // game's timer, it stays expired until a spawn succeeds.
+        else if( mHealthSpawnTimerEnabled && (mHealthSpawnTimer <= 0) )
+        {
+            Spawn( "Run_TrySpawnHealthCharacter", "(run)" );
+        }
     }
 
     //

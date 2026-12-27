@@ -85,11 +85,16 @@ same repository. Data and script groups for the level are named `(run)`.
     player ship, the HUD, the radar cameras, and the collision signal, and
     spawns `Run_RegisterAndLoadAI` (the `(run)` group registers the AI
     scripts and loads the enemy trees on the main thread). Each frame it
-    updates the menus, and while no menu is active the strategies (the
-    manager's, then the player, enemy, enemy shot, and HUD ones), the
-    player's easing, cameras, boost, shield, and fire tail, the clouds,
-    the train, the boss screen lock, and the enemy, mini-boss, pest, and
-    health character spawn timers. It transforms strategies then menus, and draws the world, the
+    updates the menus, and while no menu is active it calls
+    `HandleEnemySpawn()` before the player and cameras move, as the
+    JavaScript game's `handleEnemySpawn()` does: the swarm-gone Pest timer
+    reset and Pest spawn timer, then one of wreck00, mini-boss, or health
+    character. Health character and pest01 swarm creation go through
+    `Spawn` into the `(run)` group, so they start the next frame. It also
+    updates the strategies (the manager's, then the player, enemy, enemy
+    shot, and HUD ones), the player's easing, cameras, boost, shield, and
+    fire tail, the clouds, the train, the boss screen lock, and the ram and
+    boss ram timers. It transforms strategies then menus, and draws the world, the
     wrap-around passes (enemies included in a wider band), the player, the
     radar strip (design-space top of the screen), the upper HUD, then the
     menus. It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`, opens

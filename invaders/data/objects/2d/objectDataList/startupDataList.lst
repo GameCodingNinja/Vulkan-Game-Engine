@@ -1,0 +1,52 @@
+<objectDataList2D>
+
+    <!-- DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT -->
+    <default  name="">
+      <visual>
+        <texture file="" filter="linear"/> <!-- or "nearest" -->
+        <mesh genType="quad">
+          <quad uv.x1="0" uv.y1="0" uv.x2="1" uv.y2="1"/>
+          <scaledFrame thicknessWidth="" thicknessHeight="" centerQuad=""/>
+        </mesh>
+        <color r="1" g="1" b="1" a="1"/>
+        <shader name="default"/>
+      </visual>
+      <scale x="1" y="1" z="1"/>
+      <size width="0" height="0"/>
+    </default>
+    <!-- DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT -->
+  
+    <objectList>
+
+        <object name="logo">
+          <visual>
+            <texture file="data/textures/startup/logo-720.png"/>
+            <shader name="alphaBlend"/>
+          </visual>
+        </object>
+        
+        <!-- Loading bar frame and fill -->
+        <object name="progress_frame">
+            <visual>
+                <texture file="data/textures/startup/16x16_2_pixel_frame.png"/>
+                <mesh genType="scaled_frame">
+                    <scaledFrame thicknessWidth="5" thicknessHeight="5" centerQuad="false"/>
+                </mesh>
+                <color r="48" g="97" b="153" a="1"/>
+                <shader name="tintAlphaBlend"/>
+            </visual>
+            <size width="800" height="14"/>
+        </object>
+        
+        <object name="progress_solid">
+            <visual>
+                <shader name="solidAlphaBlend"/>
+                <color r="25" g="54" b="84" a="0.8"/>
+            </visual>
+            <size width="794" height="8"/>
+        </object>
+
+    </objectList>
+
+</objectDataList2D>
+

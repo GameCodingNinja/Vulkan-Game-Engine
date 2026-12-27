@@ -1,0 +1,13 @@
+<strategy defaultGroup="(3d)">
+
+    <node name="cube">
+        <sprite objectName="cube">
+            <position x="0" y="0" z="-6"/>
+            <scale x="0.8" y="0.8" z="0.8"/>
+            <scriptList>
+                <script spin="Cube_Spin" group="(run)" prepareOnInit="true"/>
+            </scriptList>
+        </sprite>
+    </node>
+
+</strategy>

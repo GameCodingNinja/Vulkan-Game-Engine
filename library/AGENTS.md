@@ -17,34 +17,32 @@ project that uses it. Follow them before any other guidance.
   on your own.
 - **Plans:** a plan has phases, suggestions, and open questions. Write it to
   a Markdown (`.md`) file, with a summary in plain language in a `.txt`
-  file. Put both in the root of the project folder (such as
-  `gameTemplate/`, `scriptInvaders/`) unless another place is named. Do not place
-  `library/` or the root of the repo.
+  file. Put both in the root of the workspace unless another place is named. 
+  Do not place in `library/` or the root of the repo.
 - **Phases:** each phase ends with testing and Howard's code review. He
   commits the phase before work on the next one starts. A phase can't be
   only doc updates; fold doc work into the phase whose changes it
   describes.
 
-## Project Overview
-This directory is the shared C++26 engine library for the game template in
-`../gameTemplate/`. It renders with Vulkan 1.3 and no other graphics API. The
-move from the software rasterizer, which this engine started with, brought
-2D and 3D to the GPU (see Vulkan below).
+## Workspace Overview
+This directory is the shared C++26 engine library for the other workspaces.
+It renders with Vulkan 1.3 and no other graphics API.
 
-Every rule in this file also applies to any project that uses this library,
-including work done only in that project's own files.
+Every rule in this file also applies to any workspace that uses this library,
+including work done only in that workspace's own files.
 
 ## Reference Engines
 Consult these engines for design and implementation patterns, using best
 judgment when adapting them to this engine:
 
-- `~/Development/SDL/`
 - `~/Development/javajcript-webgl-game-engine/gameTemplate/`
+- `~/Development/Vulkan-Game-Engine/gameTemplate/`
+- `~/Development/SDL/`
 
 The JavaScript/WebGL engine shares essentially the same architecture and
 patterns in a different language/API.
 
-Only develop this workspace (`library/` and `gameTemplate/`). The reference
+Only develop this workspace (includes `library/`). The reference
 engines are read-only: never edit their code or data, even where this engine
 deliberately differs from them.
 
