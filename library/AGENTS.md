@@ -282,6 +282,9 @@ deliberately differs from them.
   in Vulkan. `NUIControlFactory::create()` builds a control from its
   `controlType`; unknown types throw. A meter or progress bar can also be a
   node's `UI_CONTROL` payload; controls render with the camera they're given.
+- A progress bar keeps its current value clamped between its min and max
+  when the value is set or incremented, or the range changes, as in the
+  JavaScript engine, so a heal past full shows the damage that follows.
 - Controls and their sprites take the fixed script keys
   `CUIControl::SCRIPT_KEYS`, in `EControlState` order, so a state change
   prepares its script by index.

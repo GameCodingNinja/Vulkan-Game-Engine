@@ -18,6 +18,7 @@
 #include <utilities/genfunc.h>
 
 // Standard lib dependencies
+#include <algorithm>
 #include <cfloat>
 
 //
@@ -261,11 +262,12 @@ void CUIProgressBar::setSizePos()
 
 
 //
-//  DESC: Set/Get/Inc the current value. The setters redraw the bar.
+//  DESC: Set/Get/Inc the current value. Values are kept within the min and
+//        max, as in the JavaScript engine. The setters redraw the bar.
 //
 void CUIProgressBar::setProgressBarValue( float value )
 {
-    m_curValue = value;
+    m_curValue = std::clamp( value, m_minValue, m_maxValue );
     setSizePos();
 }
 
@@ -276,7 +278,7 @@ float CUIProgressBar::getProgressBarValue() const
 
 void CUIProgressBar::incProgressBarValue( float value )
 {
-    m_curValue += value;
+    m_curValue = std::clamp( m_curValue + value, m_minValue, m_maxValue );
     setSizePos();
 }
 
@@ -289,6 +291,7 @@ void CUIProgressBar::setProgressBarMinValue( float value )
     if( m_maxValue > value )
     {
         m_minValue = value;
+        m_curValue = std::clamp( m_curValue, m_minValue, m_maxValue );
         setSizePos();
     }
 }
@@ -303,6 +306,7 @@ void CUIProgressBar::setProgressBarMaxValue( float value )
     if( value > m_minValue )
     {
         m_maxValue = value;
+        m_curValue = std::clamp( m_curValue, m_minValue, m_maxValue );
         setSizePos();
     }
 }

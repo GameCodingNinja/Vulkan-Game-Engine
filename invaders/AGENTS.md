@@ -101,7 +101,9 @@ same repository. Data and script groups for the level are named `(run)`.
     from the screen center, like the JavaScript game, so the ship stops
     without overshoot, and the ship stays 90 px from the screen sides (60 px
     while the boss screen is locked). The vertical edge stop resets the Y
-    easing at once. The developer-only `device.cursor` settings from
+    easing at once. The developer switch `CRunState::mGodMode` (false by
+    default) makes the player take no damage and have unlimited boost. The
+    developer-only `device.cursor` settings from
     `data/settings/settings.json` are applied by `MenuMgr.update()`: the engine
     hides the cursor during gameplay when `hideDuringGamePlay` is true, keeps
     it hidden in menus while the last input device is a gamepad, and locks it

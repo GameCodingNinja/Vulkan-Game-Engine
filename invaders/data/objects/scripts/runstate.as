@@ -155,7 +155,9 @@ final class CRunState : iGameState
     bool mMenuWasActive = false;
 
     // The game over menu's picks: rewards and battle time
-    bool mUnlimitedBoost = false;
+    // Developer switch: the player takes no damage and has unlimited boost
+    bool mGodMode = false;
+    bool mUnlimitedBoost = mGodMode;
     bool mRapidFire = false;
     bool mShieldOverdrive = false;
     bool mShootHeld = false;
@@ -978,6 +980,11 @@ final class CRunState : iGameState
             if( IsBarMax( mBoostBar ) )
                 mBoostBar.setVisible( false );
         }
+        // Unlimited boost: the bar stays full, so hide it once released
+        else if( mUnlimitedBoost && !mBoostButtonDown && mBoostBar.isVisible() )
+        {
+            mBoostBar.setVisible( false );
+        }
 
         // Shield bar: drain while the shield is up, recharge while the button is up
         if( mShieldOn )
@@ -1154,6 +1161,7 @@ final class CRunState : iGameState
         }
 
         mWreck00SpawnTimer -= elapsed;
+        mWreck00MaxTimer -= elapsed;
         if( mWreck00SpawnTimer <= 0 )
         {
             mWreck00SpawnTimer = mWreck00SpawnInterval;
@@ -1166,13 +1174,15 @@ final class CRunState : iGameState
                     wreckNode.getSprite().setPos( 0, Settings.getDeviceSize().h );
             }
 
-            // More wrecks allowed over time, up to the cap. The JavaScript
-            // game's timer only advances when checked here, so this matches it.
-            mWreck00MaxTimer -= elapsed;
-            if( (mWreck00MaxTimer <= 0) && (mWreck00Max < NGameDefs::MAX_WRECK00) )
+            // More wrecks allowed over time, up to the cap. The timer runs
+            // every frame like the JavaScript game's; it's only checked and
+            // reset here, on a spawn tick.
+            if( mWreck00MaxTimer <= 0 )
             {
                 mWreck00MaxTimer = 20000;
-                mWreck00Max++;
+
+                if( mWreck00Max < NGameDefs::MAX_WRECK00 )
+                    mWreck00Max++;
             }
         }
 
@@ -1455,7 +1465,8 @@ final class CRunState : iGameState
     //
     void DamagePlayer( float amount, bool shieldHit )
     {
-        if( !shieldHit )
+        // The player takes no damage in god mode
+        if( !mGodMode && !shieldHit )
         {
             mHealthBar.incProgressBarValue( -amount );
             mHealthBar.setVisible( true );
@@ -1980,7 +1991,7 @@ final class CRunState : iGameState
     {
         const int featureIndex = MenuMgr.getMenu( "game_over_menu" ).getControl( "feature_btn_lst" ).getActiveIndex();
 
-        mUnlimitedBoost = false;
+        mUnlimitedBoost = mGodMode;
         mRapidFire = false;
         mShieldOverdrive = false;
 
