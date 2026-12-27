@@ -99,7 +99,7 @@ void CStartUpState::Init()
 
     // Load the state scripts for the fades. The load thread builds the other
     // groups; no script runs on this thread while it does.
-    CScriptMgr::Instance().LoadListTableFromJSON( "data/objects/scripts/scriptListTable.lst" );
+    CScriptMgr::Instance().LoadListTableFromJSON( "data/scripts/scriptListTable.lst" );
     CScriptMgr::Instance().loadGroup( "(state)" );
 
     // The startup screen is the _startup_ strategy: the logo and the loading

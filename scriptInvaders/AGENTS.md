@@ -36,7 +36,7 @@ same repository. Data and script groups for the level are named `(run)`.
     an error stopped, then frees the strategies, menus, and physics
     worlds before `CScriptMgr::cleanup()`, then sound, gamepads, and
     Vulkan. Scripts free only what their states loaded.
-- **`data/objects/scripts/`** — The game. The `(main)` group, built at
+- **`data/scripts/`** — The game. The `(main)` group, built at
   startup, holds `main.as`, `game.as`, `igamestate.as`, the two states
   (`startupstate.as`, `runstate.as`), the fades and state defines
   (`state.as`, `state_defs.as`), the shared utilities, and

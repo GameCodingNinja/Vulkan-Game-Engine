@@ -1,0 +1,9 @@
+This plan moves the game script folders from data/objects/scripts to
+data/scripts in all four game workspaces: gameTemplate, invaders,
+scriptInvaders, and scriptGameTemplate. It also updates the script list
+tables, the C++ paths and comments that load the scripts, and the AGENTS.md
+docs that mention the folder. Old folders would be removed by the move.
+Testing checks the files moved, no old path references remain, and the four
+workspaces build. Open questions ask approval to remove the four old folders,
+whether to update old references in scriptInvaders historical plan docs, and
+whether one phase across all four workspaces is okay.

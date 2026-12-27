@@ -6,27 +6,27 @@ This plan is self-contained so it can be started from a fresh session.
 Workspace layout:
 - Repository root: `/home/howie/Development/Vulkan-Game-Engine`
   (the library lives in `library/`; Invaders lives in `invaders/`).
-- Target file: `invaders/data/objects/scripts/runstate.as`, the `CRunState`
+- Target file: `invaders/data/scripts/runstate.as`, the `CRunState`
   AngelScript class in the `(main)` script group.
 - Reference file (read-only):
   `/home/howie/Development/javajcript-webgl-game-engine/invaders/source/state/level1state.js`
   (`Level1State` in the JavaScript Invaders game). Never edit reference
   repositories.
 - Other Invaders files used by this plan:
-  - `invaders/data/objects/scripts/run/game_defs.as` (shared gameplay values)
-  - `invaders/data/objects/scripts/run/shared_utilities.as` (Random helpers)
-  - `invaders/data/objects/scripts/run/enemy_shared.as` (`IsBuildingTargeted`, etc.)
-  - `invaders/data/objects/scripts/run/wreck00.as` (wreck00 hit/die scripts)
-  - `invaders/data/objects/scripts/run/pest00.as`,
-    `invaders/data/objects/scripts/run/pest01.as`,
-    `invaders/data/objects/scripts/run/pest01_leaves.as` (Pest hit/die scripts)
-  - `invaders/data/objects/scripts/run/health_character.as` (health spawn/hit)
-  - `invaders/data/objects/scripts/run/boss00.as`, `boss00_ai.as` (boss hit/die)
-  - `invaders/data/objects/scripts/run/levelscripts.as` (building die)
-  - `invaders/data/objects/scripts/game.as`,
-    `invaders/data/objects/scripts/main.as` (frame/event loop)
+  - `invaders/data/scripts/run/game_defs.as` (shared gameplay values)
+  - `invaders/data/scripts/run/shared_utilities.as` (Random helpers)
+  - `invaders/data/scripts/run/enemy_shared.as` (`IsBuildingTargeted`, etc.)
+  - `invaders/data/scripts/run/wreck00.as` (wreck00 hit/die scripts)
+  - `invaders/data/scripts/run/pest00.as`,
+    `invaders/data/scripts/run/pest01.as`,
+    `invaders/data/scripts/run/pest01_leaves.as` (Pest hit/die scripts)
+  - `invaders/data/scripts/run/health_character.as` (health spawn/hit)
+  - `invaders/data/scripts/run/boss00.as`, `boss00_ai.as` (boss hit/die)
+  - `invaders/data/scripts/run/levelscripts.as` (building die)
+  - `invaders/data/scripts/game.as`,
+    `invaders/data/scripts/main.as` (frame/event loop)
   - `invaders/source/game/game.cpp` (host PollEvents/GameLoop order)
-  - `invaders/data/objects/scripts/game.as` and `main.as`:
+  - `invaders/data/scripts/game.as` and `main.as`:
     each frame does `handleEvents()`, `update()`, `transform()`,
     `beginFrame()/render()/endFrame()`. `CScriptMgr::update()` executes spawned
     scripts before the main context resumes next frame.
@@ -79,7 +79,7 @@ Workspace layout:
 
 ## Goal
 Fix the 13 shared desktop gameplay logic differences found by comparing
-`invaders/data/objects/scripts/runstate.as` with `level1state.js`. Each
+`invaders/data/scripts/runstate.as` with `level1state.js`. Each
 inconsistency gets its own phase so Howard can review, play test, and commit
 one focused change at a time. Preserve existing public interfaces and the
 port's script-group architecture. Do not commit; Howard commits each phase.
@@ -181,7 +181,7 @@ The following 13 shared gameplay differences remain:
 ## Phase 1 — Camera soft brake and ship edge bounds
 **Scope:** Inconsistency #1 only.
 
-Changes in `invaders/data/objects/scripts/runstate.as`:
+Changes in `invaders/data/scripts/runstate.as`:
 - Replace the old edge-stop constants/block:
   - Remove `CAMERA_EASING_DIVISOR`; add constants matching JS:
     `CAMERA_EASING_SOFT_LIMIT = 400`,
@@ -243,7 +243,7 @@ Testing:
 ## Phase 2 — Boost/shield state machine and unlimited boost
 **Scope:** Inconsistency #2 only.
 
-Changes in `invaders/data/objects/scripts/runstate.as`:
+Changes in `invaders/data/scripts/runstate.as`:
 - Match JS `handleBoostActivation()` (`level1state.js` 1435-1450):
   - Condition must allow `mUnlimitedBoost`:
     `if( mUnlimitedBoost || !mWaitForFullBoost || IsBarMax(mBoostBar) )`.
@@ -306,7 +306,7 @@ Testing:
 ## Phase 3 — Wreck maximum-count timer
 **Scope:** Inconsistency #3 only.
 
-Changes in `invaders/data/objects/scripts/runstate.as`:
+Changes in `invaders/data/scripts/runstate.as`:
 - Current code at `UpdatePlayer()` `mWreck00SpawnTimer`/`mWreck00MaxTimer`
   (`1155-1174`): `mWreck00MaxTimer -= elapsed` only executes when
   `mWreck00SpawnTimer <= 0`.
@@ -377,7 +377,7 @@ Testing:
 **Scope:** Inconsistency #5 only. Do not also fix timer bugs from #3/#4/#6/#7
 here except keeping their current behavior intact while moving code.
 
-Changes in `invaders/data/objects/scripts/runstate.as`:
+Changes in `invaders/data/scripts/runstate.as`:
 - Extract/move enemy spawning from off the end of `UpdatePlayer()` (`1098-1175`)
   and from health timer handling in `update()` (`876-882`) into a single
   spawn pass (e.g. `HandleEnemySpawn(float elapsed)`) matching JS

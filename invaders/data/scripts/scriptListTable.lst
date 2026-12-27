@@ -1,0 +1,24 @@
+{
+    "(state)": [
+        "data/scripts/state_defs.as",
+        "data/scripts/shared_utilities.as",
+        "data/scripts/shared_visual_utilities.as",
+        "data/scripts/state.as"
+    ],
+    "(menu)": [
+        "data/scripts/defs.as",
+        "data/scripts/uidefs.as",
+        "data/scripts/shared_utilities.as",
+        "data/scripts/shared_sprite_utilities.as",
+        "data/scripts/menu.as",
+        "data/scripts/confirmbtn.as",
+        "data/scripts/resolutionbtn.as",
+        "data/scripts/fullscreencheckbox.as",
+        "data/scripts/deadzoneslider.as",
+        "data/scripts/applybtn.as",
+        "data/scripts/keybindbtn.as"
+    ],
+    "(run)": [
+        "data/scripts/run.as"
+    ]
+}

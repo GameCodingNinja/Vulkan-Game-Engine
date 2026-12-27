@@ -80,7 +80,7 @@ deliberately differs from them.
   `scriptarray`, `scriptdictionary`, `scriptmath`), compiled with `-fno-strict-aliasing` as AngelScript
   requires. The library links `angelscript_addons`.
 - Scripts add behavior to game objects such as GUI controls, menus, and
-  sprites, like the Vulkan engine's `data/objects/scripts/applybtn.as`.
+  sprites, like the Vulkan engine's `data/scripts/applybtn.as`.
   Games may also be written entirely in script: the loading, per-frame,
   camera, and event queue bindings below, `SpawnByThread`, and the
   dictionary and math add-ons (a script game registers them with

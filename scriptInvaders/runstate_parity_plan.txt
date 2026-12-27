@@ -1,5 +1,5 @@
 Plan summary: bring the Vulkan Invaders run-state gameplay logic in
-invaders/data/objects/scripts/runstate.as in line with the JavaScript
+invaders/data/scripts/runstate.as in line with the JavaScript
 reference state/level1state.js for all shared desktop gameplay rules.
 
 The 13 logic inconsistencies, each handled as its own phase:

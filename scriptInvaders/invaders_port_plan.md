@@ -174,7 +174,7 @@ remove browser-only platform code.
 
 ## Porting approach
 ### Scripts and data
-- Keep gameplay in `data/objects/scripts/`. Suggested organization:
+- Keep gameplay in `data/scripts/`. Suggested organization:
   - `(main)`: `main.as`, `game.as`, `igamestate.as`, `startupstate.as`,
     `runstate.as`, `state.as`, `state_defs.as`, shared utilities and game defs.
   - `(menu)`: the existing converted menu scripts plus the Invaders menu scripts

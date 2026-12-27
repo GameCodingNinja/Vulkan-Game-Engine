@@ -2,7 +2,7 @@
 //
 //  FILE:  statedefs.h
 //  DESC:  Game state events. They start at 0x9000, after the menu
-//         events, and match data/objects/scripts/state_defs.as and Vulkan.
+//         events, and match data/scripts/state_defs.as and Vulkan.
 //
 
 #ifndef __state_defs_h__

@@ -36,7 +36,7 @@ The game moved into script following the SDL2 engine's `scriptGameTemplate`.
     an error stopped, then frees the strategies, menus, and physics
     worlds before `CScriptMgr::cleanup()`, then sound, gamepads, and
     Vulkan. Scripts free only what their states loaded.
-- **`data/objects/scripts/`** — The game. The `(main)` group, built at
+- **`data/scripts/`** — The game. The `(main)` group, built at
   startup, holds `main.as`, `game.as`, `igamestate.as`, the two states,
   the fades (`state.as`), and their utilities.
   - `main()` makes a `CGame` (`game.as`) and calls `gameLoop()` once a

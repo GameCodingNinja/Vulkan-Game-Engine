@@ -129,7 +129,7 @@ engine's original software rasterizer.
   `(menu)` and `(run)` script groups before the run state's assets. No
   script runs on the main thread while it runs: the fade in ends before it
   starts and the fade out starts after it ends. Script files live in
-  `data/objects/scripts/`.
+  `data/scripts/`.
 - The load thread loads `data/settings/controllerMapping.json` into
   `CActionMgr`. `CStartUpState` turns actions off with `enableAction(false)`
   until the load completes, because `CActionMgr::handleEvent()` runs on the
