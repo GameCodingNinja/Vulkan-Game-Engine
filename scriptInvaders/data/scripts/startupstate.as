@@ -155,7 +155,7 @@ void LoadStartUpAssets()
     ScriptMgr.loadGroup( "(run)" );
 
     // Load the run state assets
-    LoadRunAssets();
+    loadRunAssets();
 
     // Load and init the menus. Init prepares the controls' scripts; none
     // run on the main thread until the load is done.

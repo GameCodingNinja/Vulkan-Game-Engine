@@ -1,8 +1,8 @@
 <UIControl>
 
     <spriteList>
-        <sprite objectName="level_progress_frame"/>
-        <sprite objectName="level_progress_solid"/>
+        <sprite objectName="run_progress_frame"/>
+        <sprite objectName="run_progress_solid"/>
     </spriteList>
 
     <!-- The bar fills by scaling sprite 1; no mask object -->

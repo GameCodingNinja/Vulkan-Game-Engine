@@ -74,9 +74,9 @@ same repository. Data and script groups for the level are named `(run)`.
     events to the state after a quit.
   - `LoadStartUpAssets()` loads the fonts, bindings, light and menu list
     tables, builds the `(menu)` and `(run)` script groups, calls
-    `LoadRunAssets()` (`runstate.as`: the `(run)` and `(menu)` object data,
+    `loadRunAssets()` (`runstate.as`: the `(run)` and `(menu)` object data,
     the lights, and the `-run-` strategies), then loads the menu actions
-    and the `(menu)` menus. Add level assets to `LoadRunAssets()` and their
+    and the `(menu)` menus. Add run assets to `loadRunAssets()` and their
     sprites to its strategies in XML.
   - `CRunState` (`runstate.as`) is the level. It activates the world
     strategies and the modal menu trees (`pause_tree`, `game_start_tree`,
@@ -86,7 +86,7 @@ same repository. Data and script groups for the level are named `(run)`.
     spawns `Run_RegisterAndLoadAI` (the `(run)` group registers the AI
     scripts and loads the enemy trees on the main thread). Each frame it
     updates the menus, and while no menu is active it calls
-    `HandleEnemySpawn()` before the player and cameras move, as the
+    `handleEnemySpawn()` before the player and cameras move, as the
     JavaScript game's `handleEnemySpawn()` does: the swarm-gone Pest timer
     reset and Pest spawn timer, then one of wreck00, mini-boss, or health
     character. Health character and pest01 swarm creation go through
@@ -99,7 +99,7 @@ same repository. Data and script groups for the level are named `(run)`.
     radar strip (design-space top of the screen), the upper HUD, then the
     menus. It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`, opens
     the game over menu when the player dies or the last building falls,
-    and restarts from it through `Run_RestartFade`: fade out, the `(run)`
+    and restarts from it through `runRestartFade`: fade out, the `(run)`
     AI cleanup through `scriptCleanupCallback`, the five level strategies
     deleted and reloaded (`-reload-`), rewards and battle time applied,
     then the game start menu. The camera easing brakes as it nears 400 px
@@ -152,7 +152,7 @@ same repository. Data and script groups for the level are named `(run)`.
   `loaderListTable.json` maps a load group to `.loader` files.
   `state/startup.loader` (loaded by file on the main thread, and the only
   loader that activates) builds `_startup_`. The `-run-` group's loader
-  files, loaded on the load thread by `LoadRunAssets()`, build the
+  files, loaded on the load thread by `loadRunAssets()`, build the
   level's strategies: the background and clouds, the buildings back and
   front, the buildings, the foreground, the train, the player ship, the
   upper and lower HUD, and the enemies and enemy shots. The `-reload-`

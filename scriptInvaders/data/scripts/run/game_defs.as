@@ -105,8 +105,8 @@ namespace NGameDefs
     const int MINI_BOSS_01_MAX_SHIP_HIT_COUNT = 60;
     const int MINI_BOSS_01_SHIP_HIT_INC = 5;
 
-    const int MINI_BOSS_01_LEVEL_THRESHOLD = 3;
-    const int MINI_BOSS_00_LEVEL_THRESHOLD = 5;
+    const int MINI_BOSS_01_RUN_THRESHOLD = 3;
+    const int MINI_BOSS_00_RUN_THRESHOLD = 5;
     const int MAX_MINI_BOSS_STREAK = 2;
 
     // mini_boss_00's mines
@@ -133,7 +133,7 @@ namespace NGameDefs
     const float MINI_BOSS_00_DEATH_BURST_SCALE_MIN = 1.5;
     const float MINI_BOSS_00_DEATH_BURST_SCALE_MAX = 3;
 
-    // Pests, from the JavaScript game (gamedefs.js and the level state)
+    // Pests, from the JavaScript game (gamedefs.js and the run state)
     const int MAX_PEST_STREAK = 2;
     const int PEST00_AVOID_ACCEL = 3000;
     const int PEST00_AVOID_DIST = 1100;
@@ -289,8 +289,8 @@ namespace NGameDefs
     const int PEST01_WANDER_SPEED = 450;
     const int PEST01_WANDER_TURN_RATE = 100;
     const int PEST01_WAYPOINT_DIST = 100;
-    const int PEST_BATTLE_SPAWN_LEVEL = 15;
-    const int PEST_LEVEL_THRESHOLD = 2;
+    const int PEST_BATTLE_SPAWN_RUN = 15;
+    const int PEST_RUN_THRESHOLD = 2;
     const int PEST_SPAWN_TIME_MAX = 50000;
     const int PEST_SPAWN_TIME_MIN = 20000;
 

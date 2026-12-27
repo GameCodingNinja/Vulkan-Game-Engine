@@ -736,7 +736,7 @@
             <size width="1288" height="77"/>
         </object>
 
-        <object name="level_frame">
+        <object name="run_frame">
             <visual>
                 <mesh genType="scaled_frame">
                     <spriteSheet>
@@ -764,7 +764,7 @@
             <size width="140" height="70"/>
         </object>
 
-        <object name="level_background">
+        <object name="run_background">
             <visual>
                 <mesh genType="quad"/>
                 <shader name="solidAlphaBlend"/>
@@ -774,7 +774,7 @@
             <size width="153" height="69"/>
         </object>
 
-        <object name="level_font">
+        <object name="run_font">
             <visual>
                 <mesh genType="font"/>
                 <shader name="tintAlphaBlend"/>
@@ -783,7 +783,7 @@
             </visual>
         </object>
 
-        <object name="level_progress_frame">
+        <object name="run_progress_frame">
             <visual>
                 <mesh genType="scaled_frame">
                     <spriteSheet>
@@ -797,7 +797,7 @@
             <size width="120" height="8"/>
         </object>
 
-        <object name="level_progress_solid">
+        <object name="run_progress_solid">
             <visual>
                 <mesh genType="quad"/>
                 <shader name="solidAlphaBlend"/>

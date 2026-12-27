@@ -215,10 +215,10 @@
 
     <strategy name="_upper_hud_" defaultGroup="(run)">
         <node name="hud_screen_frame" instance="hud_screen_frame"/>
-        <node name="level_background" instance="level_background"/>
-        <node name="level_frame" instance="level_frame"/>
-        <node name="level_font" instance="level_font"/>
-        <node name="level_progress_bar" instance="level_progress_bar"/>
+        <node name="run_background" instance="run_background"/>
+        <node name="run_frame" instance="run_frame"/>
+        <node name="run_font" instance="run_font"/>
+        <node name="run_progress_bar" instance="run_progress_bar"/>
     </strategy>
 
     <strategy name="_lower_hud_" defaultGroup="(run)">
