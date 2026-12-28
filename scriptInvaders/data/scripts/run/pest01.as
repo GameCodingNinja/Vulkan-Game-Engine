@@ -98,13 +98,11 @@ void Pest01Ship_Die( CSprite &sprite, CSprite &projectileSprite )
             remaining++;
     }
 
-    // The last member resets the Pest spawn timer, as killing a pest00 does.
-    // Other kills only score.
+    // A swarm member only scores; the last one also gives the swarm bonus.
+    // The shared Pest spawn timer resets in handleEnemySpawn() when the
+    // swarm is gone, as the JavaScript game does.
     const int score = NGameDefs::PEST01_SHIP_HIT_VALUE + ((remaining == 0) ? NGameDefs::PEST01_SWARM_BONUS : 0);
-    if( remaining == 0 )
-        DispatchEvent( NGameDefs::EGE_PEST_KILLED, score );
-    else
-        DispatchEvent( NGameDefs::EGE_ENEMY_KILLED, score );
+    DispatchEvent( NGameDefs::EGE_ENEMY_KILLED, score );
 
     RemoveAIHead( sprite );
 

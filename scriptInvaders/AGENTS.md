@@ -91,10 +91,12 @@ same repository. Data and script groups for the level are named `(run)`.
     slow-heal, boost/shield bars, camera/ship moves and wraps, then the
     strategy updates (manager, upper/lower HUD, enemy, enemy shot, player).
     `handleEnemySpawn()` does the swarm-gone Pest timer reset and Pest spawn
-    timer, then one of wreck00, mini-boss, or health character. Health
-    character and pest01 swarm creation call the `(run)` helpers
-    synchronously through `ScriptMgr.callBool`/`ScriptMgr.call`, so they
-    start in the same frame. It uses `CTimer` (the library script timer
+    timer, then one of wreck00, mini-boss, or health character. `EGE_PEST_KILLED`
+    is for pest00 kills only (score and timer reset); pest01 kills dispatch
+    `EGE_ENEMY_KILLED` for score, and the swarm-gone check resets the shared
+    Pest timer once. Health character and pest01 swarm creation call the
+    `(run)` helpers synchronously through `ScriptMgr.callBool`/
+    `ScriptMgr.call`, so they start in the same frame. It uses `CTimer` (the library script timer
     matching JS `Timer`) for the music, wreck spawn/max, mini-boss, train,
     health, pest, slow-heal, and shared mini-boss/boss collision timers;
     menus pause the seven JS-paused timers through

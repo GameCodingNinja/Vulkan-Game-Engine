@@ -600,7 +600,7 @@ final class CRunState : iGameState
         {
             updateHudProgress( (event.getCode() > 0) ? event.getCode() : 1 );
 
-            // The next Pest's spawn timer starts when a pest00 or the last pest01 in a swarm dies
+            // The next Pest's spawn timer starts when a pest00 dies
             mPestSpawnTimer.reset( RandInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
         }
         else if( event.type == NGameDefs::EGE_BOSS_DEFEATED )
