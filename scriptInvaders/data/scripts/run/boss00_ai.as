@@ -102,13 +102,12 @@ void ClearBossData()
 }
 
 //
-//  DESC: Set the boss's vulnerable state, telling the run state (the
-//        screen lock reads it, in another script group)
+//  DESC: Set the boss's vulnerable state (the run state queries it through
+//        Boss00_IsVulnerable, like the JavaScript game reads sprite.vulnerable)
 //
 void SetBossVulnerable( CBossData @data, bool value )
 {
     data.vulnerable = value;
-    DispatchEvent( NGameDefs::EGE_BOSS_VULNERABLE, value ? 1 : 0 );
 }
 
 //

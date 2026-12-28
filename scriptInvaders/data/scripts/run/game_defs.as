@@ -41,7 +41,6 @@ namespace NGameDefs
     const int EGE_BUILDING_DESTROYED = 0x9100;
     const int EGE_RESTART = 0x9101;
     const int EGE_BOSS_DEFEATED = 0x9106;
-    const int EGE_BOSS_VULNERABLE = 0x9107;
 
     // Speeds are in pixels per this unit per second
     const float PIXEL_PER_SEC_100 = 100;

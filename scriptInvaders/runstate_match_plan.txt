@@ -2,8 +2,8 @@ Plan summary: bring scriptInvaders/data/scripts/runstate.as in line with
 the JavaScript reference javajcript-webgl-game-engine/invaders/source/state/
 runstate.js.
 
-Status: Phases 1-6 are committed. Phase 7 is implemented and awaiting
-review/commit. All seven open questions are resolved; Phases 8-14 remain (14
+Status: Phases 1-7 are committed. Phase 8 is implemented and awaiting
+review/commit. All seven open questions are resolved; Phases 9-14 remain (14
 phases total). Phase 3 used the engine script timer (scripttimer/CTimer) and
 removed all manual timer bookkeeping; the old timer-only phases (health
 spawn interval, level-up wreck reset, pause timer semantics) were folded
@@ -21,9 +21,9 @@ Howard's answers to the open questions:
 2. Deferred Spawn: make health-character and Pest01 swarm creation
    synchronous like JS (Phase 2, implemented; adds a small library
    ScriptMgr.call/callBool binding).
-3. Event messaging: Option A - keep EGE_* events and the mBossVulnerable
-   mirror, fix duplicate/grouping issues, and document the possible
-   one-frame event reaction latency in AGENTS notes.
+3. Event messaging: Option A - keep EGE_* events only where the matching
+   JavaScript script dispatches them, fix duplicate/grouping issues, and
+   document the possible one-frame event reaction latency in AGENTS notes.
 4. gameReady/menu gating: keep the current port implementation (no mGameReady,
    no MenuMgr.allow(false/true)) because the always-present game start menu
    and synchronous restart cover it; Phase 14 updates JS
@@ -102,9 +102,9 @@ play/debug verification, and Howard's review/commit:
 5. Boost/shield bar state machine. (committed)
 6. Pest kill/timer event semantics (event/score/double-reset logic; timers
    use the Timer objects from Phase 3). (committed)
-7. Wreck/building-save score grouping.
-   (implemented, awaiting review/commit)
+7. Wreck/building-save score grouping. (committed)
 8. Building destroyed/game-over timing.
+   (implemented, awaiting review/commit)
 9. Battle-time train frame.
 10. Clouds across restart and cloud randomness/constants.
 11. Menu transition/input reset, restart guard, last device, fade/start menu.

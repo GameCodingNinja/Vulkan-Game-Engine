@@ -121,12 +121,10 @@ final class CRunState : iGameState
     int mPestStreakCount = 0;
     bool mSwarmActive = false;
 
-    // Boss battle: the boss out, its mirrored vulnerable state (it's set in
-    // the (run) scripts), the screen lock and brake. Its ram cooldown is the
-    // shared mCollisionTimer above.
+    // Boss battle: the boss out, the screen lock and brake. Its ram
+    // cooldown is the shared mCollisionTimer above.
     CSprite @mBossSprite = null;
     bool mBossBattleActive = false;
-    bool mBossVulnerable = false;
     bool mBossScreenLock = false;
     bool mBossBrake = false;
     bool mBossBrakeDone = false;
@@ -293,7 +291,6 @@ final class CRunState : iGameState
 
         @mBossSprite = null;
         mBossBattleActive = false;
-        mBossVulnerable = false;
         mBossScreenLock = false;
         mBossBrake = false;
         mBossBrakeDone = false;
@@ -579,7 +576,8 @@ final class CRunState : iGameState
 
         if( event.type == NGameDefs::EGE_BUILDING_DESTROYED )
         {
-            // The last building fell: the same path as the player's death
+            // Every building finished falling (none standing or falling
+            // left): the same path as the player's death
             if( event.getCode() == 0 )
                 DispatchEvent( NStateDefs::ESE_SHOW_GAME_OVER_MENU );
         }
@@ -592,11 +590,6 @@ final class CRunState : iGameState
             mMiniBossSpawnTimer.reset();
             mFoughtMiniBoss00 = false;
             mFoughtMiniBoss01 = false;
-        }
-        else if( event.type == NGameDefs::EGE_BOSS_VULNERABLE )
-        {
-            // The boss scripts set it; the screen lock reads it
-            mBossVulnerable = (event.getCode() != 0);
         }
         else if( event.type == NStateDefs::ESE_SHOW_GAME_OVER_MENU )
         {
@@ -1211,6 +1204,11 @@ final class CRunState : iGameState
 
         if( mBossBattleActive && (mBossSprite !is null) )
         {
+            // Read the boss's vulnerable state directly, as the JavaScript
+            // game reads bossSprite.vulnerable
+            const bool bossVulnerable = ScriptMgr.callBool( "(run)", "Boss00_IsVulnerable",
+                int(mBossSprite.getNode().getUniqueId()) );
+
             // Boss X on the screen (camera pos is the negated world position)
             float bossScreenX = mBossSprite.getPos().x + buildingsCamera.getPos().x;
             bossScreenX = WrapDelta( bossScreenX, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
@@ -1218,7 +1216,7 @@ final class CRunState : iGameState
             // Coming into view: slow the ship down once, before the lock
             if( !mBossBrakeDone )
             {
-                if( mBossVulnerable &&
+                if( bossVulnerable &&
                     (abs( bossScreenX ) < NGameDefs::BOSS00_BRAKE_START_DIST) &&
                     buildingsCamera.inViewY( mBossSprite.getTransPos(), mBossSprite.getNode().getRadius() ) )
                 {
@@ -1234,11 +1232,11 @@ final class CRunState : iGameState
             // Lock while it's over its building attacking, unlock when it stops
             if( !mBossScreenLock )
             {
-                mBossScreenLock = mBossVulnerable &&
+                mBossScreenLock = bossVulnerable &&
                     (abs( bossScreenX ) < (halfSize.w - NGameDefs::BOSS00_SCREEN_LOCK_INSET)) &&
                     buildingsCamera.inViewY( mBossSprite.getTransPos(), mBossSprite.getNode().getRadius() );
             }
-            else if( !mBossVulnerable ||
+            else if( !bossVulnerable ||
                 (abs( bossScreenX ) > (halfSize.w + NGameDefs::BOSS00_SCREEN_LOCK_INSET)) )
             {
                 endBossScreenLock();
@@ -2036,7 +2034,7 @@ final class CRunState : iGameState
                 if( ScriptMgr.callBool( "(run)", "Boss00_ApplyShotHit", int(spriteB.getNode().getUniqueId()) ) )
                 {
                     spriteB.setCollisionEnable( false );
-                    spriteB.prepare( "die", spriteA );
+                    spriteB.prepare( "die" );
                     updateHudProgress( NGameDefs::BOSS00_SHIP_HIT_VALUE );
                 }
             }

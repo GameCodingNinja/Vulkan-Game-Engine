@@ -177,6 +177,7 @@ void Building_Die( CSprite &sprite )
     // Out of the AI's list at once, so no enemy or health character picks
     // it while it falls (the JavaScript game's destroyed flag)
     RemoveBuildingData( sprite.getNode() );
+    ++gBuildingsFallingCount;
 
     float rotDir = (RandomArbitrary( 0, 2 ) < 1 ) ? -0.005 : 0.005;
 
@@ -188,7 +189,10 @@ void Building_Die( CSprite &sprite )
     }
 
     StrategyMgr.getStrategy( "_buildings_" ).destroy( sprite.getNode() );
+    --gBuildingsFallingCount;
 
-    // The count left tells the state when the last one fell
-    DispatchEvent( NGameDefs::EGE_BUILDING_DESTROYED, int(gAIData.buildings.length()) );
+    // Standing + still falling buildings left tells the state when every
+    // building has finished falling
+    DispatchEvent( NGameDefs::EGE_BUILDING_DESTROYED,
+        int(gAIData.buildings.length()) + gBuildingsFallingCount );
 }

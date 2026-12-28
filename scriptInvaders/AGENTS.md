@@ -103,8 +103,12 @@ same repository. Data and script groups for the level are named `(run)`.
     and resets the Pest spawn timer; the boss branch checks
     `Boss00_IsVulnerable` and calls `Boss00_ApplyShotHit` for the hit
     bar/health/interrupt state, then kills and scores. The `(run)` helper
-    calls only read/mutate the `(run)` AI state synchronously. The Pest00/
-    Pest01/Boss hit/death scripts now only show hit effects and fall.
+    calls only read/mutate the `(run)` AI state synchronously; the
+    screen lock also reads boss vulnerability directly through
+    `Boss00_IsVulnerable`. The Pest00/Pest01/Boss hit/death scripts only
+    show hit effects and fall. The `(run)` scripts call `DispatchEvent` only
+    where the matching JavaScript script does (`Building_Die`,
+    `Boss00Ship_Die`, `PlayerShip_Die`).
     Health character and pest01 swarm creation call the
     `(run)` helpers synchronously through `ScriptMgr.callBool`/
     `ScriptMgr.call`, so they start in the same frame. It uses `CTimer` (the library script timer
@@ -117,8 +121,11 @@ same repository. Data and script groups for the level are named `(run)`.
     the world, the wrap-around passes (enemies included in a wider band),
     the player, the radar strip (design-space top of the screen), the upper
     HUD, then the menus. It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`, opens
-    the game over menu when the player dies or the last building falls,
-    and restarts from it through `runRestartFade`: fade out, the `(run)`
+    the game over menu when the player dies or every building has finished
+    falling (`Building_Die` removes a falling building from the AI building
+    list at once, counts it in `gBuildingsFallingCount`, and dispatches
+    `EGE_BUILDING_DESTROYED` with the standing + still-falling count; 0
+    opens the menu), and restarts from it through `runRestartFade`: fade out, the `(run)`
     AI cleanup through `scriptCleanupCallback`, the five level strategies
     deleted and reloaded (`-reload-`), rewards and battle time applied,
     then the game start menu. The camera easing brakes as it nears 400 px

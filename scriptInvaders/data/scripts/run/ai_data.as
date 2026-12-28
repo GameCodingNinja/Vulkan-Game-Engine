@@ -38,6 +38,9 @@ array<int> gBuildingTypeOrder = { 1, 4, 7, 2, 3, 8, 1, 5, 3, 2, 7, 4, 6, 5 };
 // The Y offset of each living building, parallel to gAIData.buildings
 array<float> gBuildingYOffset;
 
+// Buildings that have started falling (removed from gAIData.buildings at once)
+int gBuildingsFallingCount = 0;
+
 // The building list is filled on its first use: by the AI, or by a building
 // being destroyed (so the count is right before any enemy existed)
 bool gBuildingListFilled = false;
@@ -100,6 +103,7 @@ void ClearAIData()
     @gAIData.camera = null;
     gAIData.buildings.resize( 0 );
     gBuildingYOffset.resize( 0 );
+    gBuildingsFallingCount = 0;
     gBuildingListFilled = false;
     gAIData.minX = 0;
     gAIData.maxX = 0;

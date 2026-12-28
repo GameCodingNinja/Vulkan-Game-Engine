@@ -3,8 +3,8 @@
 ## Status
 Plan reviewed; all seven open questions resolved (including keeping the
 port's current no-`gameReady` implementation and updating JS in Phase 14,
-dropping rewarded-ad blocking via the ad/menu flow). Phases 1-6 are
-committed; Phase 7 is implemented and awaiting review/commit; Phases 8-14
+dropping rewarded-ad blocking via the ad/menu flow). Phases 1-7 are
+committed; Phase 8 is implemented and awaiting review/commit; Phases 9-14
 remain. Phase 3 consolidated timer handling on the engine script timer; old
 timer-only phases (health interval, level-up wreck reset, pause timing) were
 folded into it.
@@ -70,10 +70,12 @@ Resolved:
    their existing port style unless Howard asks for a full-project rename.
 2. **Deferred `Spawn`:** Make health-character and Pest01 swarm creation
    synchronous like JS (Phase 2; includes a small library call binding).
-3. **Event messaging:** Option A — keep `EGE_*` event messaging and the
-   `mBossVulnerable` mirror, fix duplicate/grouping issues, and document
-   that event-driven reactions can land one frame later than JS direct
-   state calls (Phases 6, 7, and AGENTS notes).
+3. **Event messaging:** Option A — keep `EGE_*` event messaging only where
+   the matching JavaScript script dispatches the same event, fix
+   duplicate/grouping issues, and document that event-driven reactions can
+   land one frame later than JS direct state calls. Other state (boss
+   vulnerability, enemy collision scoring, etc.) is queried or handled
+   synchronously through `(run)` helpers.
 4. **`gameReady`/menu gating:** Keep the current port implementation (no
    `mGameReady`, no `MenuMgr.allow(false/true)`); the always-present game
    start menu and synchronous restart cover the not-ready window. Add Phase
@@ -371,11 +373,10 @@ slow-heal, boost/shield and camera order differ.
   updates/death effects can land a frame later than JS's direct state calls;
   per resolved decision 3 (Option A), keep event messaging, fix
   duplicate/grouping issues, and document this in AGENTS notes.
-- Boss vulnerability is mirrored into `mBossVulnerable` by
-  `EGE_BOSS_VULNERABLE` (`run/boss00_ai.as` `SetBossVulnerable`); JS reads
-  `bossSprite.vulnerable` directly in the same frame. Resolved decision 3
-  keeps this event mirror and documents the possible one-frame reaction
-  latency; revisit only if playtesting shows a visible lock/brake issue.
+- Boss vulnerability is read directly through `Boss00_IsVulnerable` (as JS
+  reads `bossSprite.vulnerable`); the `EGE_BOSS_VULNERABLE` event and
+  `mBossVulnerable` mirror were removed. `SetBossVulnerable` in
+  `run/boss00_ai.as` only sets the state.
 - Mini-boss hit count uses `>=` on the running map vs JS `==` on sprite
   `hitCount`; likely equivalent, tidy if touching.
 - Health pickup adds an extra `else mHealthBar.setVisible(true)` (1837-1838)
@@ -723,20 +724,26 @@ levels up once at combined score; no double heal/bonus.
 
 ### Phase 8 — Building destroyed/game-over timing
 **Scope:** Finding #6 building-destroyed part (new).
-**Changes:**
-- Make building destruction tracking match JS: a building becomes
-  "destroyed complete" only when its fall finishes, and game over triggers
-  only when every building has finished falling. Avoid `RemoveBuildingData()`
-  at fall start making `gBuildingYOffset`/targeting bookkeeping report zero
-  early. Options: keep a separate falling count/flag or an event payload
-  carrying how many buildings are still standing+falling until all finish;
-  runstate handler checks that payload (or scans active building nodes) like
-  JS's `toBeDeleted` check. Ensure falling buildings remain non-targetable
-  and non-pickable for health (keep `RemoveBuildingData` behavior for AI
-  targeting/offsets while tracking completion separately).
+**Changes (implemented):**
+- Keep `RemoveBuildingData()` at the start of `Building_Die()` so falling
+  buildings stay out of the AI/health building lists, and added
+  `gBuildingsFallingCount` in `ai_data.as` (cleared in `ClearAIData()`) for
+  buildings currently falling.
+- `Building_Die()` increments the falling count at fall start and, at the
+  bottom, destroys the node, decrements it, and dispatches
+  `EGE_BUILDING_DESTROYED` with payload
+  `int(gAIData.buildings.length()) + gBuildingsFallingCount` — the number of
+  standing plus still-falling buildings. The run state opens the game over
+  menu only when that payload is 0, so every building must finish falling
+  and multiple simultaneous falls don't trigger early.
 - Verify `EGE_BUILDING_DESTROYED` dispatch only once per building at bottom;
   game over menu opens once; multiple simultaneous falls don't trigger early.
-- Update AGENTS notes if building destruction/game-over notes mention count.
+- Audit `(run)` script `DispatchEvent` calls: only the functions that match
+  JS dispatch (`Building_Die`, `Boss00Ship_Die`, `PlayerShip_Die`). Removed
+  `SetBossVulnerable`'s `EGE_BOSS_VULNERABLE` event and the
+  `mBossVulnerable` mirror; `handleBossScreenLock()` calls
+  `Boss00_IsVulnerable` directly.
+- Update AGENTS notes for the falling count and game-over payload.
 **Testing:** Build/smoke; use debug or play to destroy two buildings near
 simultaneously (or instrument) and verify game over only after both finish
 falling; single last building still triggers normally; later restart works.
@@ -936,9 +943,9 @@ All resolved:
 1. Naming -> rename to JS `run*`/camelCase naming (Phase 1).
 2. Deferred `Spawn` -> make health/Pest01 swarm creation synchronous like JS
    (Phase 2).
-3. Event messaging -> Option A: keep `EGE_*` events and `mBossVulnerable`
-   mirror, fix duplicate/grouping issues, document one-frame reaction
-   latency.
+3. Event messaging -> Option A: keep `EGE_*` events only where the matching
+   JavaScript script dispatches them, fix duplicate/grouping issues,
+   document one-frame reaction latency.
 4. `gameReady`/menu gating -> keep the current port implementation with no
    `mGameReady` flag and no `MenuMgr.allow(false/true)` gating: the game
    start menu is always present and the port's restart is synchronous, so
