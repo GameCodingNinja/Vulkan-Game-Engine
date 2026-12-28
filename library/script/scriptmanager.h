@@ -122,7 +122,7 @@ public:
     // context. Throws if the group or function is missing, or if the
     // function fails or suspends.
     void call( const std::string & group, const std::string & funcName );
-    bool callBool( const std::string & group, const std::string & funcName );
+    bool callBool( const std::string & group, const std::string & funcName, int arg = 0 );
 
     // Call a method on a script class object to its end on a pooled context.
     // Throws if the script fails or suspends.

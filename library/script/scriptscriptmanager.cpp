@@ -45,9 +45,9 @@ namespace NScriptScriptManager
         rMgr.call( group, funcName );
     }
 
-    bool CallBool( const std::string & group, const std::string & funcName, CScriptMgr & rMgr )
+    bool CallBool( const std::string & group, const std::string & funcName, int arg, CScriptMgr & rMgr )
     {
-        return rMgr.callBool( group, funcName );
+        return rMgr.callBool( group, funcName, arg );
     }
 
     //
@@ -68,7 +68,7 @@ namespace NScriptScriptManager
         Throw( pEngine->RegisterObjectMethod("CScriptMgr", "void freeGroup(const string &in)",       WRAP_MFN(CScriptMgr, freeGroup),                 asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CScriptMgr", "void setMaxPoolPercentage(float)",       WRAP_MFN(CScriptMgr, setMaxPoolPercentage),      asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CScriptMgr", "void call(const string &in group, const string &in funcName)", WRAP_OBJ_LAST(Call), asCALL_GENERIC) );
-        Throw( pEngine->RegisterObjectMethod("CScriptMgr", "bool callBool(const string &in group, const string &in funcName)", WRAP_OBJ_LAST(CallBool), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CScriptMgr", "bool callBool(const string &in group, const string &in funcName, int arg = 0)", WRAP_OBJ_LAST(CallBool), asCALL_GENERIC) );
 
         // Set this object registration as a global property to simulate a singleton
         Throw( pEngine->RegisterGlobalProperty("CScriptMgr ScriptMgr", &CScriptMgr::Instance()) );

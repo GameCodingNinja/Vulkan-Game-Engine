@@ -150,10 +150,11 @@ deliberately differs from them.
   (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `freeGroup`),
   `FontMgr.loadFromXML`/`loadFromJSON`, `ScriptMgr`
   (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `freeGroup`,
-  `setMaxPoolPercentage`, and `call`/`callBool( group, funcName )`, which
-  run another group's function synchronously on a pooled context; the
-  function must not `Suspend()`, and a missing group or function, suspend,
-  or script error throws),
+  `setMaxPoolPercentage`, and `call`/`callBool( group, funcName, int arg = 0 )`
+  (a nonzero arg is passed to the function as its int argument; 0 means the
+  function takes none), which run another group's function synchronously on
+  a pooled context; the function must not `Suspend()`, and a missing group
+  or function, suspend, or script error throws),
   `StrategyMgr.loadListTableFromXML`/`loadListTableFromJSON`, the
   `StrategyLoader` global
   (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `load`),

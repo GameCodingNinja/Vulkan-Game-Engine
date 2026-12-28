@@ -42,7 +42,6 @@ class CWreck00Data
     float shootTime = 0;
     float shootPlayerTime = NGameDefs::PASSIVE_SHOOTER_TIME;
     float ramTime = 0;
-    int hitCount = 0;
 }
 
 array<CWreck00Data @> gWreckData;
@@ -258,7 +257,6 @@ class AI_Wreck00_Descend
         data.shootPlayerTime = NGameDefs::PASSIVE_SHOOTER_TIME;
         @data.building = null;
         data.shaking = false;
-        data.hitCount = 0;
         data.ramTime = 0;
         data.shootTime = RandomInt( 0, 5000 );
 

@@ -95,7 +95,9 @@ void Wreck00Shot_Hit( CSprite &sprite )
 }
 
 //
-//  DESC: The wreck00 was hit by a shot: show the explosion and hide the shot
+//  DESC: The wreck00 was hit by a shot: show the explosion and hide the shot.
+//        Hit counting, death and scoring are handled by the run state's
+//        collision callback, as in the JavaScript game.
 //  PARAM: CSprite &sprite - the wreck00
 //         CSprite &projectileSprite - what hit it
 //
@@ -112,16 +114,23 @@ void Wreck00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
     // Hide the player shot; its script frees it when it leaves the view
     if( projectileSprite.getNode().getId() == NGameDefs::PLAYER_SHOT_ID )
         projectileSprite.setVisible( false );
+}
 
-    // Passive (frame 0) dies in one hit; aggressive (frame 1) takes 3
-    CWreck00Data @data = WreckData( sprite, true );
-    data.hitCount++;
+//
+//  DESC: Is this wreck00 currently attacking (shaking) a building?
+//  PARAM: int nodeId - the wreck00 node's unique id
+//
+bool Wreck00_IsShaking( int nodeId )
+{
+    const uint id = uint( nodeId );
 
-    if( (sprite.getCurrentFrame() == 0) || (data.hitCount >= NGameDefs::WRECK00_SHIP_HIT_COUNT) )
+    for( uint i = 0; i < gWreckIds.length(); ++i )
     {
-        sprite.setCollisionEnable( false );
-        sprite.prepare( "die", projectileSprite );
+        if( gWreckIds[i] == id )
+            return gWreckData[i].shaking && (gWreckData[i].building !is null);
     }
+
+    return false;
 }
 
 //
@@ -132,14 +141,6 @@ void Wreck00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
 void Wreck00Ship_Die( CSprite &sprite, CSprite &projectileSprite )
 {
     CWreck00Data @data = WreckData( sprite );
-
-    // Score for the kill: a passive wreck00 (frame 0) is worth 1, an
-    // aggressive one 2
-    DispatchEvent( NGameDefs::EGE_ENEMY_KILLED, NGameDefs::WRECK00_SHIP_HIT_VALUE * ((sprite.getCurrentFrame() == 0) ? 1 : 2) );
-
-    // Killed while attacking a building: the save heals the player and scores
-    if( (data !is null) && data.shaking && (data.building !is null) )
-        DispatchEvent( NGameDefs::EGE_BUILDING_SAVED );
 
     // The AI goes, and a building caught mid-attack is put back
     RemoveAIHead( sprite );

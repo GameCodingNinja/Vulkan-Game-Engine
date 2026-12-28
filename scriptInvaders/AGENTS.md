@@ -91,10 +91,21 @@ same repository. Data and script groups for the level are named `(run)`.
     slow-heal, boost/shield bars, camera/ship moves and wraps, then the
     strategy updates (manager, upper/lower HUD, enemy, enemy shot, player).
     `handleEnemySpawn()` does the swarm-gone Pest timer reset and Pest spawn
-    timer, then one of wreck00, mini-boss, or health character. `EGE_PEST_KILLED`
-    is for pest00 kills only (score and timer reset); pest01 kills dispatch
-    `EGE_ENEMY_KILLED` for score, and the swarm-gone check resets the shared
-    Pest timer once. Health character and pest01 swarm creation call the
+    timer, then one of wreck00, mini-boss, or health character. Enemy
+    collision hit/death scoring is in the run state's `collisionCallBack()`,
+    as in the JavaScript game: `wreck00Hit()` handles passive/aggressive
+    kills, `buildingSaveBonus()` (heal/bonus with the shaking state queried
+    through `ScriptMgr.callBool("(run)", "Wreck00_IsShaking", id)`), and one
+    combined `updateHudProgress()`; mini-boss hits use the run state's
+    per-node counters; `pest01Killed()` disturbs the swarm/removes the member
+    (through `Pest01_Killed`) and scores member/bonus; the pest00 branch
+    calls `Pest00_ApplyShotHit` for the spin/hit count, then kills, scores
+    and resets the Pest spawn timer; the boss branch checks
+    `Boss00_IsVulnerable` and calls `Boss00_ApplyShotHit` for the hit
+    bar/health/interrupt state, then kills and scores. The `(run)` helper
+    calls only read/mutate the `(run)` AI state synchronously. The Pest00/
+    Pest01/Boss hit/death scripts now only show hit effects and fall.
+    Health character and pest01 swarm creation call the
     `(run)` helpers synchronously through `ScriptMgr.callBool`/
     `ScriptMgr.call`, so they start in the same frame. It uses `CTimer` (the library script timer
     matching JS `Timer`) for the music, wreck spawn/max, mini-boss, train,

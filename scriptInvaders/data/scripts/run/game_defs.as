@@ -40,9 +40,6 @@ namespace NGameDefs
     // Game events
     const int EGE_BUILDING_DESTROYED = 0x9100;
     const int EGE_RESTART = 0x9101;
-    const int EGE_ENEMY_KILLED = 0x9102;
-    const int EGE_BUILDING_SAVED = 0x9103;
-    const int EGE_PEST_KILLED = 0x9105;      // A pest00 died: score and restart the Pest spawn timer
     const int EGE_BOSS_DEFEATED = 0x9106;
     const int EGE_BOSS_VULNERABLE = 0x9107;
 

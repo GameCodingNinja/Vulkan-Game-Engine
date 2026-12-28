@@ -71,6 +71,15 @@ CBossData @BossData( CSprite @sprite, bool create = false )
     return data;
 }
 
+CBossData @BossDataById( uint id )
+{
+    for( uint i = 0; i < gBossIds.length(); ++i )
+        if( gBossIds[i] == id )
+            return gBossData[i];
+
+    return null;
+}
+
 void RemoveBossData( CSprite @sprite )
 {
     const uint id = sprite.getNode().getUniqueId();

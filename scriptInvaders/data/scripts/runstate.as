@@ -111,6 +111,10 @@ final class CRunState : iGameState
     array<uint> mMiniBossHitIds;
     array<int> mMiniBossHitCounts;
 
+    // Hits on each wreck00, by unique node id
+    array<uint> mWreckHitIds;
+    array<int> mWreckHitCounts;
+
     // Pests: one shared spawn timer, the type rotation, and the swarm state
     CTimer mPestSpawnTimer;
     string mLastPestType;
@@ -277,6 +281,8 @@ final class CRunState : iGameState
         mMiniBoss01ShipHitCount = NGameDefs::MINI_BOSS_01_INITIAL_SHIP_HIT_COUNT;
         mMiniBossHitIds.resize( 0 );
         mMiniBossHitCounts.resize( 0 );
+        mWreckHitIds.resize( 0 );
+        mWreckHitCounts.resize( 0 );
 
         mPestSpawnTimer.reset( RandInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
         mPestSpawnTimer.resume();
@@ -571,37 +577,11 @@ final class CRunState : iGameState
         if( (event.type == EVENT_WINDOW_FOCUS_LOST) && !MenuMgr.isActive() )
             MenuMgr.transitionMenu( "pause_tree" );
 
-        if( event.type == NGameDefs::EGE_ENEMY_KILLED )
-        {
-            updateHudProgress( (event.getCode() > 0) ? event.getCode() : 1 );
-        }
-        else if( event.type == NGameDefs::EGE_BUILDING_SAVED )
-        {
-            // A wreck00 killed while attacking a building saved it
-            if( !isBarMax( mHealthBar ) )
-            {
-                mHealthBar.incProgressBarValue( NGameDefs::BUILDING_SAVE_HEAL );
-
-                if( isBarMax( mHealthBar ) )
-                    mHealthBar.setVisible( false );
-                else
-                    mHealthBar.setVisible( true );
-            }
-
-            updateHudProgress( NGameDefs::BUILDING_SAVE_BONUS );
-        }
-        else if( event.type == NGameDefs::EGE_BUILDING_DESTROYED )
+        if( event.type == NGameDefs::EGE_BUILDING_DESTROYED )
         {
             // The last building fell: the same path as the player's death
             if( event.getCode() == 0 )
                 DispatchEvent( NStateDefs::ESE_SHOW_GAME_OVER_MENU );
-        }
-        else if( event.type == NGameDefs::EGE_PEST_KILLED )
-        {
-            updateHudProgress( (event.getCode() > 0) ? event.getCode() : 1 );
-
-            // The next Pest's spawn timer starts when a pest00 dies
-            mPestSpawnTimer.reset( RandInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
         }
         else if( event.type == NGameDefs::EGE_BOSS_DEFEATED )
         {
@@ -1693,113 +1673,205 @@ final class CRunState : iGameState
     }
 
     //
+    //  DESC: Count a hit on a wreck00, by node id
+    //
+    int incWreckHit( CNode @node )
+    {
+        const uint id = node.getUniqueId();
+
+        for( uint i = 0; i < mWreckHitIds.length(); ++i )
+        {
+            if( mWreckHitIds[i] == id )
+                return ++mWreckHitCounts[i];
+        }
+
+        mWreckHitIds.insertLast( id );
+        mWreckHitCounts.insertLast( 1 );
+
+        return 1;
+    }
+
+    //
+    //  DESC: A wreck00 killed while attacking a building saved it: heal the
+    //        player and return the bonus points
+    //
+    int buildingSaveBonus( CSprite @sprite )
+    {
+        if( !ScriptMgr.callBool( "(run)", "Wreck00_IsShaking", int(sprite.getNode().getUniqueId()) ) )
+            return 0;
+
+        if( !isBarMax( mHealthBar ) )
+        {
+            mHealthBar.incProgressBarValue( NGameDefs::BUILDING_SAVE_HEAL );
+
+            if( isBarMax( mHealthBar ) )
+                mHealthBar.setVisible( false );
+        }
+
+        return NGameDefs::BUILDING_SAVE_BONUS;
+    }
+
+    //
+    //  DESC: wreck00 was hit by a player shot or rammed by the player ship
+    //
+    void wreck00Hit( CSprite @sprite, CSprite @hitBySprite )
+    {
+        // Execute the scripts that handle being hit
+        sprite.prepare( "hit", hitBySprite );
+
+        const int hitCount = incWreckHit( sprite.getNode() );
+
+        // In passive mode (frame 0), one hit kills
+        if( sprite.getCurrentFrame() == 0 )
+        {
+            sprite.setCollisionEnable( false );
+            sprite.prepare( "die", hitBySprite );
+            updateHudProgress( NGameDefs::WRECK00_SHIP_HIT_VALUE );
+        }
+        // In aggressive mode (frame 1), takes multiple hits to kill
+        else if( hitCount == NGameDefs::WRECK00_SHIP_HIT_COUNT )
+        {
+            const int saveBonus = buildingSaveBonus( sprite ); // before the die script lets go of the building
+            sprite.setCollisionEnable( false );
+            sprite.prepare( "die", hitBySprite );
+            updateHudProgress( (NGameDefs::WRECK00_SHIP_HIT_VALUE * 2) + saveBonus );
+        }
+    }
+
+    //
+    //  DESC: A pest01 swarm member was killed (by a shot or a ram)
+    //
+    void pest01Killed( CSprite @sprite, CSprite @killerSprite )
+    {
+        // Disturb the swarm and take the member out of it now
+        ScriptMgr.callBool( "(run)", "Pest01_Killed", int(sprite.getNode().getUniqueId()) );
+
+        sprite.setCollisionEnable( false );
+        sprite.prepare( "die", killerSprite );
+
+        updateHudProgress( NGameDefs::PEST01_SHIP_HIT_VALUE +
+            ((countPest01() == 0) ? NGameDefs::PEST01_SWARM_BONUS : 0) );
+    }
+
+    //
     //  DESC: A collision signal from a shot or an enemy
     //
     void collisionCallBack( CSprite &spriteA, CSprite &spriteB )
     {
-        // The shield is a child of the ship: a hit on it is a hit on the ship
+        // The shield was hit: handled like a hit on the player ship, except
+        // the ship takes no damage and there's no explosion, just the impact
+        // sound (the shield is a child of the ship node)
         const bool shieldHit = (spriteB is mShieldSprite);
         CSprite @hitShip = shieldHit ? mShipSprite : spriteB;
 
+        // Player ship was involved in a collision
         if( hitShip.getNode().getId() == NGameDefs::PLAYER_SHIP_ID )
         {
+            spriteA.setCollisionEnable( false );
+
             // A wreck00 projectile hit the ship
             if( spriteA.getNode().getId() == NGameDefs::WRECK00_SHOT_ID )
             {
-                spriteA.setCollisionEnable( false );
-
+                // Was the ship hit by an aggressive shot? That takes more damage
                 damagePlayer( (spriteA.getCurrentFrame() == 1) ?
                     NGameDefs::WRECK00_AGGRESSIVE_SHOT_DAMAGE : NGameDefs::WRECK00_SHOT_DAMAGE, shieldHit );
 
                 playerHitEffect( spriteA, "player_hit", shieldHit );
 
-                // Its hit script frees the shot
+                // Its hit script hides it; its shoot script frees it
                 spriteA.prepare( "hit" );
             }
-            // A wreck00 rammed the ship: damage both, and the wreck may die
+            // A boss00 missile hit the ship
+            else if( spriteA.getNode().getId() == NGameDefs::BOSS00_SHOT_ID )
+            {
+                damagePlayer( NGameDefs::BOSS00_MISSILE_DAMAGE, shieldHit );
+                playerHitEffect( spriteA, "player_hit", shieldHit );
+
+                // Its hit script frees it
+                spriteA.prepare( "hit" );
+            }
+            // The ship collided with a wreck00
             else if( spriteA.getNode().getId() == NGameDefs::WRECK00_SHIP_ID )
             {
+                // Re-enable collision for a wreck00 for the aggressive type
+                spriteA.setCollisionEnable( true );
+
+                // Each wreck00 has its own short ram cooldown, so one ram
+                // counts once without blocking hits on other enemies
                 if( canCollide( spriteA.getNode(), NGameDefs::WRECK00_RAM_COOLDOWN ) )
                 {
                     damagePlayer( NGameDefs::WRECK00_RAM_DAMAGE, shieldHit );
+                    wreck00Hit( spriteA, hitShip );
                     playerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
-
-                    // Counts the hit on the wreck, which can destroy it
-                    spriteA.prepare( "hit", hitShip );
                 }
             }
             // A mine dropped by mini_boss_00 hit the ship
             else if( spriteA.getNode().getId() == NGameDefs::MINI_BOSS_00_MINE_ID )
             {
-                spriteA.setCollisionEnable( false );
-
                 damagePlayer( NGameDefs::MINI_BOSS_00_MINE_DAMAGE, shieldHit );
                 playerHitEffect( spriteA, "player_hit", shieldHit );
 
                 // Its hit script hides it; its drop script frees it
                 spriteA.prepare( "hit" );
             }
-            // A mini-boss rammed the ship
-            else if( (spriteA.getNode().getId() == NGameDefs::MINI_BOSS_00_SHIP_ID) ||
-                     (spriteA.getNode().getId() == NGameDefs::MINI_BOSS_01_SHIP_ID) )
-            {
-                if( mCollisionTimer.expired(true) )
-                {
-                    damagePlayer( NGameDefs::MINI_BOSS_RAM_DAMAGE, shieldHit );
-                    playerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
-                }
-            }
-            // A pest projectile hit the ship
+            // A pest00 missile hit the ship
             else if( spriteA.getNode().getId() == NGameDefs::PEST00_SHOT_ID )
             {
-                spriteA.setCollisionEnable( false );
-
                 damagePlayer( NGameDefs::PEST00_MISSILE_DAMAGE, shieldHit );
                 playerHitEffect( spriteA, "player_hit", shieldHit );
 
                 // Its hit script hides it; its flight script frees it
                 spriteA.prepare( "hit" );
             }
+            // The ship collided with a pest00
+            else if( spriteA.getNode().getId() == NGameDefs::PEST00_SHIP_ID )
+            {
+                // Keep pest00 collidable (the top of this branch disabled it)
+                spriteA.setCollisionEnable( true );
+
+                // Its own short ram cooldown, like wreck00, so one ram counts once
+                if( canCollide( spriteA.getNode(), NGameDefs::PEST00_RAM_COOLDOWN ) )
+                {
+                    // A ram only damages the player ship, never pest00
+                    damagePlayer( NGameDefs::PEST00_RAM_DAMAGE, shieldHit );
+                    playerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
+                }
+            }
+            // A pest01 bolt hit the ship
             else if( spriteA.getNode().getId() == NGameDefs::PEST01_SHOT_ID )
             {
-                spriteA.setCollisionEnable( false );
-
                 damagePlayer( NGameDefs::PEST01_SHOT_DAMAGE, shieldHit );
                 playerHitEffect( spriteA, "player_hit", shieldHit );
 
                 spriteA.prepare( "hit" );
             }
-            // A pest00 rammed the ship: it only damages the player
-            else if( spriteA.getNode().getId() == NGameDefs::PEST00_SHIP_ID )
-            {
-                if( canCollide( spriteA.getNode(), NGameDefs::PEST00_RAM_COOLDOWN ) )
-                {
-                    damagePlayer( NGameDefs::PEST00_RAM_DAMAGE, shieldHit );
-                    playerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
-                }
-            }
-            // A pest01 swarm member rammed the ship: it dies
+            // The ship collided with a pest01 swarm member: it disturbs the
+            // swarm and the member dies
             else if( spriteA.getNode().getId() == NGameDefs::PEST01_SHIP_ID )
             {
                 damagePlayer( NGameDefs::PEST01_RAM_DAMAGE, shieldHit );
                 playerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
 
-                spriteA.setCollisionEnable( false );
-                spriteA.prepare( "die", hitShip );
+                pest01Killed( spriteA, hitShip );
             }
-            // A boss missile hit the ship
-            else if( spriteA.getNode().getId() == NGameDefs::BOSS00_SHOT_ID )
+            // The ship collided with mini_boss_00 or mini_boss_01
+            else if( (spriteA.getNode().getId() == NGameDefs::MINI_BOSS_00_SHIP_ID) ||
+                     (spriteA.getNode().getId() == NGameDefs::MINI_BOSS_01_SHIP_ID) )
             {
-                spriteA.setCollisionEnable( false );
+                spriteA.setCollisionEnable( true );
 
-                damagePlayer( NGameDefs::BOSS00_MISSILE_DAMAGE, shieldHit );
-                playerHitEffect( spriteA, "player_hit", shieldHit );
-
-                spriteA.prepare( "hit" );
+                if( mCollisionTimer.expired(true) )
+                {
+                    damagePlayer( NGameDefs::MINI_BOSS_RAM_DAMAGE, shieldHit );
+                    playerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
+                }
             }
-            // The boss rammed the ship
+            // The ship collided with the boss
             else if( spriteA.getNode().getId() == NGameDefs::BOSS00_SHIP_ID )
             {
+                // Keep the boss collidable (the top of this branch disabled it)
+                spriteA.setCollisionEnable( true );
+
                 if( mCollisionTimer.expired(true) )
                 {
                     damagePlayer( NGameDefs::BOSS00_RAM_DAMAGE, shieldHit );
@@ -1820,12 +1892,10 @@ final class CRunState : iGameState
 
                     if( isBarMax( mHealthBar ) )
                         mHealthBar.setVisible( false );
-                    else
-                        mHealthBar.setVisible( true );
                 }
             }
 
-            // Dead when the health bar is empty
+            // The player dies from the above hit or collision
             if( isBarMin( mHealthBar ) && mShipSprite.isCollisionEnabled() )
             {
                 mPlayerDead = true;
@@ -1844,10 +1914,106 @@ final class CRunState : iGameState
         else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
                  (spriteB.getNode().getId() == NGameDefs::WRECK00_SHIP_ID) )
         {
+            // Stop any more collision detection for the shot
             spriteA.setCollisionEnable( false );
+
+            // Re-enable collision for a wreck00 for the aggressive type
             spriteB.setCollisionEnable( true );
 
+            wreck00Hit( spriteB, spriteA );
+
+            SoundMgr.play( "(run)", "enemy_explosion" );
+        }
+        // A player shot hit a pest00
+        else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
+                 (spriteB.getNode().getId() == NGameDefs::PEST00_SHIP_ID) )
+        {
+            // Stop any more collision detection for the shot
+            spriteA.setCollisionEnable( false );
+
+            // Execute the script that handles being hit (the explosion)
             spriteB.prepare( "hit", spriteA );
+
+            // While spinning the hit slows the spin; enough stop it, one hit
+            // from death. Otherwise count hits until it dies.
+            if( ScriptMgr.callBool( "(run)", "Pest00_ApplyShotHit", int(spriteB.getNode().getUniqueId()) ) )
+            {
+                spriteB.setCollisionEnable( false );
+                spriteB.prepare( "die", spriteA );
+                updateHudProgress( NGameDefs::PEST00_SHIP_HIT_VALUE );
+
+                // The spawn timer for the next pest00 starts when this one dies
+                mPestSpawnTimer.reset( RandInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
+            }
+
+            SoundMgr.play( "(run)", "enemy_explosion" );
+        }
+        // A player shot hit a pest01 swarm member
+        else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
+                 (spriteB.getNode().getId() == NGameDefs::PEST01_SHIP_ID) )
+        {
+            // Stop any more collision detection for the shot
+            spriteA.setCollisionEnable( false );
+
+            // Execute the script that handles being hit (the explosion)
+            spriteB.prepare( "hit", spriteA );
+
+            pest01Killed( spriteB, spriteA );
+
+            SoundMgr.play( "(run)", "enemy_explosion" );
+        }
+        // A player shot hit mini_boss_00
+        else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
+                 (spriteB.getNode().getId() == NGameDefs::MINI_BOSS_00_SHIP_ID) )
+        {
+            spriteA.setCollisionEnable( false );
+
+            spriteB.prepare( "hit", spriteA );
+
+            const int hits = incMiniBossHit( spriteB.getNode() );
+
+            if( hits == mMiniBoss00ShipHitCount )
+            {
+                spriteB.setCollisionEnable( false );
+                spriteB.prepare( "die" );
+
+                updateHudProgress( NGameDefs::MINI_BOSS_00_SHIP_HIT_VALUE );
+                SoundMgr.play( "(run)", "mini_boss_00_descend_to_crash" );
+                SoundMgr.fadeTo( "(run)", "mini_boss_00_loop_sound", 0.0, 2000, NDefs::ESND_FADE_STOP );
+
+                mMiniBossSpawnTimer.reset();
+
+                // Each kill makes the next mini_boss_00 take more hits
+                if( mMiniBoss00ShipHitCount < NGameDefs::MINI_BOSS_00_MAX_SHIP_HIT_COUNT )
+                    mMiniBoss00ShipHitCount += NGameDefs::MINI_BOSS_00_SHIP_HIT_INC;
+            }
+
+            SoundMgr.play( "(run)", "enemy_explosion" );
+        }
+        // A player shot hit mini_boss_01
+        else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
+                 (spriteB.getNode().getId() == NGameDefs::MINI_BOSS_01_SHIP_ID) )
+        {
+            spriteA.setCollisionEnable( false );
+
+            spriteB.prepare( "hit", spriteA );
+
+            const int hits = incMiniBossHit( spriteB.getNode() );
+
+            if( hits == mMiniBoss01ShipHitCount )
+            {
+                spriteB.setCollisionEnable( false );
+                spriteB.prepare( "die" );
+
+                updateHudProgress( NGameDefs::MINI_BOSS_01_SHIP_HIT_VALUE );
+                SoundMgr.fadeTo( "(run)", "mini_boss_01_loop_sound", 0.0, 2000, NDefs::ESND_FADE_STOP );
+
+                mMiniBossSpawnTimer.reset();
+
+                // Each kill makes the next mini_boss_01 take more hits
+                if( mMiniBoss01ShipHitCount < NGameDefs::MINI_BOSS_01_MAX_SHIP_HIT_COUNT )
+                    mMiniBoss01ShipHitCount += NGameDefs::MINI_BOSS_01_SHIP_HIT_INC;
+            }
 
             SoundMgr.play( "(run)", "enemy_explosion" );
         }
@@ -1855,13 +2021,31 @@ final class CRunState : iGameState
         else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
                  (spriteB.getNode().getId() == NGameDefs::BOSS00_SHIP_ID) )
         {
+            // Stop any more collision detection for the shot
             spriteA.setCollisionEnable( false );
-            spriteB.prepare( "hit", spriteA );
+
+            // The boss only takes damage while attacking a building (hit bar active)
+            if( ScriptMgr.callBool( "(run)", "Boss00_IsVulnerable", int(spriteB.getNode().getUniqueId()) ) )
+            {
+                // Explosion + hide the player shot
+                spriteB.prepare( "hit", spriteA );
+                SoundMgr.play( "(run)", "enemy_explosion" );
+
+                // Drain the hit bar; depleted interrupts the attack and costs
+                // a health point (returns true when health is depleted)
+                if( ScriptMgr.callBool( "(run)", "Boss00_ApplyShotHit", int(spriteB.getNode().getUniqueId()) ) )
+                {
+                    spriteB.setCollisionEnable( false );
+                    spriteB.prepare( "die", spriteA );
+                    updateHudProgress( NGameDefs::BOSS00_SHIP_HIT_VALUE );
+                }
+            }
         }
         // A player shot hit the health character
         else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
                  (spriteB.getNode().getId() == NGameDefs::HEALTH_CHARACTER) )
         {
+            // Stop any more collision detection for the shot and the health character
             spriteA.setCollisionEnable( false );
             spriteB.setCollisionEnable( false );
 
@@ -1871,65 +2055,6 @@ final class CRunState : iGameState
             SoundMgr.play( "(run)", "gore_splat" );
 
             mHealthSpawnTimer.reset();
-        }
-        // A player shot hit a pest
-        else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
-                 ((spriteB.getNode().getId() == NGameDefs::PEST00_SHIP_ID) ||
-                  (spriteB.getNode().getId() == NGameDefs::PEST01_SHIP_ID)) )
-        {
-            spriteA.setCollisionEnable( false );
-            spriteB.prepare( "hit", spriteA );
-
-            SoundMgr.play( "(run)", "enemy_explosion" );
-        }
-        // A player shot hit a mini-boss
-        else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
-                 ((spriteB.getNode().getId() == NGameDefs::MINI_BOSS_00_SHIP_ID) ||
-                  (spriteB.getNode().getId() == NGameDefs::MINI_BOSS_01_SHIP_ID)) )
-        {
-            spriteA.setCollisionEnable( false );
-
-            spriteB.prepare( "hit", spriteA );
-
-            const int hits = incMiniBossHit( spriteB.getNode() );
-
-            if( spriteB.getNode().getId() == NGameDefs::MINI_BOSS_00_SHIP_ID )
-            {
-                if( hits >= mMiniBoss00ShipHitCount )
-                {
-                    spriteB.setCollisionEnable( false );
-                    spriteB.prepare( "die" );
-
-                    updateHudProgress( NGameDefs::MINI_BOSS_00_SHIP_HIT_VALUE );
-                    SoundMgr.play( "(run)", "mini_boss_00_descend_to_crash" );
-                    SoundMgr.fadeTo( "(run)", "mini_boss_00_loop_sound", 0.0, 2000, NDefs::ESND_FADE_STOP );
-
-                    mMiniBossSpawnTimer.reset();
-
-                    // Each kill makes the next mini_boss_00 take more hits
-                    if( mMiniBoss00ShipHitCount < NGameDefs::MINI_BOSS_00_MAX_SHIP_HIT_COUNT )
-                        mMiniBoss00ShipHitCount += NGameDefs::MINI_BOSS_00_SHIP_HIT_INC;
-                }
-            }
-            else
-            {
-                if( hits >= mMiniBoss01ShipHitCount )
-                {
-                    spriteB.setCollisionEnable( false );
-                    spriteB.prepare( "die" );
-
-                    updateHudProgress( NGameDefs::MINI_BOSS_01_SHIP_HIT_VALUE );
-                    SoundMgr.fadeTo( "(run)", "mini_boss_01_loop_sound", 0.0, 2000, NDefs::ESND_FADE_STOP );
-
-                    mMiniBossSpawnTimer.reset();
-
-                    // Each kill makes the next mini_boss_01 take more hits
-                    if( mMiniBoss01ShipHitCount < NGameDefs::MINI_BOSS_01_MAX_SHIP_HIT_COUNT )
-                        mMiniBoss01ShipHitCount += NGameDefs::MINI_BOSS_01_SHIP_HIT_INC;
-                }
-            }
-
-            SoundMgr.play( "(run)", "enemy_explosion" );
         }
     }
 

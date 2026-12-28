@@ -1,7 +1,7 @@
 
 //
 //  FILE:  pest01.as
-//  DESC:  pest01's sprite scripts: the AI entry, the hit, the die, and its bolt
+//  DESC:  pest01's sprite scripts: the AI entry, the die, and its bolt
 //
 
 //
@@ -42,29 +42,40 @@ void Run_SpawnPest01Swarm()
 }
 
 //
-//  DESC: A swarm member was hit by a player shot: explosion, then it dies
-//  PARAM: CSprite &sprite - the member
-//         CSprite &projectileSprite - the player shot
+//  DESC: A pest01 swarm member was killed (by a shot or a ram), called
+//        synchronously by the run state's collision callback: disturb the
+//        swarm and take the member out of it, as the JavaScript die script
+//        constructor does
+//  PARAM: int nodeId - the member node's unique id
 //
-void Pest01Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
+bool Pest01_Killed( int nodeId )
 {
-    CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
+    AI_Pest01_Group @swarm = cast<AI_Pest01_Group>( AIMgr.getGroup( "AI_Pest01" ) );
+    if( swarm !is null )
+        swarm.disturbSwarm();
 
-    CNode @explodeNode = enemyStrategy.create( "explode" );
-    if ( explodeNode !is null )
-        explodeNode.getSprite().prepare( "explode", projectileSprite, sprite, enemyStrategy );
+    const uint id = uint( nodeId );
 
-    // Hide the player shot; its script frees it when it leaves the view
-    if( projectileSprite.getNode().getId() == NGameDefs::PLAYER_SHOT_ID )
-        projectileSprite.setVisible( false );
+    for( uint i = 0; i < gPest01Ids.length(); ++i )
+    {
+        if( gPest01Ids[i] == id )
+        {
+            CPest01Data @data = gPest01Data[i];
+            data.swarmAlive = false;
 
-    sprite.setCollisionEnable( false );
-    sprite.prepare( "die", projectileSprite );
+            if( swarm !is null )
+                swarm.memberDied( data.slot );
+
+            break;
+        }
+    }
+
+    return true;
 }
 
 //
-//  DESC: A swarm member died (shot or rammed): score it, and the last one
-//        gives the swarm bonus. Falls off the bottom of the screen spinning.
+//  DESC: A swarm member died (shot or rammed): falls off the bottom of
+//        the screen spinning. The score is handled by the collision callback.
 //  PARAM: CSprite &sprite - the member
 //         CSprite &projectileSprite - what killed it
 //
@@ -74,35 +85,10 @@ void Pest01Ship_Die( CSprite &sprite, CSprite &projectileSprite )
 
     // No longer part of the swarm
     if( data !is null )
-    {
         data.swarmAlive = false;
-
-        AI_Pest01_Group @swarm = cast<AI_Pest01_Group>( AIMgr.getGroup( "AI_Pest01" ) );
-        if( swarm !is null )
-        {
-            swarm.disturbSwarm();
-            swarm.memberDied( data.slot );
-        }
-    }
 
     // Shot or rammed: the angry art as it falls
     sprite.setFrame( 1 );
-
-    // The members still alive (not counting this one)
-    int remaining = 0;
-    CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
-    for( uint i = 0; i < enemyStrategy.getActiveCount(); ++i )
-    {
-        CNode @node = enemyStrategy.getActiveNode( i );
-        if( (node.getId() == NGameDefs::PEST01_SHIP_ID) && node.getSprite().isCollisionEnabled() )
-            remaining++;
-    }
-
-    // A swarm member only scores; the last one also gives the swarm bonus.
-    // The shared Pest spawn timer resets in handleEnemySpawn() when the
-    // swarm is gone, as the JavaScript game does.
-    const int score = NGameDefs::PEST01_SHIP_HIT_VALUE + ((remaining == 0) ? NGameDefs::PEST01_SWARM_BONUS : 0);
-    DispatchEvent( NGameDefs::EGE_ENEMY_KILLED, score );
 
     RemoveAIHead( sprite );
 

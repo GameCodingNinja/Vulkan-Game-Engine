@@ -1,8 +1,8 @@
 
 //
 //  FILE:  pest00.as
-//  DESC:  pest00's sprite scripts: the AI entry, the hit (spin hits), the
-//         die, and its homing missile
+//  DESC:  pest00's sprite scripts: the AI entry, the die, and its homing
+//         missile
 //
 
 //
@@ -14,25 +14,47 @@ void AI_Pest00( CSprite &sprite )
 }
 
 //
-//  DESC: Hit by a player shot. While spinning the hit slows the spin (one
-//        missile fewer); enough of them knock it out, one hit from death.
-//        Otherwise it counts to its hit count, then it dies.
-//  PARAM: CSprite &sprite - the pest00
-//         CSprite &projectileSprite - the player shot
+//  DESC: Apply a player shot to a pest00's hit state (called synchronously
+//        by the run state's collision callback). While spinning the hit
+//        slows the spin (one missile fewer); enough of them knock it out,
+//        one hit from death. Otherwise it counts toward its hit count.
+//  PARAM: int nodeId - the pest00 node's unique id
+//  RET: bool - true when this shot kills it
 //
-void Pest00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
+bool Pest00_ApplyShotHit( int nodeId )
 {
-    CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
+    const uint id = uint( nodeId );
+    CPest00Data @data = null;
 
-    CNode @explodeNode = enemyStrategy.create( "explode" );
-    if( explodeNode !is null )
-        explodeNode.getSprite().prepare( "explode", projectileSprite, sprite, enemyStrategy );
+    for( uint i = 0; i < gPest00Ids.length(); ++i )
+    {
+        if( gPest00Ids[i] == id )
+        {
+            @data = gPest00Data[i];
+            break;
+        }
+    }
 
-    // Hide the player shot; its script frees it when it leaves the view
-    if( projectileSprite.getNode().getId() == NGameDefs::PLAYER_SHOT_ID )
-        projectileSprite.setVisible( false );
+    if( data is null )
+    {
+        // Not created yet (before its AI's first update): create it from the node
+        CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
+        if( enemyStrategy !is null )
+        {
+            for( uint i = 0; i < enemyStrategy.getActiveCount(); ++i )
+            {
+                CNode @node = enemyStrategy.getActiveNode( i );
+                if( (node.getUniqueId() == id) && (node.getId() == NGameDefs::PEST00_SHIP_ID) )
+                {
+                    @data = Pest00Data( node.getSprite(), true );
+                    break;
+                }
+            }
+        }
+    }
 
-    CPest00Data @data = Pest00Data( sprite, true );
+    if( data is null )
+        return false;
 
     if( data.spinning )
     {
@@ -45,16 +67,12 @@ void Pest00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
             // The shot its spin to a stop: one more hit kills it
             data.hitCount = NGameDefs::PEST00_SHIP_HIT_COUNT - 1;
         }
+
+        return false;
     }
-    else
-    {
-        data.hitCount++;
-        if( data.hitCount >= NGameDefs::PEST00_SHIP_HIT_COUNT )
-        {
-            sprite.setCollisionEnable( false );
-            sprite.prepare( "die", projectileSprite );
-        }
-    }
+
+    data.hitCount++;
+    return data.hitCount >= NGameDefs::PEST00_SHIP_HIT_COUNT;
 }
 
 //
@@ -64,9 +82,6 @@ void Pest00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
 //
 void Pest00Ship_Die( CSprite &sprite, CSprite &projectileSprite )
 {
-    // Score for the kill, and the spawn timer for the next pest starts over
-    DispatchEvent( NGameDefs::EGE_PEST_KILLED, NGameDefs::PEST00_SHIP_HIT_VALUE );
-
     RemoveAIHead( sprite );
 
     const float dest = -(Settings.getDeviceSizeHalf().h + sprite.getNode().getRadius());

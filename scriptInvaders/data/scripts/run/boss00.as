@@ -1,8 +1,8 @@
 
 //
 //  FILE:  boss00.as
-//  DESC:  boss00's sprite scripts: the AI entry, the hit (health and hit
-//         bars), the die with death bursts, and its missiles
+//  DESC:  boss00's sprite scripts: the AI entry, the hit, the die with
+//         death bursts, and its missiles
 //
 
 //
@@ -14,30 +14,30 @@ void AI_Boss00( CSprite &sprite )
 }
 
 //
-//  DESC: Hit by a player shot while vulnerable: drain the hit bar; when it's
-//        empty the attack is interrupted and the boss loses a health point.
-//  PARAM: CSprite &sprite - the boss
-//         CSprite &projectileSprite - the player shot
+//  DESC: Is the boss vulnerable (attacking a building, hit bar active)?
+//  PARAM: int nodeId - the boss node's unique id
 //
-void Boss00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
+bool Boss00_IsVulnerable( int nodeId )
 {
-    CBossData @data = BossData( sprite, true );
+    CBossData @data = BossDataById( uint( nodeId ) );
 
-    // Only takes damage while attacking a building (hit bar active)
-    if( !data.vulnerable )
-        return;
+    return (data !is null) && data.vulnerable;
+}
 
-    CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
+//
+//  DESC: Apply a player shot to the boss while vulnerable (called
+//        synchronously by the run state's collision callback): drain the
+//        hit bar; when it's empty the attack is interrupted and the boss
+//        loses a health point.
+//  PARAM: int nodeId - the boss node's unique id
+//  RET: bool - true when the boss's health is depleted
+//
+bool Boss00_ApplyShotHit( int nodeId )
+{
+    CBossData @data = BossDataById( uint( nodeId ) );
 
-    CNode @explodeNode = enemyStrategy.create( "explode" );
-    if( explodeNode !is null )
-        explodeNode.getSprite().prepare( "explode", projectileSprite, sprite, enemyStrategy );
-
-    // Hide the player shot; its script frees it when it leaves the view
-    if( projectileSprite.getNode().getId() == NGameDefs::PLAYER_SHOT_ID )
-        projectileSprite.setVisible( false );
-
-    SoundMgr.play( "(run)", "enemy_explosion" );
+    if( (data is null) || !data.vulnerable )
+        return false;
 
     // Drain the hit bar
     data.bossHitBar -= 1;
@@ -59,13 +59,33 @@ void Boss00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
 
         // Health depleted: the boss dies
         if( data.bossHealth <= 0 )
-        {
-            sprite.setCollisionEnable( false );
-            sprite.prepare( "die" );
-
-            DispatchEvent( NGameDefs::EGE_ENEMY_KILLED, NGameDefs::BOSS00_SHIP_HIT_VALUE );
-        }
+            return true;
     }
+
+    return false;
+}
+
+//
+//  DESC: A player shot hit the boss: show the explosion and hide the shot.
+//        The hit bar, health and death are handled by the run state's
+//        collision callback, as in the JavaScript game.
+//  PARAM: CSprite &sprite - the boss
+//         CSprite &projectileSprite - the player shot
+//
+void Boss00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
+{
+    if( projectileSprite.getNode().getId() != NGameDefs::PLAYER_SHIP_ID )
+    {
+        CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
+
+        CNode @explodeNode = enemyStrategy.create( "explode" );
+        if( explodeNode !is null )
+            explodeNode.getSprite().prepare( "explode", projectileSprite, sprite, enemyStrategy );
+    }
+
+    // Hide the player shot; its script frees it when it leaves the view
+    if( projectileSprite.getNode().getId() == NGameDefs::PLAYER_SHOT_ID )
+        projectileSprite.setVisible( false );
 }
 
 //

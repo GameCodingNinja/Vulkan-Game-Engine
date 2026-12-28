@@ -3,8 +3,8 @@
 ## Status
 Plan reviewed; all seven open questions resolved (including keeping the
 port's current no-`gameReady` implementation and updating JS in Phase 14,
-dropping rewarded-ad blocking via the ad/menu flow). Phases 1-5 are
-committed; Phase 6 is implemented and awaiting review/commit; Phases 7-14
+dropping rewarded-ad blocking via the ad/menu flow). Phases 1-6 are
+committed; Phase 7 is implemented and awaiting review/commit; Phases 8-14
 remain. Phase 3 consolidated timer handling on the engine script timer; old
 timer-only phases (health interval, level-up wreck reset, pause timing) were
 folded into it.
@@ -677,25 +677,44 @@ correct; restart clears state.
 
 ### Phase 7 — Wreck/building-save score grouping
 **Scope:** Finding #6 score part (old parity #12).
-**Changes:**
-- In `run/wreck00.as` `Wreck00Ship_Die()` (and `Hit` if needed): compute
-  saved/aggressive state before clearing `data.building`/shaking:
-  - passive (`frame 0`): score = `WRECK00_SHIP_HIT_VALUE` (1); no save
-    bonus/heal.
-  - aggressive (`frame 1`): score = `WRECK00_SHIP_HIT_VALUE * 2` plus
-    `BUILDING_SAVE_BONUS` if `data.shaking && data.building`; dispatch one
-    `EGE_ENEMY_KILLED` with that combined score.
-  - If saved: player heal must happen with JS `buildingSaveBonus` semantics
-    (only if health not max; inc `BUILDING_SAVE_HEAL`; hide bar if max)
-    separately from score update. Either reuse `EGE_BUILDING_SAVED` as a
-    heal-only event (remove its `updateHudProgress` in runstate handler) or
-    add a clearly named heal event; update `runstate.collisionCallBack`/
-    handleEvent so `EGE_ENEMY_KILLED` performs exactly one
-    `updateHudProgress`.
-- Verify one combined `updateHudProgress` call per wreck death changes
-  level-up timing correctly (bar-max checked once before adding total);
-  boss/mini-boss/pest scores stay unchanged.
-- Update AGENTS notes for score events.
+**Changes (implemented):**
+- Handle wreck00 hit counting, death and scoring in the run state's
+  collision callback, as the JavaScript game does, not in the wreck00
+  script:
+  - `run/wreck00.as` `Wreck00Ship_Hit()` only plays the hit effect/hides
+    the shot; `Wreck00Ship_Die()` only handles the fall and cleanup.
+  - `runstate.as` `collisionCallBack()` calls `wreck00Hit()` for player
+    shots and rams; it counts per-wreck hits by node id (like the
+    mini-boss counters), kills passive (frame 0) in one hit for
+    `WRECK00_SHIP_HIT_VALUE`, and kills aggressive (frame 1) on
+    `WRECK00_SHIP_HIT_COUNT` for `WRECK00_SHIP_HIT_VALUE * 2` plus
+    `BUILDING_SAVE_BONUS`.
+  - `buildingSaveBonus()` mirrors JS: only when the wreck is shaking a
+    building, heal the player if the health bar is not max (inc
+    `BUILDING_SAVE_HEAL`, hide if max) and return the bonus; score/heal
+    happen directly, with one combined `updateHudProgress()` call per
+    wreck death.
+  - `Wreck00_IsShaking( int nodeId )` in `(run)` exposes the AI's shaking
+    state to `buildingSaveBonus()` through a new
+    `ScriptMgr.callBool( group, funcName, int )` overload.
+  - Remove `EGE_BUILDING_SAVED`.
+  - `collisionCallBack()` follows the JS branch order and player collision
+    disable/re-enable pattern, splits the mini-boss branches with `==` hit
+    counting, and drops the extra `setVisible(true)` on health pickup.
+  - Move Pest00/Pest01/Boss collision handling into `collisionCallBack()`
+    as in JS (superseding Phase 6's event-based pest score delivery):
+    - Pest00: shot branch calls `Pest00_ApplyShotHit` for the spin/hit
+      count, disables/prepares die at the threshold, scores
+      `PEST00_SHIP_HIT_VALUE` and resets `mPestSpawnTimer` directly.
+    - Pest01: `pest01Killed()` calls `Pest01_Killed` (disturb swarm/remove
+      member), disables/prepares die, and scores member + swarm bonus if
+      `countPest01() == 0`, matching JS.
+    - Boss: shot branch checks `Boss00_IsVulnerable`, calls
+      `Boss00_ApplyShotHit` for hit bar/interrupt/health, and kills/scores
+      when health is depleted; `Boss00Ship_Hit` is only the hit effect.
+    - Pest00/Pest01 now use `Wreck00Ship_Hit` like JS; removed
+      `EGE_ENEMY_KILLED` and `EGE_PEST_KILLED` and their handlers.
+- Update AGENTS and library notes for the helper call and score handling.
 **Testing:** Build/smoke; passive kill +1; aggressive kill +2; aggressive
 kill while shaking a building with damaged health heals +10 and scores +4
 once; health full still scores +4 without heal; progress bar crossing max
@@ -906,8 +925,8 @@ in the JS repository.
   (`CLOUD_MIN_Y/MAX_Y`, `MAX_CLOUDS`, `RADAR_SCALE`, reward feature IDs,
   etc.) so future comparisons are easier.
 - Consider a small phase to mirror remaining collision details
-  (`DestroyHealthCharacter` individual recycle/destroy, `>=` hit count,
-  health pickup visibility) if play tests show differences.
+  (`DestroyHealthCharacter` individual recycle/destroy, health-character
+  `targetBuilding` release) if play tests show differences.
 - Document in AGENTS that cross-group `EGE_*` events add up to one frame of
   latency where JS uses direct state calls, so future ports don't re-report
   them as bugs (resolved decision 3).

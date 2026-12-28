@@ -528,12 +528,13 @@ void CScriptMgr::call( const std::string & group, const std::string & funcName )
 
 //
 //  DESC: Run a boolean function from another script group to its end now on
-//        a pooled context
+//        a pooled context. A nonzero arg is passed as its int argument.
 //  PARAM: const std::string & group - script group (module) name
 //         const std::string & funcName - function name in that group
+//         int arg - optional int argument (0 means the function takes none)
 //  RET: the function's bool return value
 //
-bool CScriptMgr::callBool( const std::string & group, const std::string & funcName )
+bool CScriptMgr::callBool( const std::string & group, const std::string & funcName, int arg )
 {
     asIScriptFunction * pScriptFunc = getPtrToFunc( group, funcName );
     asIScriptContext * pContext = getContext();
@@ -541,7 +542,14 @@ bool CScriptMgr::callBool( const std::string & group, const std::string & funcNa
 
     try
     {
-        prepare( pScriptFunc, pContext );
+        if( arg != 0 )
+        {
+            const CScriptParam params[] = { CScriptParam( arg ) };
+            prepare( pScriptFunc, pContext, params );
+        }
+        else
+            prepare( pScriptFunc, pContext );
+
         executeScript( pContext );
         ThrowIfSuspended( pContext, pScriptFunc );
         result = (pContext->GetReturnByte() != 0);
