@@ -84,6 +84,8 @@ void CScriptMgr::cleanup()
 
         waitForThreads();
 
+        CExclusiveLock lock( m_scriptMutex );
+
         // Free AI tree instances and their script objects before the engine
         // shuts down
         CAIMgr::Instance().cleanup();
@@ -105,6 +107,8 @@ void CScriptMgr::cleanup()
 //
 void CScriptMgr::clear()
 {
+    CExclusiveLock lock( m_scriptMutex );
+
     // Release the context pool
     for( auto iter : m_pContextPoolVec )
         iter->Release();
@@ -124,6 +128,8 @@ void CScriptMgr::clear()
 //
 void CScriptMgr::loadGroup( const std::string & group )
 {
+    CExclusiveLock lock( m_scriptMutex );
+
     // Make sure the group we are looking has been defined in the list table file
     auto listTableIter = m_listTableMap.find( group );
     if( listTableIter == m_listTableMap.end() )
@@ -205,6 +211,9 @@ void CScriptMgr::buildScript( asIScriptModule * pScriptModule, const std::string
 //
 asIScriptContext * CScriptMgr::getContext()
 {
+    CSharedLock lock( m_scriptMutex );
+    std::lock_guard<std::mutex> dataLock( m_dataMutex );
+
     asIScriptContext * pContext = nullptr;
 
     ++m_activeContextCounter;
@@ -235,6 +244,9 @@ asIScriptContext * CScriptMgr::getContext()
 //
 void CScriptMgr::recycleContext( asIScriptContext * pContext )
 {
+    CSharedLock lock( m_scriptMutex );
+    std::lock_guard<std::mutex> dataLock( m_dataMutex );
+
     if( m_pContextPoolVec.size() < (float)m_activeContextCounter * m_maxPoolPercentage )
         m_pContextPoolVec.push_back( pContext );
     else
@@ -249,6 +261,9 @@ void CScriptMgr::recycleContext( asIScriptContext * pContext )
 //
 asIScriptFunction * CScriptMgr::getPtrToFunc( const std::string & group, const std::string & name )
 {
+    CSharedLock lock( m_scriptMutex );
+    std::lock_guard<std::mutex> dataLock( m_dataMutex );
+
     // Create the map group if it doesn't already exist
     auto mapMapIter = m_scriptFunctMapMap.find( group );
     if( mapMapIter == m_scriptFunctMapMap.end() )
@@ -289,6 +304,9 @@ asIScriptFunction * CScriptMgr::getPtrToFunc( const std::string & group, const s
 //
 asITypeInfo * CScriptMgr::getPtrToTypeInfo( const std::string & typeDecl )
 {
+    CSharedLock lock( m_scriptMutex );
+    std::lock_guard<std::mutex> dataLock( m_dataMutex );
+
     // See if this declaration pointer has already been saved
     auto mapIter = m_pTypeDeclMap.find( typeDecl );
     if( mapIter == m_pTypeDeclMap.end() )
@@ -363,6 +381,9 @@ asIScriptEngine * CScriptMgr::getEnginePtr()
 //
 void CScriptMgr::freeGroup( const std::string & group )
 {
+    CExclusiveLock lock( m_scriptMutex );
+    std::lock_guard<std::mutex> dataLock( m_dataMutex );
+
     // Make sure the group we are looking for exists
     auto listTableIter = m_listTableMap.find( group );
     if( listTableIter == m_listTableMap.end() )
@@ -389,6 +410,8 @@ void CScriptMgr::prepare(
     const std::string & funcName,
     const std::vector<CScriptParam> & paramVec )
 {
+    CSharedLock lock( m_scriptMutex );
+
     prepare( group, funcName, m_pActiveContextVec, paramVec );
 }
 
@@ -398,6 +421,8 @@ void CScriptMgr::prepare(
     std::vector<asIScriptContext *> & pContextVec,
     const std::vector<CScriptParam> & paramVec )
 {
+    CSharedLock lock( m_scriptMutex );
+
     // Get a context from the script manager pool
     pContextVec.push_back( getContext() );
 
@@ -410,6 +435,8 @@ void CScriptMgr::prepare(
     asIScriptContext * pContext,
     const std::vector<CScriptParam> & paramVec )
 {
+    CSharedLock lock( m_scriptMutex );
+
     prepare( getPtrToFunc( group, funcName ), pContext, paramVec );
 }
 
@@ -422,6 +449,8 @@ void CScriptMgr::prepare(
     std::vector<asIScriptContext *> & pContextVec,
     std::span<const CScriptParam> params )
 {
+    CSharedLock lock( m_scriptMutex );
+
     // Get a context from the script manager pool
     pContextVec.push_back( getContext() );
 
@@ -433,6 +462,8 @@ void CScriptMgr::prepare(
     asIScriptContext * pContext,
     std::span<const CScriptParam> params )
 {
+    CSharedLock lock( m_scriptMutex );
+
     // Prepare the function to run
     if( pContext->Prepare( pScriptFunc ) < 0 )
     {
@@ -484,6 +515,8 @@ void CScriptMgr::prepare(
 //
 void CScriptMgr::call( asIScriptFunction * pScriptFunc, std::span<const CScriptParam> params )
 {
+    CSharedLock lock( m_scriptMutex );
+
     asIScriptContext * pContext = getContext();
 
     try
@@ -522,6 +555,8 @@ static void ThrowIfSuspended( asIScriptContext * pContext, asIScriptFunction * p
 //
 void CScriptMgr::call( const std::string & group, const std::string & funcName )
 {
+    CSharedLock lock( m_scriptMutex );
+
     call( getPtrToFunc( group, funcName ) );
 }
 
@@ -536,6 +571,8 @@ void CScriptMgr::call( const std::string & group, const std::string & funcName )
 //
 bool CScriptMgr::callBool( const std::string & group, const std::string & funcName, int arg )
 {
+    CSharedLock lock( m_scriptMutex );
+
     asIScriptFunction * pScriptFunc = getPtrToFunc( group, funcName );
     asIScriptContext * pContext = getContext();
     bool result = false;
@@ -571,6 +608,8 @@ bool CScriptMgr::callBool( const std::string & group, const std::string & funcNa
 void CScriptMgr::prepareMethod(
     asIScriptObject * pObject, asIScriptFunction * pMethod, asIScriptContext * pContext, std::span<const CScriptParam> params )
 {
+    CSharedLock lock( m_scriptMutex );
+
     prepare( pMethod, pContext, params );
 
     if( pObject != nullptr )
@@ -607,6 +646,8 @@ static void ThrowIfSuspended( asIScriptContext * pContext, asIScriptFunction * p
 //
 void CScriptMgr::callMethod( asIScriptObject * pObject, asIScriptFunction * pMethod, std::span<const CScriptParam> params )
 {
+    CSharedLock lock( m_scriptMutex );
+
     asIScriptContext * pContext = getContext();
 
     try
@@ -630,6 +671,8 @@ void CScriptMgr::callMethod( asIScriptObject * pObject, asIScriptFunction * pMet
 //
 int CScriptMgr::callIntMethod( asIScriptObject * pObject, asIScriptFunction * pMethod, std::span<const CScriptParam> params )
 {
+    CSharedLock lock( m_scriptMutex );
+
     asIScriptContext * pContext = getContext();
     int result = 0;
 
@@ -656,6 +699,8 @@ int CScriptMgr::callIntMethod( asIScriptObject * pObject, asIScriptFunction * pM
 //
 bool CScriptMgr::callBoolMethod( asIScriptObject * pObject, asIScriptFunction * pMethod, std::span<const CScriptParam> params )
 {
+    CSharedLock lock( m_scriptMutex );
+
     asIScriptContext * pContext = getContext();
     bool result = false;
 
@@ -682,6 +727,8 @@ bool CScriptMgr::callBoolMethod( asIScriptObject * pObject, asIScriptFunction * 
 //
 asIScriptObject * CScriptMgr::createScriptObject( asIScriptFunction * pFactory, std::span<const CScriptParam> params )
 {
+    CSharedLock lock( m_scriptMutex );
+
     asIScriptContext * pContext = getContext();
     asIScriptObject * pObject = nullptr;
 
@@ -715,6 +762,8 @@ asIScriptObject * CScriptMgr::createScriptObject( asIScriptFunction * pFactory, 
 //
 void CScriptMgr::prepareSpawn( const std::string & funcName, const std::string & group )
 {
+    CSharedLock lock( m_scriptMutex );
+
     auto pContex = asGetActiveContext();
     if( pContex || !group.empty() )
     {
@@ -757,6 +806,8 @@ bool CScriptMgr::update()
 
 void CScriptMgr::update( std::vector<asIScriptContext *> & pContextVec, const bool forcedUpdate )
 {
+    CSharedLock lock( m_scriptMutex );
+
     // This is to allow for "forced Updates" when a new script has been added.
     // A new script is always the last one in the vector
     size_t i = 0;
@@ -792,6 +843,8 @@ void CScriptMgr::update( std::vector<asIScriptContext *> & pContextVec, const bo
 //
 void CScriptMgr::executeScript( asIScriptContext * pContext )
 {
+    CSharedLock lock( m_scriptMutex );
+
     // See if this context is still being used
     if( (pContext->GetState() == asEXECUTION_SUSPENDED) ||
         (pContext->GetState() == asEXECUTION_PREPARED) )
@@ -815,6 +868,8 @@ void CScriptMgr::executeScript( asIScriptContext * pContext )
 //
 std::string CScriptMgr::getErrorStr( asIScriptContext * pContext ) const
 {
+    CSharedLock lock( m_scriptMutex );
+
     // There's no exception string when Execute() itself failed
     const char * pExceptionStr = pContext->GetExceptionString();
     std::string errorStr = NGenFunc::FormatString( "ERROR executing script (%s).",
@@ -848,6 +903,8 @@ std::string CScriptMgr::getErrorStr( asIScriptContext * pContext ) const
 //
 void CScriptMgr::spawnByThread( const std::string & funcName, const std::string & group )
 {
+    CSharedLock lock( m_scriptMutex );
+
     std::string grp = group;
     asIScriptContext * pCaller = asGetActiveContext();
     if( grp.empty() && (pCaller != nullptr) )
@@ -861,14 +918,32 @@ void CScriptMgr::spawnByThread( const std::string & funcName, const std::string 
     pSpawn->thread = std::jthread( [this, pScriptFunc, pRaw]()
     {
         std::string errorStr;
-        asIScriptContext * pContext = m_pEngine->CreateContext();
+        asIScriptContext * pContext = nullptr;
+        bool prepared = false;
+        int execReturnCode = asEXECUTION_ERROR;
+
+        {
+            CExclusiveLock lock( m_scriptMutex );
+            pContext = m_pEngine->CreateContext();
+            if( pContext != nullptr )
+            {
+                if( pContext->Prepare( pScriptFunc ) < 0 )
+                    execReturnCode = asEXECUTION_ERROR;
+                else
+                    prepared = true;
+            }
+        }
 
         if( pContext == nullptr )
             errorStr = NGenFunc::FormatString( "Couldn't create a context for %s.", pScriptFunc->GetDeclaration() );
 
         else
         {
-            const int execReturnCode = (pContext->Prepare( pScriptFunc ) < 0) ? asEXECUTION_ERROR : pContext->Execute();
+            // Run the thread's script outside the lock so the main thread can
+            // keep updating while it loads. Its calls back into the manager
+            // lock their engine access.
+            if( prepared )
+                execReturnCode = pContext->Execute();
 
             if( (execReturnCode == asEXECUTION_ERROR) || (execReturnCode == asEXECUTION_EXCEPTION) )
                 errorStr = getErrorStr( pContext );
@@ -880,7 +955,10 @@ void CScriptMgr::spawnByThread( const std::string & funcName, const std::string 
                     pScriptFunc->GetDeclaration() );
             }
 
-            pContext->Release();
+            {
+                CExclusiveLock lock( m_scriptMutex );
+                pContext->Release();
+            }
         }
 
         if( !errorStr.empty() )
@@ -934,5 +1012,7 @@ void CScriptMgr::joinThreads( bool all )
 //
 void CScriptMgr::setMaxPoolPercentage( float poolPercentage )
 {
+    std::lock_guard<std::mutex> dataLock( m_dataMutex );
+
     m_maxPoolPercentage = poolPercentage;
 }

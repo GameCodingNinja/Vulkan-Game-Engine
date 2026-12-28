@@ -117,10 +117,18 @@ same repository. Data and script groups for the level are named `(run)`.
     menus pause the seven JS-paused timers through
     `pauseGameTimers()`/`resumeGameTimers()`, while slow-heal and
     collision/ram timing stay wall-clock; per-enemy ram times use
-    `HighResTimer.getTime()`. It transforms strategies then menus, and draws
-    the world, the wrap-around passes (enemies included in a wider band),
-    the player, the radar strip (design-space top of the screen), the upper
-    HUD, then the menus. It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`, opens
+    `HighResTimer.getTime()`. Its member initializers acquire the strategy
+    (including the background strategy), camera (including radar and
+    train), player/HUD references, radar list, and cached action ids like
+    the JS constructor; `init()` calls `initClouds()` once to place the
+    clouds using the background strategy, then `initLevel()`, `initMusic()`,
+    and `resetLevelState()`, and does the state-change work.
+    It transforms menus, then cameras, then strategies,
+    and draws the world,
+    the wrap-around pass (`_buildings_`, `_forground_`, and the active
+    train; enemies in a wider band), the player, the radar strip
+    (design-space top of the screen, fixed `radarCamera1` then
+    `radarCamera2`), the upper HUD, then the menus. It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`, opens
     the game over menu when the player dies or every building has finished
     falling (`Building_Die` removes a falling building from the AI building
     list at once, counts it in `gBuildingsFallingCount`, and dispatches
@@ -160,10 +168,12 @@ same repository. Data and script groups for the level are named `(run)`.
 - The load thread must only load what the main thread doesn't read while
   it runs: object data, textures, lights, script groups, menus, and
   strategies it doesn't activate. Sound loads on the main thread because
-  `CSoundMgr::update()` walks the sound groups every frame. Until the
-  load completes the main thread must not `Spawn()`, prepare scripts, or
-  activate, deactivate, or delete strategies; `main()` and the startup
-  state keep running meanwhile, as AngelScript allows.
+  `CSoundMgr::update()` walks the sound groups every frame. `CScriptMgr`
+  serializes script execution with script builds and menu init, so
+  `main()` and the startup state keep running while the load thread
+  builds scripts; the main thread can also `Spawn()` and prepare scripts.
+  Until the load completes it must not activate, deactivate, or delete
+  strategies or touch objects and managers the load thread is loading.
 - Menus load and init on the thread. Init prepares the controls' scripts.
   A `prepareOnInit` script with `forceUpdate` runs on the load thread, so
   it must not play sounds or touch other main-thread state.

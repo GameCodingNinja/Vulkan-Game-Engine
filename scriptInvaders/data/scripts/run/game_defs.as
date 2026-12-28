@@ -12,6 +12,11 @@ namespace NGameDefs
     // The static background layers wrap at this distance
     const float LOOPING_BKG_WRAP_DIST = 1280;
 
+    // The buildings are also rendered with the wrap around camera once the
+    // view is past these
+    const float BUILDINGS_WRAP_RENDER_MIN = -4900;
+    const float BUILDINGS_WRAP_RENDER_MAX = 5000;
+
     // The enemies render across the wrap point in a wider band than the
     // buildings (big enemies like the boss sit right up to it)
     const float ENEMY_WRAP_RENDER_DIST = 4500;

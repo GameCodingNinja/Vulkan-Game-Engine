@@ -3,8 +3,8 @@
 ## Status
 Plan reviewed; all seven open questions resolved (including keeping the
 port's current no-`gameReady` implementation and updating JS in Phase 14,
-dropping rewarded-ad blocking via the ad/menu flow). Phases 1-10 are
-committed; Phase 11 is implemented and awaiting review/commit; Phases 12-14
+dropping rewarded-ad blocking via the ad/menu flow). Phases 1-11 are
+committed; Phase 12 is implemented and awaiting review/commit; Phases 13-14
 remain. Phase 3 consolidated timer handling on the engine script timer; old
 timer-only phases (health interval, level-up wreck reset, pause timing) were
 folded into it.
@@ -825,19 +825,25 @@ work; restart clears state on next game over.
 
 ### Phase 12 — Wrap-pass render list, radar order, render/transform order
 **Scope:** Finding #9 (old parity #11 + new render items).
-**Changes:**
+**Changes (implemented):**
 - Remove `_buildingsback_` and `_buildingsfront_` wrap renders in
-  `render()`; match JS wrap pass: `_buildings_`, `_forground_`, and active
-  `_train_` only. Use `NGameDefs` constants for wrap thresholds (add
-  `BUILDINGS_WRAP_RENDER_MIN/MAX = -4900/5000` and use existing
-  `ENEMY_WRAP_RENDER_DIST` instead of hardcoded values).
-- Render radar cameras in fixed camera1 then camera2 order (matching JS),
-  even though `radarCamAry` swaps for placement; keep design-space viewport
-  engine adaptation. Do not add a `gameReady` guard; Phase 14 removes the JS
-  `gameReady` guards so both always render/transform.
-- Align transform order only if safe: JS `menuManager.transform()` then
-  `cameraManager.transform()` then strategies; test menus/world alignment.
-- Update AGENTS notes if render/wrap notes mention extra passes.
+  `render()`; match JS wrap pass: `_buildings_`, `_forground_` (with
+  `forgroundCamera`), and active `_train_` (with `trainCamera`) only.
+- Added `NGameDefs::BUILDINGS_WRAP_RENDER_MIN/MAX = -4900/5000` and use them
+  and existing `ENEMY_WRAP_RENDER_DIST` in the render checks.
+- Render radar cameras in fixed `radarCamera1` then `radarCamera2` order
+  (matching JS), even though `radarCamAry` swaps for placement; keep the
+  design-space viewport engine adaptation and no `gameReady` guard.
+- The run state's member initializers acquire the strategies (including the
+  background strategy), camera references (including radar and train),
+  player/HUD references, radar list, and cached action ids like the JS
+  constructor. `init()` calls `initClouds()` once to place the clouds at
+  random using `mBackgroundStrategy`, then `initLevel()`, `initMusic()`, and
+  `resetLevelState()`; `initLevel()` rebuilds `radarCamAry` after a restart
+  clears it.
+- Align `transform()` order to JS: `MenuMgr.transform()`,
+  `CameraMgr.transform()`, then strategies.
+- Updated AGENTS render/transform notes.
 **Testing:** Build/smoke; fly to both wrap edges/marker; verify buildings/
 parallax/forground/train/player/enemies/radar draw without seams/flashes
 and same wrap behavior; radar strip aligned at 1280x720 and resized windows;

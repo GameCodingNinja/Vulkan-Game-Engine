@@ -29,27 +29,38 @@ final class CRunState : iGameState
     array<float> mCloudSpeed;
 
     // The strategies the manager runs, and the ones the state runs itself
-    CStrategy @mPlayerStrategy;
-    CStrategy @mEnemyStrategy;
-    CStrategy @mEnemyShotStrategy;
-    CStrategy @mUpperHudStrategy;
-    CStrategy @mLowerHudStrategy;
-    CStrategy @mBuildingsStrategy;
-    CStrategy @mBuildingsbackStrategy;
-    CStrategy @mBuildingsfrontStrategy;
-    CStrategy @mForgroundStrategy;
-    array<CCamera @> mRadarCamAry;
+    CStrategy @mBackgroundStrategy = StrategyMgr.getStrategy( "_background_" );
+    CStrategy @mPlayerStrategy = StrategyMgr.getStrategy( "_player_ship_" );
+    CStrategy @mEnemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
+    CStrategy @mEnemyShotStrategy = StrategyMgr.getStrategy( "_enemy_shot_" );
+    CStrategy @mUpperHudStrategy = StrategyMgr.getStrategy( "_upper_hud_" );
+    CStrategy @mLowerHudStrategy = StrategyMgr.getStrategy( "_lower_hud_" );
+    CStrategy @mBuildingsStrategy = StrategyMgr.getStrategy( "_buildings_" );
+    CStrategy @mBuildingsbackStrategy = StrategyMgr.getStrategy( "_buildingsback_" );
+    CStrategy @mBuildingsfrontStrategy = StrategyMgr.getStrategy( "_buildingsfront_" );
+    CStrategy @mForgroundStrategy = StrategyMgr.getStrategy( "_forground_" );
+
+    // Camera references, acquired like the JavaScript constructor
+    CCamera @mBuildingsbackCamera = CameraMgr.get( "buildingsbackCamera" );
+    CCamera @mBuildingsfrontCamera = CameraMgr.get( "buildingsfrontCamera" );
+    CCamera @mBuildingsCamera = CameraMgr.get( "buildingsCamera" );
+    CCamera @mForgroundCamera = CameraMgr.get( "forgroundCamera" );
+    CCamera @mRunCamera = CameraMgr.get( "runCamera" );
+    CCamera @mRadarCamera1 = CameraMgr.get( "radarCamera1" );
+    CCamera @mRadarCamera2 = CameraMgr.get( "radarCamera2" );
+    CCamera @mWrapAroundCamera = CameraMgr.get( "wrapAroundCamera" );
+    array<CCamera @> mRadarCamAry = { mRadarCamera1, mRadarCamera2 };
 
     // The player ship's nodes and controls
-    CSprite @mShipSprite;
-    CObject @mShipObject;
-    CSprite @mFireTailSprite;
-    CSprite @mShieldSprite;
-    uiControl @mHealthBar;
-    uiControl @mBoostBar;
-    uiControl @mShieldBar;
-    uiControl @mHudProgressBar;
-    CSprite @mHudRunFont;
+    CSprite @mShipSprite = mPlayerStrategy.getNode( "player_ship" ).getSprite();
+    CObject @mShipObject = mPlayerStrategy.getNode( "player_ship" ).findChild( "playerShip_object" ).getObject();
+    CSprite @mFireTailSprite = mPlayerStrategy.getNode( "player_ship" ).findChild( "player_fire_tail" ).getSprite();
+    CSprite @mShieldSprite = mPlayerStrategy.getNode( "player_ship" ).findChild( "player_shield" ).getSprite();
+    uiControl @mHealthBar = mPlayerStrategy.getNode( "player_ship" ).findChild( "UIProgressBar" ).getControl();
+    uiControl @mBoostBar = mPlayerStrategy.getNode( "player_ship" ).findChild( "UIBoostBar" ).getControl();
+    uiControl @mShieldBar = mPlayerStrategy.getNode( "player_ship" ).findChild( "UIShieldBar" ).getControl();
+    uiControl @mHudProgressBar = mUpperHudStrategy.getNode( "run_progress_bar" ).getControl();
+    CSprite @mHudRunFont = mUpperHudStrategy.getNode( "run_font" ).getSprite();
 
     // Movement easing
     CEasing mEasingX;
@@ -76,8 +87,10 @@ final class CRunState : iGameState
     // The train
     CTimer mTrainTimer;
     int mTrainDir = 0;
-    CSprite @mTrainSprite;
-    CNode @mTrainNode;
+    CStrategy @mTrainStrategy = null;
+    CSprite @mTrainSprite = null;
+    CNode @mTrainNode = null;
+    CCamera @mTrainCamera = CameraMgr.get( "trainCamera" );
 
     // The run's progress
     int mPlayerRun = 1;
@@ -97,7 +110,7 @@ final class CRunState : iGameState
     // one takes (which grows per kill)
     CTimer mMiniBossSpawnTimer;
     bool mAllowMiniBoss = false;
-    string mLastMiniBossType;
+    string mLastMiniBossType = "";
     int mMiniBossStreakCount = 0;
     bool mFoughtMiniBoss00 = false;
     bool mFoughtMiniBoss01 = false;
@@ -117,7 +130,7 @@ final class CRunState : iGameState
 
     // Pests: one shared spawn timer, the type rotation, and the swarm state
     CTimer mPestSpawnTimer;
-    string mLastPestType;
+    string mLastPestType = "";
     int mPestStreakCount = 0;
     bool mSwarmActive = false;
 
@@ -139,18 +152,18 @@ final class CRunState : iGameState
     CTimer mMusicTimer;
 
     // Cached action ids
-    int mLeftId = 0;
-    int mRightId = 0;
-    int mUpId = 0;
-    int mDownId = 0;
-    int mShootId = 0;
-    int mBoostId = 0;
-    int mShieldId = 0;
+    int mLeftId = ActionMgr.getActionId( "left" );
+    int mRightId = ActionMgr.getActionId( "right" );
+    int mUpId = ActionMgr.getActionId( "up" );
+    int mDownId = ActionMgr.getActionId( "down" );
+    int mShootId = ActionMgr.getActionId( "shoot" );
+    int mBoostId = ActionMgr.getActionId( "boost" );
+    int mShieldId = ActionMgr.getActionId( "shield" );
 
     // Was a menu up last frame (to pause and resume the looping sounds),
     // and the active menu's name for the close crossfade
     bool mMenuWasActive = false;
-    string mActiveMenuName;
+    string mActiveMenuName = "";
 
     // A restart was picked on the game over menu (ignores another pick during its fade)
     bool mRestartPicked = false;
@@ -172,6 +185,7 @@ final class CRunState : iGameState
     {
         @gRunState = this;
 
+        initClouds();
         initLevel();
         initMusic();
         resetLevelState();
@@ -182,15 +196,6 @@ final class CRunState : iGameState
 
         // The collision signal routes hits to the state
         SetCollisionSignal( @runCollisionCallback );
-
-        // Cache the action ids once
-        mLeftId = ActionMgr.getActionId( "left" );
-        mRightId = ActionMgr.getActionId( "right" );
-        mUpId = ActionMgr.getActionId( "up" );
-        mDownId = ActionMgr.getActionId( "down" );
-        mShootId = ActionMgr.getActionId( "shoot" );
-        mBoostId = ActionMgr.getActionId( "boost" );
-        mShieldId = ActionMgr.getActionId( "shield" );
 
         // One update moves the new nodes into the active lists, so they show
         // behind the pause menu while the strategy updates are paused
@@ -251,11 +256,10 @@ final class CRunState : iGameState
         @mBuildingsfrontStrategy = StrategyMgr.getStrategy( "_buildingsfront_" );
         @mForgroundStrategy = StrategyMgr.getStrategy( "_forground_" );
 
-        mRadarCamAry.insertLast( CameraMgr.get( "radarCamera1" ) );
-        mRadarCamAry.insertLast( CameraMgr.get( "radarCamera2" ) );
-
-        if( !reload )
-            initClouds();
+        // Restore the radar swap list (a restart cleared it)
+        mRadarCamAry.resize( 0 );
+        mRadarCamAry.insertLast( mRadarCamera1 );
+        mRadarCamAry.insertLast( mRadarCamera2 );
 
         initPlayerShip();
         initHud();
@@ -268,6 +272,10 @@ final class CRunState : iGameState
     {
         mTrainTimer.reset( RandInt( 10000, 25000 ) );
         mTrainTimer.resume();
+        mTrainDir = 0;
+        @mTrainStrategy = null;
+        @mTrainSprite = null;
+        @mTrainNode = null;
 
         mWreck00SpawnTimer.reset( 2500 );
         mWreck00SpawnTimer.resume();
@@ -396,6 +404,7 @@ final class CRunState : iGameState
         @mHudProgressBar = null;
         @mHudRunFont = null;
 
+        @mTrainStrategy = null;
         @mTrainSprite = null;
         @mTrainNode = null;
     }
@@ -418,11 +427,9 @@ final class CRunState : iGameState
     //
     void initClouds()
     {
-        CStrategy @background = StrategyMgr.getStrategy( "_background_" );
-
         for( int i = 0; i < NGameDefs::MAX_CLOUDS; ++i )
         {
-            CSprite @sprite = background.getNode( "cloud_" + i ).getSprite();
+            CSprite @sprite = mBackgroundStrategy.getNode( "cloud_" + i ).getSprite();
 
             mClouds.insertLast( sprite );
             mCloudSpeed.insertLast( RandomArbitrary( 0.001, 0.02 ) );
@@ -803,11 +810,8 @@ final class CRunState : iGameState
         // at its normal position by the time the boss is in view
         if( mBossBattleActive && (mBossSprite !is null) )
         {
-            CCamera @buildingsCamera = CameraMgr.get( "buildingsCamera" );
-            CCamera @runCamera = CameraMgr.get( "runCamera" );
-
-            float bossDeltaX = (mBossSprite.getPos().x + buildingsCamera.getPos().x) -
-                (mShipSprite.getPos().x + runCamera.getPos().x);
+            float bossDeltaX = (mBossSprite.getPos().x + mBuildingsCamera.getPos().x) -
+                (mShipSprite.getPos().x + mRunCamera.getPos().x);
             bossDeltaX = WrapDelta( bossDeltaX, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
             fastCameraEasing = ((moveDir == MOVE_RIGHT) == (bossDeltaX > 0));
@@ -937,7 +941,7 @@ final class CRunState : iGameState
             const float camEase = mCameraEasingX.getValue();
             if( camEase != 0 )
             {
-                const float shipScreenX = mShipSprite.getPos().x + CameraMgr.get( "runCamera" ).getPos().x;
+                const float shipScreenX = mShipSprite.getPos().x + mRunCamera.getPos().x;
                 const float distLeft = (camEase > 0) ? (CAMERA_EASING_SOFT_LIMIT + shipScreenX) : (CAMERA_EASING_SOFT_LIMIT - shipScreenX);
                 const float absEase = abs( camEase );
 
@@ -1047,35 +1051,28 @@ final class CRunState : iGameState
             }
 
             // Move the cameras with the ship
-            CCamera @runCamera = CameraMgr.get( "runCamera" );
-            CCamera @buildingsCamera = CameraMgr.get( "buildingsCamera" );
-            CCamera @buildingsbackCamera = CameraMgr.get( "buildingsbackCamera" );
-            CCamera @buildingsfrontCamera = CameraMgr.get( "buildingsfrontCamera" );
-            CCamera @forgroundCamera = CameraMgr.get( "forgroundCamera" );
-            CCamera @wrapAroundCamera = CameraMgr.get( "wrapAroundCamera" );
-
-            runCamera.incPos( easingVal );
-            forgroundCamera.incPos( easingVal );
-            buildingsCamera.incPos( easingVal );
-            buildingsbackCamera.incPos( easingVal * 0.25 );
-            buildingsfrontCamera.incPos( easingVal * 0.5 );
+            mRunCamera.incPos( easingVal );
+            mForgroundCamera.incPos( easingVal );
+            mBuildingsCamera.incPos( easingVal );
+            mBuildingsbackCamera.incPos( easingVal * 0.25 );
+            mBuildingsfrontCamera.incPos( easingVal * 0.5 );
 
             // Loop the static backgrounds
-            wrapCameraIfPast( buildingsbackCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
-            wrapCameraIfPast( buildingsfrontCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
-            wrapCameraIfPast( forgroundCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
+            wrapCameraIfPast( mBuildingsbackCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
+            wrapCameraIfPast( mBuildingsfrontCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
+            wrapCameraIfPast( mForgroundCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
 
             // Reset the buildings camera once the wrap-around camera fills the gap
-            if( buildingsCamera.getPos().x < -6200 )
-                buildingsCamera.incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
-            else if( buildingsCamera.getPos().x > 6300 )
-                buildingsCamera.incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+            if( mBuildingsCamera.getPos().x < -6200 )
+                mBuildingsCamera.incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
+            else if( mBuildingsCamera.getPos().x > 6300 )
+                mBuildingsCamera.incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
             // Near the wrap point, put the wrap-around camera on the other side's view
-            if( buildingsCamera.getPos().x < -4500 )
-                wrapAroundCamera.setPos( -(buildingsCamera.getPos().x + (NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2)) );
-            else if( buildingsCamera.getPos().x > 4500 )
-                wrapAroundCamera.setPos( -(buildingsCamera.getPos().x - (NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2)) );
+            if( mBuildingsCamera.getPos().x < -4500 )
+                mWrapAroundCamera.setPos( -(mBuildingsCamera.getPos().x + (NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2)) );
+            else if( mBuildingsCamera.getPos().x > 4500 )
+                mWrapAroundCamera.setPos( -(mBuildingsCamera.getPos().x - (NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2)) );
 
             // Stop the up/down movement at the screen's edges. The rendered
             // (transformed) position is used, as the JavaScript game does.
@@ -1095,7 +1092,7 @@ final class CRunState : iGameState
             // Keep the ship on the screen, in X. Tighter while the boss screen is
             // locked, so the fight keeps the ship in view
             {
-                const float shipScreenX = mShipSprite.getPos().x + runCamera.getPos().x;
+                const float shipScreenX = mShipSprite.getPos().x + mRunCamera.getPos().x;
                 const float shipLimitX = halfSize.w - (mBossScreenLock ? float(NGameDefs::BOSS00_SCREEN_LOCK_EDGE) : PLAYER_SCREEN_EDGE);
 
                 if( shipScreenX > shipLimitX )
@@ -1110,14 +1107,14 @@ final class CRunState : iGameState
                 for( uint i = 0; i < mPlayerStrategy.getActiveCount(); ++i )
                     mPlayerStrategy.getActiveNode( i ).getObject().incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
-                runCamera.incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+                mRunCamera.incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
             }
             else if( mShipSprite.getPos().x > NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
             {
                 for( uint i = 0; i < mPlayerStrategy.getActiveCount(); ++i )
                     mPlayerStrategy.getActiveNode( i ).getObject().incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
 
-                runCamera.incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
+                mRunCamera.incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
             }
 
             // The fire tail cycles while the ship thrusts (until the JS script
@@ -1237,8 +1234,6 @@ final class CRunState : iGameState
     //
     bool handleBossScreenLock()
     {
-        CCamera @buildingsCamera = CameraMgr.get( "buildingsCamera" );
-        CCamera @runCamera = CameraMgr.get( "runCamera" );
         const CSize halfSize = Settings.getDeviceSizeHalf();
 
         if( mBossBattleActive && (mBossSprite !is null) )
@@ -1249,7 +1244,7 @@ final class CRunState : iGameState
                 int(mBossSprite.getNode().getUniqueId()) );
 
             // Boss X on the screen (camera pos is the negated world position)
-            float bossScreenX = mBossSprite.getPos().x + buildingsCamera.getPos().x;
+            float bossScreenX = mBossSprite.getPos().x + mBuildingsCamera.getPos().x;
             bossScreenX = WrapDelta( bossScreenX, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
             // Coming into view: slow the ship down once, before the lock
@@ -1257,7 +1252,7 @@ final class CRunState : iGameState
             {
                 if( bossVulnerable &&
                     (abs( bossScreenX ) < NGameDefs::BOSS00_BRAKE_START_DIST) &&
-                    buildingsCamera.inViewY( mBossSprite.getTransPos(), mBossSprite.getNode().getRadius() ) )
+                    mBuildingsCamera.inViewY( mBossSprite.getTransPos(), mBossSprite.getNode().getRadius() ) )
                 {
                     mBossBrakeDone = true;
                     startBossBrake( bossScreenX );
@@ -1273,7 +1268,7 @@ final class CRunState : iGameState
             {
                 mBossScreenLock = bossVulnerable &&
                     (abs( bossScreenX ) < (halfSize.w - NGameDefs::BOSS00_SCREEN_LOCK_INSET)) &&
-                    buildingsCamera.inViewY( mBossSprite.getTransPos(), mBossSprite.getNode().getRadius() );
+                    mBuildingsCamera.inViewY( mBossSprite.getTransPos(), mBossSprite.getNode().getRadius() );
             }
             else if( !bossVulnerable ||
                 (abs( bossScreenX ) > (halfSize.w + NGameDefs::BOSS00_SCREEN_LOCK_INSET)) )
@@ -1298,7 +1293,7 @@ final class CRunState : iGameState
             {
                 easeToCruiseSpeed();
 
-                const float dir = -runCamera.getPos().x - mShipSprite.getPos().x;
+                const float dir = -mRunCamera.getPos().x - mShipSprite.getPos().x;
                 if( (mLastMoveDirX == MOVE_LEFT) ? (dir > -NGameDefs::CAMERA_EASING_OFFSET) : (dir < NGameDefs::CAMERA_EASING_OFFSET) )
                     startCameraEasing( mLastMoveDirX );
             }
@@ -1317,7 +1312,7 @@ final class CRunState : iGameState
     //
     void startBossBrake( float bossScreenX )
     {
-        const float shipScreenX = mShipSprite.getPos().x + CameraMgr.get( "runCamera" ).getPos().x;
+        const float shipScreenX = mShipSprite.getPos().x + mRunCamera.getPos().x;
 
         if( (mEasingX.getValue() != 0) && ((mEasingX.getValue() > 0) == (bossScreenX > shipScreenX)) )
         {
@@ -1336,7 +1331,7 @@ final class CRunState : iGameState
         mBossScreenLock = false;
         mCameraEasingX.clear();
 
-        const float shipScreenX = mShipSprite.getPos().x + CameraMgr.get( "runCamera" ).getPos().x;
+        const float shipScreenX = mShipSprite.getPos().x + mRunCamera.getPos().x;
 
         if( (mLastMoveDirX == MOVE_LEFT) && (mEasingX.getValue() < 0) && (shipScreenX < NGameDefs::CAMERA_EASING_OFFSET) )
         {
@@ -1426,6 +1421,7 @@ final class CRunState : iGameState
                 ((mTrainDir == -1) && ((mTrainSprite.getTransPos().x + mTrainNode.getRadius()) < -640)) )
             {
                 StrategyMgr.deactivateStrategy( "_train_" );
+                @mTrainStrategy = null;
                 @mTrainSprite = null;
                 @mTrainNode = null;
                 mTrainTimer.reset( RandInt( 10000, 25000 ) );
@@ -1434,6 +1430,7 @@ final class CRunState : iGameState
         else if( mTrainTimer.expired(false, true) )
         {
             CStrategy @train = StrategyMgr.activateStrategy( "_train_" );
+            @mTrainStrategy = train;
             @mTrainNode = train.getNode( "train" );
             @mTrainSprite = mTrainNode.getSprite();
 
@@ -2279,10 +2276,11 @@ final class CRunState : iGameState
     }
 
     //
-    //  DESC: Transform the strategies, then the menus
+    //  DESC: Transform the menus, cameras, then the strategies
     //
     void transform() override
     {
+        MenuMgr.transform();
         CameraMgr.transform();
 
         StrategyMgr.transform();
@@ -2291,8 +2289,6 @@ final class CRunState : iGameState
         mEnemyStrategy.transform();
         mEnemyShotStrategy.transform();
         mPlayerStrategy.transform();
-
-        MenuMgr.transform();
     }
 
     //
@@ -2304,26 +2300,22 @@ final class CRunState : iGameState
         StrategyMgr.render();
 
         // The wrap-around camera fills the gap at the world's edge
-        CCamera @buildingsCamera = CameraMgr.get( "buildingsCamera" );
-        CCamera @wrapAroundCamera = CameraMgr.get( "wrapAroundCamera" );
-        const float buildingsX = buildingsCamera.getPos().x;
+        const float buildingsX = mBuildingsCamera.getPos().x;
 
-        if( (buildingsX < -4900) || (buildingsX > 5000) )
+        if( (buildingsX < NGameDefs::BUILDINGS_WRAP_RENDER_MIN) || (buildingsX > NGameDefs::BUILDINGS_WRAP_RENDER_MAX) )
         {
-            mBuildingsStrategy.render( wrapAroundCamera );
-            mBuildingsbackStrategy.render( wrapAroundCamera );
-            mBuildingsfrontStrategy.render( wrapAroundCamera );
-            mForgroundStrategy.render( CameraMgr.get( "forgroundCamera" ) );
+            mBuildingsStrategy.render( mWrapAroundCamera );
+            mForgroundStrategy.render( mForgroundCamera );
 
-            if( mTrainSprite !is null )
-                StrategyMgr.getStrategy( "_train_" ).render( CameraMgr.get( "trainCamera" ) );
+            if( mTrainStrategy !is null )
+                mTrainStrategy.render( mTrainCamera );
         }
 
         // The enemies across the wrap point, in a wider band than the buildings
         if( (buildingsX < -NGameDefs::ENEMY_WRAP_RENDER_DIST) || (buildingsX > NGameDefs::ENEMY_WRAP_RENDER_DIST) )
         {
-            mEnemyStrategy.render( wrapAroundCamera );
-            mEnemyShotStrategy.render( wrapAroundCamera );
+            mEnemyStrategy.render( mWrapAroundCamera );
+            mEnemyShotStrategy.render( mWrapAroundCamera );
         }
 
         mEnemyStrategy.render();
@@ -2334,13 +2326,14 @@ final class CRunState : iGameState
         // The radar strip: the top of the screen, in design space. It starts
         // 3 pixels above the top so the radar scene clears the strip's line.
         Device.setViewport( 0, 0, 1280, 66 );
-        for( uint i = 0; i < mRadarCamAry.length(); ++i )
-        {
-            mBuildingsStrategy.render( mRadarCamAry[i] );
-            mEnemyStrategy.render( mRadarCamAry[i] );
-            mEnemyShotStrategy.render( mRadarCamAry[i] );
-            mPlayerStrategy.render( mRadarCamAry[i] );
-        }
+        mBuildingsStrategy.render( mRadarCamera1 );
+        mEnemyStrategy.render( mRadarCamera1 );
+        mEnemyShotStrategy.render( mRadarCamera1 );
+        mPlayerStrategy.render( mRadarCamera1 );
+        mBuildingsStrategy.render( mRadarCamera2 );
+        mEnemyStrategy.render( mRadarCamera2 );
+        mEnemyShotStrategy.render( mRadarCamera2 );
+        mPlayerStrategy.render( mRadarCamera2 );
         Device.clearViewport();
 
         mUpperHudStrategy.render();

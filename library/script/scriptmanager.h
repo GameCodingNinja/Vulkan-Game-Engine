@@ -3,7 +3,8 @@
 //  FILE:  scriptmanager.h
 //  DESC:  Class to manage AngelScripts. Every call runs on
 //         the main thread, except the function a
-//         spawnByThread() thread runs.
+//         spawnByThread() thread runs. Script engine
+//         access is serialized with main thread updates.
 //
 
 #ifndef __script_manager_h__
@@ -24,6 +25,7 @@
 #include <thread>
 #include <atomic>
 #include <mutex>
+#include <condition_variable>
 
 // Forward declaration(s)
 class asIScriptEngine;
@@ -214,6 +216,115 @@ private:
         std::atomic<bool> done = false;
     };
     std::vector<std::unique_ptr<SSpawnThread>> m_spawnThreadVec;
+
+    // Shared script execution slices may run at the same time (multiple
+    // contexts), while an engine build or module change is exclusive.
+    // Readers are recursive per thread, so a script that re-enters the
+    // manager while a build waits cannot deadlock. A waiting build stops
+    // new readers, so it cannot be starved by the main thread's frames.
+    class CScriptEngineMutex
+    {
+    public:
+        void lockShared()
+        {
+            const std::thread::id id = std::this_thread::get_id();
+            std::unique_lock<std::mutex> lock( m_mutex );
+
+            auto iter = m_sharedCounts.find( id );
+            if( (iter != m_sharedCounts.end()) && (iter->second > 0) )
+            {
+                ++iter->second;
+                ++m_sharedCount;
+                return;
+            }
+
+            m_cond.wait( lock, [this]()
+            {
+                return !m_exclusive && (m_exclusiveWaiting == 0);
+            } );
+
+            m_sharedCounts.emplace( id, 1 );
+            ++m_sharedCount;
+        }
+
+        void unlockShared()
+        {
+            std::lock_guard<std::mutex> lock( m_mutex );
+
+            const std::thread::id id = std::this_thread::get_id();
+            auto iter = m_sharedCounts.find( id );
+            if( (iter != m_sharedCounts.end()) && (--iter->second == 0) )
+                m_sharedCounts.erase( iter );
+
+            if( --m_sharedCount == 0 )
+                m_cond.notify_all();
+        }
+
+        void lockExclusive()
+        {
+            const std::thread::id id = std::this_thread::get_id();
+            std::unique_lock<std::mutex> lock( m_mutex );
+
+            if( m_exclusive && (m_exclusiveOwner == id) )
+            {
+                ++m_exclusiveDepth;
+                return;
+            }
+
+            ++m_exclusiveWaiting;
+            m_cond.wait( lock, [this]()
+            {
+                return !m_exclusive && (m_sharedCount == 0);
+            } );
+            --m_exclusiveWaiting;
+
+            m_exclusive = true;
+            m_exclusiveOwner = id;
+            m_exclusiveDepth = 1;
+        }
+
+        void unlockExclusive()
+        {
+            std::lock_guard<std::mutex> lock( m_mutex );
+            if( --m_exclusiveDepth == 0 )
+            {
+                m_exclusive = false;
+                m_exclusiveOwner = std::thread::id();
+                m_cond.notify_all();
+            }
+        }
+
+    private:
+        std::mutex m_mutex;
+        std::condition_variable m_cond;
+        bool m_exclusive = false;
+        std::thread::id m_exclusiveOwner;
+        int m_exclusiveDepth = 0;
+        int m_exclusiveWaiting = 0;
+        int m_sharedCount = 0;
+        std::map<std::thread::id, int> m_sharedCounts;
+    };
+
+    struct CSharedLock
+    {
+        explicit CSharedLock( CScriptEngineMutex & rMutex ) : m_rMutex(rMutex) { m_rMutex.lockShared(); }
+        ~CSharedLock() { m_rMutex.unlockShared(); }
+        CScriptEngineMutex & m_rMutex;
+    };
+
+    struct CExclusiveLock
+    {
+        explicit CExclusiveLock( CScriptEngineMutex & rMutex ) : m_rMutex(rMutex) { m_rMutex.lockExclusive(); }
+        ~CExclusiveLock() { m_rMutex.unlockExclusive(); }
+        CScriptEngineMutex & m_rMutex;
+    };
+
+    // Guards AngelScript execution against module builds and module changes.
+    mutable CScriptEngineMutex m_scriptMutex;
+
+    // Guards the function/type maps and the context pool used by both the
+    // main thread and the load thread.
+    mutable std::mutex m_dataMutex;
 
     // The first spawnByThread() error, for update() to rethrow
     std::mutex m_threadErrorMutex;
