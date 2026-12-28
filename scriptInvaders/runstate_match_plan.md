@@ -3,10 +3,9 @@
 ## Status
 Plan reviewed; all seven open questions resolved (including keeping the
 port's current no-`gameReady` implementation and updating JS in Phase 14,
-dropping rewarded-ad blocking via the ad/menu flow). Phases 1-12 are
-committed; Phase 13 is implemented and awaiting review/commit (including the
-Phase 12 wrap-around camera constant follow-up); Phase 14 remains. Phase 3
-consolidated timer handling on the engine script timer; old
+dropping rewarded-ad blocking via the ad/menu flow). Phases 1-13 are
+committed; Phase 14 is implemented and awaiting review/commit in the JS
+repository. Phase 3 consolidated timer handling on the engine script timer; old
 timer-only phases (health interval, level-up wreck reset, pause timing) were
 folded into it.
 
@@ -390,13 +389,18 @@ slow-heal, boost/shield and camera order differ.
 ### Out of scope / already accepted differences
 - Rewarded ads are out of scope for the port (`startAd`,
   `rewardedAdCallbacks`, `ESE_GAME_AD_FINISHED`, `restart_game_with_ad`,
-  `game_over_ad_tree`, ad messages, `platform.hasRewardedAds()`); JS keeps
-  its ad flow in Phase 14, but rewarded-ad blocking via the ad/menu flow is
-  dropped as no longer needed.
+  `game_over_ad_tree`, ad messages, `platform.hasRewardedAds()`). After
+  Phase 14 this ad support was also removed from the JS library, index.html,
+  and game (menus, state events, startup hooks, platform ad APIs), followed
+  by all CrazyGames/YouTube Playables integration (platform.init/loading/
+  gameplay/score/audio/pause hooks, portal saves, SDK script comments,
+  soundManager platform mute, Invaders score/setYTGameScore), so both engines
+  are free of ads and portal SDK code.
 - Mobile touch callbacks and touch state (`onLeftTouch`, `onLeftTouchEnd`,
   `onRightTouch`, `onRightTouchEnd`, touch shield/hold fields).
 - Portal score/lifecycle (`setYTGameScore`, `platform.gameplayStart/Stop`,
-  `platform.loadingStop`).
+  `platform.loadingStop`, portal mute/audio hooks); also removed from the JS
+  games in the post-Phase-14 cleanup.
 - `eventManager.setGameplayMouse()` (port cursor rule handled by
   `CMenuMgr::update()`).
 - Port engine adaptations: design-space radar viewport, `trainCamera` in
@@ -889,49 +893,56 @@ edits the JavaScript reference repository
 authorizes the edit). Goal: make JS match the port's current
 no-`gameReady` implementation, because `gameReady` was a holdover from
 before the game-start menu existed and the port does not need it.
-**Changes in JS `runstate.js`:**
-- Remove `this.gameReady` field and assignments (constructor line 319,
-  `restartGame()` 479/543, `startAd()` 565). Rewarded-ad blocking via the
-  ad/menu flow is no longer needed: do not add an ad-only guard or keep a
-  menu/game-over state active solely for the ad; leave the rest of the JS
-  rewarded-ad flow (`startAd()`, callbacks, events, ad game-over tree) as it
-  is.
-- Remove `gameReady` from all shared state checks:
-  - `handleEvent()` menu forwarding (1099): process menu events only when
-    `menuManager.active || (event instanceof GenericEvent)` (matching the
-    port's always-present modal menus).
-  - `EME_MENU_TRANS_OUT` END resume check (1161): remove `this.gameReady`
-    condition. Ensure restart/reload keeps an appropriate menu active (or
-    otherwise adjusts transition ordering) so closing game over doesn't
-    resume timers/sounds while the level is reloading; match the port's
-    restart flow (game over -> reload -> game start menu, black fade).
-  - Focus-loss pause check (1263): `if(!menuManager.active)` only.
-  - Gameplay input branch (1296): remove `else if(this.gameReady)` outer
-    gate; keep existing menu/ship checks and guard against null `playerShip`
-    during async JS reload by keeping menu/state valid (port's reload is
-    synchronous inside the restart fade).
-  - `update()` gameplay condition (2183) and
-    `eventManager.setGameplayMouse` (2181): depend on
-    `!menuManager.active` only.
-  - `transform()` (2408) and `render()` (2424): remove `if(this.gameReady)`
-    wrappers so both always run like the port. Ensure `restartGame()`'s
-    asynchronous load does not leave `playerShip`/strategies null across
-    frames where update/render runs: keep the game-over menu active and/or
-    delay clearing old state until the loaded swap, ending with the
-    game-start menu transition as in the port's sync restart.
-  - Touch callbacks (2476): remove `gameReady` from the guard.
-  - Update comments that mention `gameReady` / "not ready".
-- Keep JS naming/behavior otherwise identical to the port's current
-  implementation (`displayGameStartMenu`, modal menus, fade flow, restart
-  guard, etc.).
-**Testing:** In the JS reference build, verify initial game-start menu blocks
-gameplay/input until closed; restart via game over fade reloads with no
-update/render/input behind the fade and transitions game over -> game start
-menu cleanly; pause/resume/focus loss works; no null `playerShip`/strategy
-errors during async reload; rewarded-ad start/finish flow still runs and
-returns to the game start menu (without relying on a gameReady/ad blocking
-guard); smoke/play test JS in browser/headless Chrome and compare behavior
-with the port.
+**Changes (implemented in JS `runstate.js` and JS `AGENTS.md`):**
+- Removed `this.gameReady` field and all assignments/checks (constructor,
+  `restartGame()`, event forwarding, menu-transition resume check,
+  focus-loss pause, gameplay input, `update()`, `transform()`, `render()`,
+  touch callback). Rewarded-ad support was then removed entirely from the JS
+  library (the platform wrapper and ad/GameMonetize APIs and docs),
+  `invaders/index.html` (GameMonetize SDK block), and game (ad callbacks/
+  events/action, `startAd`, ad game-over tree/menu/background, GameMonetize
+  startup hooks). `game_over_tree` and `game_over_menu` are now the only
+  game-over menu/tree; `setupRewards()` always applies the selected reward
+  and `displayGameStartMenu()` always shows the default message.
+- Removed all CrazyGames and YouTube Playables integration from the JS repo:
+  `library/system/platform.js` was deleted and `showPageMessage()` moved to
+  `library/utilities/genfunc.js` (`genFunc.showPageMessage()`);
+  `library/utilities/localstorage.js` uses `window.localStorage` directly;
+  `library/sound/soundmanager.js` dropped `setPlatformMuted()`/`platformMuted`;
+  all three games' `game.js` use a synchronous `try`/`catch` init and call
+  `genFunc.showPageMessage()` on failure; `startupstate.js` lost the portal mute/
+  audio/pause/game-ready hooks; Invaders dropped `setYTGameScore()` and
+  `sendScore()` calls; templates dropped `loadingStart/Stop`,
+  `gameplayStart/Stop`, `gameplayActive`, saved `gameplayStart/Stop` event
+  branches and index.html SDK comments; docs updated.
+- `handleEvent()` continues to pass every event to `menuManager`, matching
+  the port's C++ menu manager (always forwarded). Raw Escape/Toggle must
+  still open the default pause tree when no menu is active; the requested
+  `menuManager.active || GenericEvent` condition would have blocked that.
+- `restartGame()` no longer clears `playerShip` before the async load: old
+  refs stay valid for `transform()`/`render()` until the `.then()` swap. The
+  game-over tree stays active through the async reload (the fade-out-complete
+  handler no longer closes it); when the load completes, `restartGame()`
+  closes the game-over tree and opens the game start menu before preparing
+  the fade in; `displayGameStartMenu()` was removed from the
+  `ESE_FADE_IN_START` `ESE_GAME_RELOAD` branch to avoid closing it again.
+- `EME_MENU_TRANS_OUT` END resume check is now `!menuManager.getActiveTree()`;
+  keeping the game-over tree active until reload and opening the start menu
+  in the same `.then()` prevents resuming gameplay/timers behind the fade.
+- Focus loss opens pause when `!menuManager.active`; gameplay input is always
+  handled (menu checks inside gate actions); update/transform/render run
+  unconditionally as in the port.
+- Updated JS `invaders/AGENTS.md`, `library/AGENTS.md`,
+  `gameTemplate/AGENTS.md` and `gameTemplateSimple/AGENTS.md` notes (mouse,
+  touch/input, page-message-only platform helper, browser localStorage,
+  playtesting debug anchor, menu trees, rewards, file count).
+**Testing:** Headless Chrome (`--headless=new` with SwiftShader) verified:
+Invaders initial game-start menu closes with Enter; Escape opens/closes pause
+menu; focus-loss opens pause; game-over -> async reload -> game start menu
+keeps a menu active throughout with no null `playerShip`/strategy frames and
+no JS errors; `gameTemplate` title screen and `gameTemplateSimple` pause
+screen load and render with no errors; WebGL-unavailable path shows the page
+message; eslint and `webpack --mode development` pass in all three games.
 **Review/commit:** Howard reviews the JS repo change, tests, and commits it
 in the JS repository.
 

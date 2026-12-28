@@ -1,0 +1,12 @@
+load agents.md files from this workspace. Develop a plan to port the game code from javajcript-webgl-game-engine/invaders to this C++ in this workspace.
+- Absolute Rule: Follow javajcript-webgl-game-engine/invaders implementation! Keep the logic, functions and naming convention. Even though one code base is javascript and the other is C++/Angel Script (the scriptInvaders port renamed some. don't do that)
+- Where javajcript-webgl-game-engine/invaders uses scripts, this is where Angel Script is used. can also refer to SDL3-Vulkan-Game-Engine/gameTemplate.
+- Javascript language has features like adding members to an object. a good example is playerShip where members like progressBar and boostBar are easily added. C style languages don't have that feature. Just make similar local variables.
+- Keep the JavaScript's behavior and code order; only change what the engine needs.
+- Use scriptInvaders/data/scripts/runstate.as of an example of how the javascript was ported to a C style language but your main example how the code is organized and formatted is JS
+- do not refactor. The goal is that both code bases should look similar and only different where needed for technical requirements. Keep the JavaScript's behavior and code order; only change what the engine needs.
+- Ask before making logic changes if you feel it would be benifical
+- Desktop only: no mobile/touch code or mobile menus.
+- No portal SDKs or ads; keep the normal game over menu with rewards and battle time.
+- Reuse the already-converted data from ../scriptInvaders/data
+- C++ states and game code plus AngelScript scripts like SDL3-Vulkan-Game-Engine/gameTemplate.

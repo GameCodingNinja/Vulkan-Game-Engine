@@ -2,12 +2,12 @@ Plan summary: bring scriptInvaders/data/scripts/runstate.as in line with
 the JavaScript reference javajcript-webgl-game-engine/invaders/source/state/
 runstate.js.
 
-Status: Phases 1-12 are committed. Phase 13 is implemented and awaiting
-review/commit (including the Phase 12 wrap-around camera constant follow-up).
-All seven open questions are resolved; Phase 14 remains (14 phases total).
-Phase 3 used the engine script timer (scripttimer/CTimer) and removed all
-manual timer bookkeeping; the old timer-only phases (health spawn interval,
-level-up wreck reset, pause timer semantics) were folded into it.
+Status: Phases 1-13 are committed. Phase 14 is implemented and awaiting
+review/commit in the JS repository. All seven open questions are resolved;
+all 14 phases are done. Phase 3 used the engine script timer
+(scripttimer/CTimer) and removed all manual timer bookkeeping; the old
+timer-only phases (health spawn interval, level-up wreck reset, pause timer
+semantics) were folded into it.
 
 First, the two functions mentioned as missing ARE in the current
 data/scripts/runstate.as:
@@ -111,15 +111,18 @@ play/debug verification, and Howard's review/commit:
 12. Wrap-pass render list, radar order, render/transform order.
     (committed; constant follow-up included with 13)
 13. Fire tail script parity.
-    (implemented, awaiting review/commit; includes Phase 12 constant follow-up)
+    (committed; includes Phase 12 constant follow-up)
 14. Update JS runstate.js to remove gameReady (and drop rewarded-ad
     blocking via the ad/menu flow) to match the port's implementation.
+    (implemented, awaiting review/commit in the JS repository)
 
-Out of scope (existing port decisions): rewarded ads/ad menu, mobile touch,
-portal score/lifecycle hooks, engine cursor handling, event-based cross-
-group messaging (keep events; document one-frame latency), no gameReady
-flag in the port (JS updated in Phase 14), and engine-specific adaptations
-(radar viewport, camera list, camera reset scope).
+Out of scope (existing port decisions): rewarded ads/ad menu and all
+CrazyGames/YouTube Playables hooks (removed from the JS library/index/games
+after Phase 14 too; platform.js was deleted and showPageMessage moved to genfunc.js), mobile touch,
+engine cursor handling, event-based cross-group messaging (keep events;
+document one-frame latency), no gameReady flag in the port (JS updated in
+Phase 14), and engine-specific adaptations (radar viewport, camera list,
+camera reset scope).
 
 See companion runstate_match_plan.md for exact files, line refs, per-phase
 changes, and tests.
