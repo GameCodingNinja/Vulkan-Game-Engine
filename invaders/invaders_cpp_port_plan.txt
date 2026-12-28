@@ -1,0 +1,59 @@
+Plan summary: Port JavaScript Invaders to the C++ Invaders workspace
+
+Target: Vulkan-Game-Engine/invaders (currently the gameTemplate C++ host and
+states, plus a placeholder run script). The full plan is in
+invaders/invaders_cpp_port_plan.md.
+
+What the plan does:
+- Ports the JavaScript game's C++-style states and game code (game, startup
+  state, run state) to C++ following gameTemplate's structure while keeping
+  JavaScript behavior, logic, method/function names, constants, and code
+  order. The script-only port's renamed state methods are not copied.
+- Ports every JavaScript script to AngelScript where JavaScript uses scripts:
+  menu/control files, fades and utility classes, run sprite/entity scripts,
+  and the enemy behavior-tree AI and AI data. The existing library AI manager
+  and AI XML trees are used.
+- Reuses the already-converted desktop runtime data from ../scriptInvaders/data
+  (textures, sounds, fonts, shaders, settings, object/strategy XML, menus,
+  controls, AI trees, and script support data). Desktop-only: no touch/mobile
+  code or menus, no portal/ads; the normal game over menu keeps its reward and
+  battle-time choices.
+- Bridges C++ state and AngelScript scripts with synchronous (run) helper
+  calls and per-node state tracking, matching the working approach in
+  scriptInvaders without adding a generic property system.
+- Matches JavaScript startup loading and fade timing, menu/game-start/game-over
+  flow, rewards/battle-time restart, player controls and HUD, all enemy types
+  (wreck00, mini-bosses, pests, boss), music/sounds, radar, and rendering order.
+
+Phases (each ends with a build, focused tests, docs updated in that phase, and
+Howard's review/commit; nothing is committed by the agent):
+1. Move all event IDs above EVENT_USER across Vulkan-Game-Engine, the JS repo,
+   and SoftwareRenderingEngine (menu 0x8000+, state 0x9000+, game 0x9100+),
+   updating JavaScript library/project defs, C++/AngelScript constants, and
+   generated JS bundles; audit all projects.
+2. C++ host/states, startup loading, fades, shared scripts, base data. Add
+   the JavaScript MIN_LOAD_TIME (1500 ms logo minimum plus 500 ms post-load
+   wait) wherever missing across Vulkan-Game-Engine, the JS repo, and
+   SoftwareRenderingEngine; JS already has it, C++/AngelScript startup states
+   need it.
+3. Menus, settings, key bindings, game start/game over flow.
+4. Run world/player ship: strategies, cameras, HUD, radar, clouds, train,
+   player movement/shield/boost/firing, rewards, battle time, restart.
+5. Enemy AI foundation, wreck00, health character, spawn/score/music.
+6. Mini-bosses 00 and 01.
+7. Pests 00 and 01 and the swarm.
+8. Boss 00, boss music, screen lock/brake, full fight.
+9. Parity audit, cleanup, and full playtests.
+
+Decisions:
+- AI stays in AngelScript.
+- Shared C++/script state uses Option A: per-node script data in (run)
+  AngelScript keyed by node unique id, C++ state fields/maps, and narrow
+  synchronous (run) helper calls; no typed node user data or generic property
+  store added to the library.
+- All state/game/menu event IDs move above EVENT_USER into the engine ranges
+  (state 0x9000+, game 0x9100+, menus 0x8000+), including fade-type constants
+  used in user.code; JavaScript event names and meanings stay the same. This
+  normalization is Phase 1 across all three repositories.
+
+All open questions are resolved.

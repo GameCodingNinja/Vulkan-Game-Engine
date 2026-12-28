@@ -3,6 +3,7 @@
         "data/scripts/state_defs.as",
         "data/scripts/shared_utilities.as",
         "data/scripts/shared_visual_utilities.as",
+        "data/scripts/utilityscripts.as",
         "data/scripts/state.as"
     ],
     "(menu)": [
@@ -19,6 +20,8 @@
         "data/scripts/keybindbtn.as"
     ],
     "(run)": [
+        "data/scripts/run/game_defs.as",
+        "data/scripts/run/utilityscripts.as",
         "data/scripts/run.as"
     ]
 }

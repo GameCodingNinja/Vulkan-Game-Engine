@@ -25,17 +25,24 @@ engine's original software rasterizer.
   the JavaScript engine, the bar counts files: each frame the main thread
   sets it, through the control it finds once, to the library's file load
   count (`NGenFunc::GetLoadCount()`) since the end of `Init()`, out of
-  `LOAD_FILE_COUNT`. The load logs the real count ("StartUp State load
+  `LOAD_FILE_COUNT` (currently 129). The load logs the real count ("StartUp State load
   complete!: N files"); update `LOAD_FILE_COUNT` when assets change. When the thread's `ESE_THREAD_LOAD_COMPLETE`
-  (0x9003) event arrives, it loads the sounds and prepares the
-  `State_FadeOut` script, as Vulkan does. When the script sends
-  `ESE_FADE_OUT_COMPLETE`, `CGame::DoStateChange()` swaps to `CRunState`,
-  which runs for the rest of the session. `CRunState::Init()` prepares
-  `State_FadeIn`. The fades are in the `(state)` script group (`state.as`),
-  run by each state's `CScriptComponent`, and set the `CVisual` additive
-  color; state event IDs are in `source/state/statedefs.h` and
-  `state_defs.as`. That is the
-  only state change. `iGameState` is the base; there is no CommonState. Add
+  (0x9003) event arrives, it loads the sounds and starts the minimum-logo
+  wait: the finished bar holds for 500 ms and the logo stays up until
+  `MIN_LOAD_TIME` (1500 ms) has elapsed since the load began, then the
+  `ScreenFade` script fades out. When the script sends
+  `ESE_FADE_OUT_COMPLETE`, `CGame::DoStateChange()` calls `cleanUp()` and
+  swaps to `CRunState`, which runs for the rest of the session.
+  `CRunState::Init()` prepares `ScreenFade`. The fades are in the `(state)`
+  script group (`utilityscripts.as`), run by each state's
+  `CScriptComponent`, and set the `CVisual` additive color; their events
+  carry the fade type in `user.code` (`ESE_FADE_GAME_STATE_CHANGE`,
+  `ESE_GAME_RELOAD`). State and game event IDs are in
+  `source/state/statedefs.h`, `gamedefs.h`, `state_defs.as`, and
+  `run/game_defs.as`. The `(state)` group also has `PlayAnim`, `FadeTo`,
+  `ColorTo`, and the shared utilities. That is the
+  only state change. `iGameState` is the base (`cleanUp`, `physics` included);
+  there is no CommonState. Add
   run state assets to `CRunState::Load()` and its sprites to its strategies
   in XML, not to `CRunState`.
 - The load thread must only load what the main thread doesn't read while it
@@ -146,5 +153,5 @@ engine's original software rasterizer.
   `(music)` and `(menu)` before a level group), and free them in the reverse
   order; `freeGroup()` throws otherwise.
 - `data/settings/settings.json` `<sound><channels>` sets the mixer channels per
-  sound type. Ambient and dialog are 0 (unused); raise them before adding
-  sounds of those types.
+  sound type. Ambient is 0 (unused); dialog is 4 for the health character's
+  sounds. Raise a count before adding sounds of that type.

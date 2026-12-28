@@ -317,7 +317,8 @@ deliberately differs from them.
 - Menu events (`NMenuEvent`, from 0x8000) carry no string pointers: a tree or
   menu target is the CRC16 of its name, transition events carry their
   `CMenu *` (null from a script means any menu), and control events carry the
-  control, which is only compared. Game state events start at 0x9000.
+  control, which is only compared. Game state events start at 0x9000, and
+  game gameplay events start at 0x9100.
 - The menu routes `CONTROL_STATE_CHANGE` to its controls' `onStateChange()`;
   a sub control routes it on to its children.
 - Collision quads are in world coordinates, Y up. Hit tests convert window

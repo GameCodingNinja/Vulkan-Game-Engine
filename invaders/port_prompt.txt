@@ -7,6 +7,5 @@ load agents.md files from this workspace. Develop a plan to port the game code f
 - do not refactor. The goal is that both code bases should look similar and only different where needed for technical requirements. Keep the JavaScript's behavior and code order; only change what the engine needs.
 - Ask before making logic changes if you feel it would be benifical
 - Desktop only: no mobile/touch code or mobile menus.
-- No portal SDKs or ads; keep the normal game over menu with rewards and battle time.
 - Reuse the already-converted data from ../scriptInvaders/data
 - C++ states and game code plus AngelScript scripts like SDL3-Vulkan-Game-Engine/gameTemplate.

@@ -59,6 +59,8 @@
 // the JavaScript engine's STARTUP_ASSET_COUNT does. The load logs the real
 // count when it's done; update this when it changes.
 constexpr int LOAD_FILE_COUNT = 133;
+constexpr double MIN_LOAD_TIME = 1500.0;       // ms
+constexpr double POST_LOAD_HOLD_TIME = 500.0;  // ms
 
 //
 //  DESC: Constructer
@@ -66,6 +68,10 @@ constexpr int LOAD_FILE_COUNT = 133;
 CStartUpState::CStartUpState()
     : m_pLoadBar(nullptr),
       m_loadCountStart(0),
+      m_loadStartTime(0.0),
+      m_fadeOutReadyTime(0.0),
+      m_fadeOutPending(false),
+      m_fadeOutStarted(false),
       m_changeState(false),
       m_startupLoaded(false)
 {
@@ -241,6 +247,7 @@ void CStartUpState::HandleEvent( const CEvent & rEvent )
     // while the game loop draws the startup screen
     if( rEvent.type == NStateDefs::ESE_FADE_IN_COMPLETE )
     {
+        m_loadStartTime = CHighResTimer::Instance().GetTime();
         m_loadThread = std::jthread( &CStartUpState::AssetLoad, this );
     }
     // Event sent from the load thread
@@ -263,8 +270,12 @@ void CStartUpState::HandleEvent( const CEvent & rEvent )
         // The bindings are loaded
         CActionMgr::Instance().enableAction( true );
 
-        // Fade out the startup screen
-        m_scriptComponent.prepare( "(state)", "State_FadeOut" );
+        // Hold the finished loading bar for 500 ms and keep the logo up
+        // for at least MIN_LOAD_TIME before fading out
+        const double now = CHighResTimer::Instance().GetTime();
+        m_fadeOutReadyTime = (now + POST_LOAD_HOLD_TIME > m_loadStartTime + MIN_LOAD_TIME) ?
+            (now + POST_LOAD_HOLD_TIME) : (m_loadStartTime + MIN_LOAD_TIME);
+        m_fadeOutPending = true;
     }
     // Event sent from the State_FadeOut script
     else if( rEvent.type == NStateDefs::ESE_FADE_OUT_COMPLETE )
@@ -287,6 +298,15 @@ void CStartUpState::Update()
         m_pLoadBar->setProgressBarValue( count );
 
     CStrategyMgr::Instance().update();
+
+    // Start the fade-out once the post-load hold and minimum logo time are done
+    if( m_fadeOutPending && !m_fadeOutStarted &&
+        (CHighResTimer::Instance().GetTime() >= m_fadeOutReadyTime) )
+    {
+        m_fadeOutStarted = true;
+        m_fadeOutPending = false;
+        m_scriptComponent.prepare( "(state)", "State_FadeOut" );
+    }
 
     // Run the fade script
     m_scriptComponent.update();

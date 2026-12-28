@@ -27,8 +27,10 @@ engine's original software rasterizer.
   count (`NGenFunc::GetLoadCount()`) since the end of `Init()`, out of
   `LOAD_FILE_COUNT`. The load logs the real count ("StartUp State load
   complete!: N files"); update `LOAD_FILE_COUNT` when assets change. When the thread's `ESE_THREAD_LOAD_COMPLETE`
-  (0x9003) event arrives, it loads the sounds and prepares the
-  `State_FadeOut` script, as Vulkan does. When the script sends
+  (0x9003) event arrives, it loads the sounds and schedules the fade-out:
+  the finished bar holds for 500 ms and the logo stays up for at least
+  `MIN_LOAD_TIME` (1500 ms) from the start of AssetLoad before
+  `State_FadeOut` starts. When the script sends
   `ESE_FADE_OUT_COMPLETE`, `CGame::DoStateChange()` swaps to `CRunState`,
   which runs for the rest of the session. `CRunState::Init()` prepares
   `State_FadeIn`. The fades are in the `(state)` script group (`state.as`),

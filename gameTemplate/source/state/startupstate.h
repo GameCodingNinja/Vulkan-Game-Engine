@@ -69,6 +69,12 @@ private:
     // Runs the fade in and fade out scripts
     CScriptComponent m_scriptComponent;
 
+    // Asset load start time and minimum-logo display timing (ms)
+    double m_loadStartTime;
+    double m_fadeOutReadyTime;
+    bool m_fadeOutPending;
+    bool m_fadeOutStarted;
+
     // Flag to indicate the state is done
     bool m_changeState;
 

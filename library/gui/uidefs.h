@@ -98,10 +98,11 @@ enum class EMenuState
     ACTIVE
 };
 
-// Menu events start at EVENT_USER (0x8000). Game state events start at 0x9000.
-// Payloads carry no string pointers: a tree or menu target is the CRC16 of its
-// name, transition events carry their menu, and control events carry the
-// control, which is only compared, never read.
+// Menu events start at EVENT_USER (0x8000). Game state events start at 0x9000,
+// and game gameplay events start at 0x9100. Payloads carry no string pointers:
+// a tree or menu target is the CRC16 of its name, transition events carry
+// their menu, and control events carry the control, which is only compared,
+// never read.
 // Constants rather than an enum so they compare with CEvent::type without casts
 namespace NMenuEvent
 {

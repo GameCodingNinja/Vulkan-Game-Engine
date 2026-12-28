@@ -14,6 +14,13 @@
 #include <strategy/strategymanager.h>
 #include <strategy/strategyloader.h>
 #include <gui/menumanager.h>
+#include <script/scriptparam.h>
+
+// Game dependencies
+#include "statedefs.h"
+
+// Standard lib dependencies
+#include <vector>
 
 //
 //  DESC: Load the run state assets. Called from the startup state's
@@ -59,7 +66,12 @@ void CRunState::Init()
     CMenuMgr::Instance().allow();
 
     // Fade in from the startup screen's black
-    m_scriptComponent.prepare( "(state)", "State_FadeIn" );
+    const std::vector<CScriptParam> fadeParams = {
+        CScriptParam( 0.0f ),
+        CScriptParam( 1.0f ),
+        CScriptParam( 500.0f ),
+        CScriptParam( NStateDefs::ESE_FADE_GAME_STATE_CHANGE ) };
+    m_scriptComponent.prepare( "(state)", "ScreenFade", fadeParams );
 
 }	// Init
 

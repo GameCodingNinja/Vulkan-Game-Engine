@@ -1,4 +1,3 @@
-
 //
 //  FILE:  igamestate.h
 //  DESC:  gamestate interface Class
@@ -26,14 +25,14 @@ public:
     // Load and set up the state. CGame calls it once after construction.
     virtual void Init(){};
 
+    // Free the state's own resources before the state is destroyed
+    virtual void cleanUp(){};
+
     // Handle events
     virtual void HandleEvent( const CEvent & rEvent ){};
 
-    // Act upon what the user is doing
-    virtual void GetUserInput( bool hasFocus ){};
-
-    // Check for collision and react to it
-    virtual void ReactToCollision(){};
+    // Handle physics
+    virtual void physics(){};
 
     // Update objects that require them
     virtual void Update(){};
@@ -51,4 +50,3 @@ public:
 };
 
 #endif  // __i_game_state_h__
-

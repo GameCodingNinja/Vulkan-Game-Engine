@@ -1,4 +1,3 @@
-
 //
 //  FILE:  startupstate.h
 //  DESC:  CStartUp Class State. Shows the startup screen
@@ -34,6 +33,9 @@ public:
     // Load and show the startup screen, then start the load thread
     void Init() override;
 
+    // Free the startup screen and its data
+    void cleanUp() override;
+
     // Handle events
     void HandleEvent( const CEvent & rEvent ) override;
 
@@ -66,14 +68,27 @@ private:
     std::string m_errorTitle;
     std::string m_errorMsg;
 
-    // Runs the fade in and fade out scripts
+    // Runs the ScreenFade script
     CScriptComponent m_scriptComponent;
+
+    // Load start time and fade-out timing (ms)
+    double m_loadStartTime;
+    double m_fadeOutReadyTime;
+    bool m_loadStarted;
+    bool m_fadeOutPending;
+    bool m_fadeOutStarted;
 
     // Flag to indicate the state is done
     bool m_changeState;
 
     // Is the (startup) object data group loaded?
     bool m_startupLoaded;
+
+    // Is the _startup_ strategy loaded?
+    bool m_startupStrategyLoaded;
+
+    // Clean up only once
+    bool m_cleanupDone;
 
     // Load thread. Declared last so it's joined before the other members are destroyed.
     std::jthread m_loadThread;

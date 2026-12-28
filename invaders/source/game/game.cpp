@@ -45,7 +45,8 @@
 //
 CGame::CGame()
     : m_pWindow(nullptr),
-      m_gameRunning(false)
+      m_gameRunning(false),
+      m_restartTimer(true)
 {
 }   // constructor
 
@@ -147,16 +148,22 @@ void CGame::Init()
 //
 //  DESC: Handle the state change
 //
-void CGame::DoStateChange()
+bool CGame::DoStateChange()
 {
     // The startup state is the only one that changes state
     if( spGameState->DoStateChange() )
     {
+        spGameState->cleanUp();
         spGameState.reset( new CRunState );
         spGameState->Init();
+        m_restartTimer = true;
+
+        return true;
     }
 
-}   // DoStateChange */
+    return false;
+
+}   // DoStateChange
 
 
 //
@@ -242,18 +249,26 @@ bool CGame::HandleEvent( const CEvent & rEvent )
 bool CGame::GameLoop()
 {
     // Handle the state change
-    DoStateChange();
+    if( DoStateChange() )
+        return m_gameRunning;
 
     // Poll for game events
     PollEvents();
+
+    // Restart the frame timing after a load or state change
+    if( m_restartTimer )
+    {
+        CHighResTimer::Instance().Restart();
+        m_restartTimer = false;
+    }
 
     // First thing we need to do is get our elapsed time
     CHighResTimer::Instance().CalcElapsedTime();
 
     if( m_gameRunning )
     {
-        // Check for collision and react to it
-        ReactToCollision();
+        // Handle the state's physics
+        spGameState->physics();
 
         // Update animations, Move sprites, Check for collision
         Update();
@@ -271,15 +286,6 @@ bool CGame::GameLoop()
     return m_gameRunning;
 
 }   // GameLoop
-
-
-//
-//  DESC: Check for collision and react to it.
-//
-void CGame::ReactToCollision()
-{
-
-}	// ReactToCollision
 
 
 //

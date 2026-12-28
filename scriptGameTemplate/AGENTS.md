@@ -60,7 +60,9 @@ The game moved into script following the SDL2 engine's `scriptGameTemplate`.
     ("StartUp State load complete!: N files"); update `LOAD_FILE_COUNT`
     when assets change. On `ESE_THREAD_LOAD_COMPLETE` (0x9003, sent at
     the end of the thread function) it loads the sounds, turns actions
-    on, and spawns `State_FadeOut`; on `ESE_FADE_OUT_COMPLETE` it changes
+    on, and schedules the fade-out for max(now + 500 ms post-load hold,
+    load start + 1500 ms `MIN_LOAD_TIME`); `update()` spawns
+    `State_FadeOut` when that time arrives. On `ESE_FADE_OUT_COMPLETE` it changes
     to the run state. State event IDs are in `state_defs.as`. A quit
     during the load skips its `destroy()` frees, since `~CGame()` waits
     for the thread before it frees the managers; `CGame` stops passing

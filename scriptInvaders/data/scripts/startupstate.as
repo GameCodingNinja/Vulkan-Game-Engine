@@ -10,6 +10,10 @@
 // the real count when it's done; update this when it changes.
 const int LOAD_FILE_COUNT = 184;
 
+// Minimum time the logo stays visible (ms), and the post-load progress hold
+const int MIN_LOAD_TIME = 1500;
+const int POST_LOAD_HOLD_TIME = 500;
+
 final class CStartUpState : iGameState
 {
     // The loading bar node's control in the _startup_ strategy
@@ -20,6 +24,12 @@ final class CStartUpState : iGameState
 
     // Is the load thread running?
     bool mLoading = false;
+
+    // Load start time and fade-out timing (ms)
+    double mLoadStartTime = 0;
+    double mFadeOutReadyTime = 0;
+    bool mFadeOutPending = false;
+    bool mFadeOutStarted = false;
 
     //
     //  DESC: Load and show the startup screen, then fade it in
@@ -73,6 +83,7 @@ final class CStartUpState : iGameState
         // Load the rest while the game loop draws the startup screen
         if( event.type == NStateDefs::ESE_FADE_IN_COMPLETE )
         {
+            mLoadStartTime = HighResTimer.getTime();
             mLoading = true;
             SpawnByThread( "LoadStartUpAssets" );
         }
@@ -96,7 +107,13 @@ final class CStartUpState : iGameState
             // The bindings are loaded
             ActionMgr.enableAction( true );
 
-            Spawn( "State_FadeOut" );
+            // Hold the finished loading bar for 500 ms and keep the logo up
+            // for at least MIN_LOAD_TIME before fading out
+            const double now = HighResTimer.getTime();
+            const double holdTime = now + POST_LOAD_HOLD_TIME;
+            const double minTime = mLoadStartTime + MIN_LOAD_TIME;
+            mFadeOutReadyTime = (holdTime > minTime) ? holdTime : minTime;
+            mFadeOutPending = true;
         }
         else if( event.type == NStateDefs::ESE_FADE_OUT_COMPLETE )
         {
@@ -115,6 +132,14 @@ final class CStartUpState : iGameState
             mLoadBar.setProgressBarValue( count );
 
         StrategyMgr.update();
+
+        // Start the fade-out once the post-load hold and minimum logo time are done
+        if( mFadeOutPending && !mFadeOutStarted && (HighResTimer.getTime() >= mFadeOutReadyTime) )
+        {
+            mFadeOutStarted = true;
+            mFadeOutPending = false;
+            Spawn( "State_FadeOut" );
+        }
     }
 
     //
