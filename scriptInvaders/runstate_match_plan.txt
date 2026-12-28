@@ -2,8 +2,8 @@ Plan summary: bring scriptInvaders/data/scripts/runstate.as in line with
 the JavaScript reference javajcript-webgl-game-engine/invaders/source/state/
 runstate.js.
 
-Status: Phases 1-3 are committed. Phase 4 is implemented and awaiting
-review/commit. All seven open questions are resolved; Phases 5-14 remain (14
+Status: Phases 1-4 are committed. Phase 5 is implemented and awaiting
+review/commit. All seven open questions are resolved; Phases 6-14 remain (14
 phases total). Phase 3 used the engine script timer (scripttimer/CTimer) and
 removed all manual timer bookkeeping; the old timer-only phases (health
 spawn interval, level-up wreck reset, pause timer semantics) were folded
@@ -98,8 +98,9 @@ play/debug verification, and Howard's review/commit:
    handling, and remove CGameTimer plus manual fields/flags/accumulators.
    (committed)
 4. Update loop order and handleEnemySpawn/handleMusicChange alignment.
-   (implemented, awaiting review/commit)
+   (committed)
 5. Boost/shield bar state machine.
+   (implemented, awaiting review/commit)
 6. Pest kill/timer event semantics (event/score/double-reset logic; timers
    use the Timer objects from Phase 3).
 7. Wreck/building-save score grouping.

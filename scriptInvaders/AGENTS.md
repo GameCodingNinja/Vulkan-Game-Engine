@@ -112,7 +112,10 @@ same repository. Data and script groups for the level are named `(run)`.
     from the screen center, like the JavaScript game, so the ship stops
     without overshoot, and the ship stays 90 px from the screen sides (60 px
     while the boss screen is locked). The vertical edge stop resets the Y
-    easing at once. The developer switch `CRunState::mGodMode` (false by
+    easing at once. Boost and shield buttons use JS `EAP_UP`/`EAP_DOWN`/
+    `EAP_IDLE` states; their bars recharge while the button is up, hide at
+    full, and shield recharge waits for `EAP_UP`; unlimited boost stays full
+    and hides on release. The developer switch `CRunState::mGodMode` (false by
     default) makes the player take no damage and have unlimited boost. The
     developer-only `device.cursor` settings from
     `data/settings/settings.json` are applied by `MenuMgr.update()`: the engine

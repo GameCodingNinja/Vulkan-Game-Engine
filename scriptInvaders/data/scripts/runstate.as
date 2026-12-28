@@ -62,8 +62,8 @@ final class CRunState : iGameState
 
     // Boost and shield
     float mBoostSpeed = 0;
-    bool mBoostButtonDown = false;
-    bool mShieldButtonDown = false;
+    EActionPress mBoostButtonPress = EAP_UP;
+    EActionPress mShieldButtonPress = EAP_UP;
     bool mWaitForFullBoost = false;
     bool mWaitForFullShield = false;
     bool mShieldOn = false;
@@ -316,8 +316,8 @@ final class CRunState : iGameState
         mLastMoveAction = EAP_IDLE;
 
         mBoostSpeed = 0;
-        mBoostButtonDown = false;
-        mShieldButtonDown = false;
+        mBoostButtonPress = EAP_UP;
+        mShieldButtonPress = EAP_UP;
         mWaitForFullBoost = false;
         mWaitForFullShield = false;
 
@@ -453,6 +453,11 @@ final class CRunState : iGameState
         setShield( false );
         mShieldBar.setVisible( false );
         mFireTailSprite.setVisible( false );
+
+        mBoostButtonPress = EAP_UP;
+        mWaitForFullBoost = false;
+        mShieldButtonPress = EAP_UP;
+        mWaitForFullShield = false;
 
         mEasingX.init( 0, 0, 0.25, NEasing::linear );
         mEasingY.init( 0, 0, 0.25, NEasing::linear );
@@ -662,7 +667,7 @@ final class CRunState : iGameState
 
             if( ActionMgr.wasAction( event, mShieldId, EAP_UP ) )
             {
-                mShieldButtonDown = false;
+                mShieldButtonPress = EAP_UP;
                 setShield( false );
             }
 
@@ -670,13 +675,13 @@ final class CRunState : iGameState
 
             if( ActionMgr.wasAction( event, mBoostId, EAP_DOWN ) && !MenuMgr.isActive() && !mBossBrake )
             {
-                mBoostButtonDown = true;
+                mBoostButtonPress = EAP_DOWN;
                 handleBoostActivation();
             }
 
             if( ActionMgr.wasAction( event, mShieldId, EAP_DOWN ) && !MenuMgr.isActive() )
             {
-                mShieldButtonDown = true;
+                mShieldButtonPress = EAP_DOWN;
 
                 // Needs some charge, so an empty bar doesn't flash the shield
                 if( !isBarMin( mShieldBar ) && (!mWaitForFullShield || isBarMax( mShieldBar )) )
@@ -768,7 +773,7 @@ final class CRunState : iGameState
                         }
                     }
 
-                    if( mBoostButtonDown && !mBossBrake )
+                    if( (mBoostButtonPress == EAP_DOWN) && !mBossBrake )
                         handleBoostActivation();
                 }
                 else
@@ -844,10 +849,12 @@ final class CRunState : iGameState
     {
         if( mLastMoveAction == EAP_DOWN )
         {
-            if( !mWaitForFullBoost || isBarMax( mBoostBar ) )
+            if( mUnlimitedBoost || !mWaitForFullBoost || isBarMax( mBoostBar ) )
             {
                 mWaitForFullBoost = false;
                 mBoostSpeed = NGameDefs::PLAYER_SHIP_BOOST_SPEED;
+
+                // Shown with unlimited boost too, but then it stays full
                 mBoostBar.setVisible( true );
                 easeToCruiseSpeed();
             }
@@ -860,7 +867,7 @@ final class CRunState : iGameState
     void handleBoostRelease()
     {
         mBoostSpeed = 0;
-        mBoostButtonDown = false;
+        mBoostButtonPress = EAP_UP;
 
         // During the boss slow-down the brake owns the ship's easing
         if( (mLastMoveAction == EAP_DOWN) && !mBossBrake )
@@ -974,28 +981,34 @@ final class CRunState : iGameState
             }
 
             // Boost bar: drain while boosting, recharge while the button is up.
-            // Stop at full, as the JavaScript game's EAP_IDLE press state does.
-            if( !mUnlimitedBoost && (mBoostSpeed == NGameDefs::PLAYER_SHIP_BOOST_SPEED) && !isBarMin( mBoostBar ) )
+            if( !mUnlimitedBoost )
             {
-                mBoostBar.incProgressBarValue( -elapsed );
-
-                if( isBarMin( mBoostBar ) )
+                if( (mBoostSpeed == NGameDefs::PLAYER_SHIP_BOOST_SPEED) && !isBarMin( mBoostBar ) )
                 {
-                    mWaitForFullBoost = true;
-                    mBoostSpeed = 0;
-                    easeToCruiseSpeed();
+                    mBoostBar.incProgressBarValue( -elapsed );
+
+                    if( isBarMin( mBoostBar ) )
+                    {
+                        mWaitForFullBoost = true;
+                        mBoostSpeed = 0;
+                        easeToCruiseSpeed();
+                    }
+                }
+                else if( mBoostButtonPress == EAP_UP )
+                {
+                    mBoostBar.incProgressBarValue( elapsed * 1.5 );
+
+                    if( isBarMax( mBoostBar ) )
+                    {
+                        mBoostButtonPress = EAP_IDLE;
+                        mBoostBar.setVisible( false );
+                    }
                 }
             }
-            else if( !mBoostButtonDown && !isBarMax( mBoostBar ) )
-            {
-                mBoostBar.incProgressBarValue( elapsed * 1.5 );
-
-                if( isBarMax( mBoostBar ) )
-                    mBoostBar.setVisible( false );
-            }
             // Unlimited boost: the bar stays full, so hide it once released
-            else if( mUnlimitedBoost && !mBoostButtonDown && mBoostBar.isVisible() )
+            else if( mBoostButtonPress == EAP_UP )
             {
+                mBoostButtonPress = EAP_IDLE;
                 mBoostBar.setVisible( false );
             }
 
@@ -1010,12 +1023,15 @@ final class CRunState : iGameState
                     setShield( false );
                 }
             }
-            else if( !mShieldButtonDown && !isBarMax( mShieldBar ) )
+            else if( mShieldButtonPress == EAP_UP )
             {
                 mShieldBar.incProgressBarValue( elapsed * NGameDefs::SHIELD_RECHARGE_SPEED * (mShieldOverdrive ? NGameDefs::SHIELD_OVERDRIVE_SCALE : 1) );
 
                 if( isBarMax( mShieldBar ) )
+                {
+                    mShieldButtonPress = EAP_IDLE;
                     mShieldBar.setVisible( false );
+                }
             }
 
             // Move the cameras with the ship
