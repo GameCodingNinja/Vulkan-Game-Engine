@@ -79,11 +79,6 @@ final class CRunState : iGameState
     bool mWaitForFullShield = false;
     bool mShieldOn = false;
 
-    // The fire tail animation
-    int mFireTailFrame = 0;
-    float mFireTailTime = 0;
-    bool mFireTailPaused = true;
-
     // The train
     CTimer mTrainTimer;
     int mTrainDir = 0;
@@ -328,9 +323,6 @@ final class CRunState : iGameState
         mSlowHealTimer.reset( 2000 );
         mSlowHealTimer.resume();
         mSlowHealTimer.disable();
-        mFireTailFrame = 0;
-        mFireTailTime = 0;
-        mFireTailPaused = true;
 
         mMoveDirX = MOVE_NULL;
         mMoveDirY = MOVE_NULL;
@@ -450,6 +442,7 @@ final class CRunState : iGameState
         @mShipSprite = shipNode.getSprite();
         @mShipObject = shipNode.findChild( "playerShip_object" ).getObject();
         @mFireTailSprite = shipNode.findChild( "player_fire_tail" ).getSprite();
+        mFireTailSprite.prepare( "fireTailAnim" );
         @mShieldSprite = shipNode.findChild( "player_shield" ).getSprite();
         @mHealthBar = shipNode.findChild( "UIProgressBar" ).getControl();
         @mBoostBar = shipNode.findChild( "UIBoostBar" ).getControl();
@@ -743,7 +736,6 @@ final class CRunState : iGameState
                     if( actionResult == EAP_DOWN )
                     {
                         mFireTailSprite.setVisible( true );
-                        mFireTailPaused = false;
                         SoundMgr.resume( "(run)", "player_thrust" );
 
                         // Ignored during the boss slow-down (applied when it ends)
@@ -759,7 +751,6 @@ final class CRunState : iGameState
                     else
                     {
                         mFireTailSprite.setVisible( false );
-                        mFireTailPaused = true;
                         SoundMgr.pause( "(run)", "player_thrust" );
 
                         // Ignored during the boss slow-down (applied when it ends)
@@ -1069,9 +1060,9 @@ final class CRunState : iGameState
                 mBuildingsCamera.incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
             // Near the wrap point, put the wrap-around camera on the other side's view
-            if( mBuildingsCamera.getPos().x < -4500 )
+            if( mBuildingsCamera.getPos().x < -NGameDefs::ENEMY_WRAP_RENDER_DIST )
                 mWrapAroundCamera.setPos( -(mBuildingsCamera.getPos().x + (NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2)) );
-            else if( mBuildingsCamera.getPos().x > 4500 )
+            else if( mBuildingsCamera.getPos().x > NGameDefs::ENEMY_WRAP_RENDER_DIST )
                 mWrapAroundCamera.setPos( -(mBuildingsCamera.getPos().x - (NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2)) );
 
             // Stop the up/down movement at the screen's edges. The rendered
@@ -1115,19 +1106,6 @@ final class CRunState : iGameState
                     mPlayerStrategy.getActiveNode( i ).getObject().incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
 
                 mRunCamera.incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
-            }
-
-            // The fire tail cycles while the ship thrusts (until the JS script
-            // is ported)
-            if( !mFireTailPaused )
-            {
-                mFireTailTime -= elapsed;
-                if( mFireTailTime < 0 )
-                {
-                    mFireTailTime = 1000.0 / 24;
-                    mFireTailFrame = (mFireTailFrame + 1) % int(mFireTailSprite.getFrameCount());
-                    mFireTailSprite.setFrame( uint(mFireTailFrame) );
-                }
             }
 
             // Update the strategies
@@ -1953,7 +1931,6 @@ final class CRunState : iGameState
                 mBoostBar.setVisible( false );
                 mShieldBar.setVisible( false );
                 mFireTailSprite.setVisible( false );
-                mFireTailPaused = true;
                 SoundMgr.pause( "(run)", "player_thrust" );
                 mShipSprite.prepare( "die" );
             }

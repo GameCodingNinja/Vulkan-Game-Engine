@@ -3,9 +3,10 @@
 ## Status
 Plan reviewed; all seven open questions resolved (including keeping the
 port's current no-`gameReady` implementation and updating JS in Phase 14,
-dropping rewarded-ad blocking via the ad/menu flow). Phases 1-11 are
-committed; Phase 12 is implemented and awaiting review/commit; Phases 13-14
-remain. Phase 3 consolidated timer handling on the engine script timer; old
+dropping rewarded-ad blocking via the ad/menu flow). Phases 1-12 are
+committed; Phase 13 is implemented and awaiting review/commit (including the
+Phase 12 wrap-around camera constant follow-up); Phase 14 remains. Phase 3
+consolidated timer handling on the engine script timer; old
 timer-only phases (health interval, level-up wreck reset, pause timing) were
 folded into it.
 
@@ -830,7 +831,8 @@ work; restart clears state on next game over.
   `render()`; match JS wrap pass: `_buildings_`, `_forground_` (with
   `forgroundCamera`), and active `_train_` (with `trainCamera`) only.
 - Added `NGameDefs::BUILDINGS_WRAP_RENDER_MIN/MAX = -4900/5000` and use them
-  and existing `ENEMY_WRAP_RENDER_DIST` in the render checks.
+  and existing `ENEMY_WRAP_RENDER_DIST` in the render checks and wrap-around
+  camera placement.
 - Render radar cameras in fixed `radarCamera1` then `radarCamera2` order
   (matching JS), even though `radarCamAry` swaps for placement; keep the
   design-space viewport engine adaptation and no `gameReady` guard.
@@ -851,21 +853,28 @@ menus still correct.
 **Review/commit:** Howard reviews, tests, commits Phase 12.
 
 ### Phase 13 — Fire tail script parity
-**Scope:** Finding #10 / resolved decision 6.
-**Changes:**
-- Port JS `PlayerShip_FireTailAnim` (playershipscripts.js:26-55) into
-  `data/scripts/run/playership.as`: class wrapping `PlayAnim` at 24 fps
-  looping, with `pause` flag; add `<script fireTailAnim="PlayerShip_FireTailAnim"/>`
-  to `data/objects/strategy/run/playerShip.strategy` under
-  `player_fire_tail` (matching JS data), plus `loadScripts` registration if
-  needed by this port's script loading convention.
-- In `runstate.as`: store/prepare the fire tail script in `initPlayerShip`
-  (`fireTailSprite.prepare("fireTailAnim")` or port's script component API
-  matching playership scripts), toggle its `pause` state in
-  `handleShipMovement`/death, and remove manual fire-tail frame/time fields
-  and update block (`resetLevelState`/`updatePlayer`).
-- Keep 24 fps PlayAnim timing (first frame after 1/24 s) and pause/résumé
-  behavior; update AGENTS if scripts list notes change.
+**Scope:** Finding #10 / resolved decision 6, plus the Phase 12 wrap-around
+camera constant follow-up.
+**Changes (implemented):**
+- Ported JS `PlayerShip_FireTailAnim` (playershipscripts.js:26-55) into
+  `data/scripts/run/playership.as` as the coroutine function
+  `PlayerShip_FireTailAnim(CSprite &sprite)`: it wraps `PlayAnim` at 24 fps,
+  looping. The port has no script-object `pause` property; the state
+  toggles the tail's visibility and JS pause flag together everywhere, so
+  the coroutine calls `anim.execute()` only while `sprite.isVisible()` and
+  otherwise suspends without advancing the animation.
+- Added `<script fireTailAnim="PlayerShip_FireTailAnim"/>` to
+  `data/objects/strategy/run/playerShip.strategy` under `player_fire_tail`
+  (matching JS data); `playership.as` is already in the `(run)` group's
+  script list, so no load registration change was needed.
+- In `runstate.as`, `initPlayerShip()` prepares the script with
+  `mFireTailSprite.prepare("fireTailAnim")`. Removed the manual
+  `mFireTailFrame`/`mFireTailTime`/`mFireTailPaused` fields, their
+  `resetLevelState()` resets, their pause toggles, and the manual animation
+  block in the player update; the existing visibility toggles remain.
+- Also replaced the hardcoded `-4500`/`4500` wrap-around camera thresholds
+  in `updatePlayer()` with `NGameDefs::ENEMY_WRAP_RENDER_DIST` from Phase 12.
+- Updated AGENTS notes.
 **Testing:** Build/smoke; hold movement each direction, verify tail shows
 same 24 fps animation with no immediate frame jump or pause/reset glitches;
 release stops/hides; death hides and pauses; restart resets; no script

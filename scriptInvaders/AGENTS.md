@@ -41,10 +41,10 @@ same repository. Data and script groups for the level are named `(run)`.
   (`startupstate.as`, `runstate.as`), the fades and state defines
   (`state.as`, `state_defs.as`), the shared utilities, and
   `run/game_defs.as`. The `(run)` script group holds the level's sprite
-  and AI scripts (`run/`): the player ship, shot and explosion, the AI
-  data, the wreck00, mini-boss, pest, and boss AI and scripts, the health
-  character, and the shared utilities. The `(menu)` group holds the menu
-  scripts.
+  and AI scripts (`run/`): the player ship (including its looping 24 fps
+  fire-tail animation script), shot and explosion, the AI data, the
+  wreck00, mini-boss, pest, and boss AI and scripts, the health character,
+  and the shared utilities. The `(menu)` group holds the menu scripts.
   - `main()` makes a `CGame` (`game.as`) and calls `gameLoop()` once a
     frame, with a `Suspend()` between frames. `gameLoop()` changes state,
     calls `PollEvents()`, reads the frame's events with
@@ -122,7 +122,11 @@ same repository. Data and script groups for the level are named `(run)`.
     train), player/HUD references, radar list, and cached action ids like
     the JS constructor; `init()` calls `initClouds()` once to place the
     clouds using the background strategy, then `initLevel()`, `initMusic()`,
-    and `resetLevelState()`, and does the state-change work.
+    and `resetLevelState()`, and does the state-change work. The player's
+    fire tail runs its `PlayerShip_FireTailAnim` script on the
+    `player_fire_tail` sprite, prepared in `initPlayerShip()`; it loops at
+    24 fps with `PlayAnim` while the tail sprite is visible, matching the
+    JS script's pause flag (the state toggles visibility and pause together).
     It transforms menus, then cameras, then strategies,
     and draws the world,
     the wrap-around pass (`_buildings_`, `_forground_`, and the active

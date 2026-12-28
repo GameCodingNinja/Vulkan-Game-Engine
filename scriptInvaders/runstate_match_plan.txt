@@ -2,12 +2,12 @@ Plan summary: bring scriptInvaders/data/scripts/runstate.as in line with
 the JavaScript reference javajcript-webgl-game-engine/invaders/source/state/
 runstate.js.
 
-Status: Phases 1-11 are committed. Phase 12 is implemented and awaiting
-review/commit. All seven open questions are resolved; Phases 13-14 remain (14
-phases total). Phase 3 used the engine script timer (scripttimer/CTimer) and
-removed all manual timer bookkeeping; the old timer-only phases (health
-spawn interval, level-up wreck reset, pause timer semantics) were folded
-into it.
+Status: Phases 1-12 are committed. Phase 13 is implemented and awaiting
+review/commit (including the Phase 12 wrap-around camera constant follow-up).
+All seven open questions are resolved; Phase 14 remains (14 phases total).
+Phase 3 used the engine script timer (scripttimer/CTimer) and removed all
+manual timer bookkeeping; the old timer-only phases (health spawn interval,
+level-up wreck reset, pause timer semantics) were folded into it.
 
 First, the two functions mentioned as missing ARE in the current
 data/scripts/runstate.as:
@@ -109,8 +109,9 @@ play/debug verification, and Howard's review/commit:
 11. Menu transition/input reset, restart guard, last device, fade/start menu.
     (committed)
 12. Wrap-pass render list, radar order, render/transform order.
-    (implemented, awaiting review/commit)
+    (committed; constant follow-up included with 13)
 13. Fire tail script parity.
+    (implemented, awaiting review/commit; includes Phase 12 constant follow-up)
 14. Update JS runstate.js to remove gameReady (and drop rewarded-ad
     blocking via the ad/menu flow) to match the port's implementation.
 

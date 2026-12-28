@@ -4,6 +4,25 @@
 //  DESC:  The player ship's sprite scripts: its shots, being hit, and dying
 //
 
+//
+//  DESC: Animate the player ship's fire tail, looping at 24 fps while
+//        the tail sprite is visible (the JavaScript script's pause flag).
+//  PARAM: CSprite &sprite - the fire tail sprite
+//
+void PlayerShip_FireTailAnim( CSprite &sprite )
+{
+    PlayAnim anim;
+    anim.init( 24, true, sprite );
+
+    while( true )
+    {
+        if( sprite.isVisible() )
+            anim.execute();
+
+        Suspend();
+    }
+}
+
 // The shot's collision is checked along its move in steps of at most this
 const float PLAYER_SHOT_SWEEP_STEP = 10;
 

@@ -73,6 +73,9 @@
 
                 <sprite visible="false" useSizeForRadiusCalc="false">
                     <position x="-60" y="-0" z="0"/>
+                    <scriptList>
+                        <script fireTailAnim="PlayerShip_FireTailAnim"/>
+                    </scriptList>
                 </sprite>
 
             </node>
