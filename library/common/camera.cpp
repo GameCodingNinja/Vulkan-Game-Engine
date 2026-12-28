@@ -253,6 +253,20 @@ CSize<float> CCamera::getProjSize() const
 }
 
 //
+//  DESC: Set the orthographic projection height and rebuild the matrix
+//  PARAM: float height - the projection height
+//
+void CCamera::setProjHeight( float height )
+{
+    if( height > 0.f )
+    {
+        m_projHeight = height;
+        createProjectionMatrix();
+        calcFinalMatrix();
+    }
+}
+
+//
 //  DESC: Convert a window position in pixels to orthographic coordinates.
 //        Uses the aspect-locked 2D display rect, so it accounts for the
 //        letterbox offset and resizes. +Y is up.

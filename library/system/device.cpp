@@ -16,6 +16,7 @@
 #include <utilities/settings.h>
 #include <utilities/genfunc.h>
 #include <common/size.h>
+#include <common/rect.h>
 #include <managers/cameramanager.h>
 #include <system/windowfactory.h>
 #include <system/iwindow.h>
@@ -39,7 +40,7 @@ CDevice::~CDevice()
 //
 //  DESC: Create the window and Vulkan
 //
-void CDevice::Create()
+void CDevice::create()
 {
     // Get the window size
     const CSize<int> size( CSettings::Instance().getSize() );
@@ -56,14 +57,14 @@ void CDevice::Create()
 
     // Set the full screen
     if( CSettings::Instance().getFullScreen() )
-        SetFullScreen( CSettings::Instance().getFullScreen() );
+        setFullScreen( CSettings::Instance().getFullScreen() );
 }
 
 
 //
 //  DESC: Show/Hide the Window
 //
-void CDevice::ShowWindow( bool visible )
+void CDevice::showWindow( bool visible )
 {
     // A hidden window never shows its last present, so wait for it first
     if( !visible )
@@ -75,7 +76,7 @@ void CDevice::ShowWindow( bool visible )
 //
 //  DESC: Show/Hide the mouse pointer over the window
 //
-void CDevice::SetMouseVisible( bool visible )
+void CDevice::setMouseVisible( bool visible )
 {
     if( m_upWindow != nullptr )
         m_upWindow->SetMouseVisible( visible );
@@ -84,7 +85,7 @@ void CDevice::SetMouseVisible( bool visible )
 //
 //  DESC: Confine/Release the mouse pointer to the window
 //
-void CDevice::SetMouseLocked( bool locked )
+void CDevice::setMouseLocked( bool locked )
 {
     if( m_upWindow != nullptr )
         m_upWindow->SetMouseLocked( locked );
@@ -93,7 +94,7 @@ void CDevice::SetMouseLocked( bool locked )
 //
 //  DESC: Can the mouse pointer be locked to the window
 //
-bool CDevice::CanLockMouse() const
+bool CDevice::canLockMouse() const
 {
     return (m_upWindow != nullptr) && m_upWindow->CanLockMouse();
 }
@@ -103,7 +104,7 @@ bool CDevice::CanLockMouse() const
 //        resolution again, since a window manager restores the size the
 //        window had when it went full screen, and centers the window.
 //
-void CDevice::SetFullScreen( bool fullscreen )
+void CDevice::setFullScreen( bool fullscreen )
 {
     m_upWindow->SetFullScreen( fullscreen );
 
@@ -120,11 +121,11 @@ void CDevice::SetFullScreen( bool fullscreen )
 //  DESC: Pick the windowed size, then set full screen or windowed mode.
 //        The window sends EVENT_WINDOW_RESIZE when its size changes.
 //
-void CDevice::ChangeResolution( const CSize<float> & size, bool fullscreen )
+void CDevice::changeResolution( const CSize<float> & size, bool fullscreen )
 {
     CSettings::Instance().setResolution( size );
 
-    SetFullScreen( fullscreen );
+    setFullScreen( fullscreen );
 }
 
 
@@ -134,7 +135,7 @@ void CDevice::ChangeResolution( const CSize<float> & size, bool fullscreen )
 //        swapchain is made at the window size, so a desktop's display modes
 //        don't apply.
 //
-std::vector< CSize<int> > CDevice::GetScreenResolutions() const
+std::vector< CSize<int> > CDevice::getScreenResolutions() const
 {
     static const CSize<int> commonSizeAry[] = {
         {1024, 768}, {1280, 720}, {1280, 800}, {1280, 1024}, {1366, 768},
@@ -167,7 +168,7 @@ std::vector< CSize<int> > CDevice::GetScreenResolutions() const
 //
 //  DESC: Handle the resolution change
 //
-void CDevice::HandleResolutionChange( int width, int height )
+void CDevice::handleResolutionChange( int width, int height )
 {
     // Recreate the swapchain for the new size
     CVulkanDevice::Instance().recreateSwapchain( CSize<int>(width, height) );
@@ -184,8 +185,42 @@ void CDevice::HandleResolutionChange( int width, int height )
 //
 //  DESC: Get the native window
 //
-IWindow * CDevice::GetNativeWindow()
+IWindow * CDevice::getNativeWindow()
 {
     return m_upWindow.get();
+}
+
+//
+//  DESC: Set a 2D viewport from a design-space rect (x, y, width, height,
+//        from the top left). The rect is mapped through the aspect-locked
+//        display rect to window pixels, as the JavaScript engine's radar
+//        strip maps its camera pass.
+//  PARAM: float x, y - top left in design coordinates
+//         float width, height - size in design coordinates
+//
+void CDevice::setViewport( float x, float y, float width, float height )
+{
+    const CSize<float> & deviceSize = CSettings::Instance().getDeviceSize();
+    const CSize<float> & halfDisplay = CVulkanRender::Instance().getHalfDisplay();
+    const CSize<float> & displayOffset = CVulkanRender::Instance().getDisplayOffset();
+
+    const float scaleX = (halfDisplay.w * 2.f) / deviceSize.w;
+    const float scaleY = (halfDisplay.h * 2.f) / deviceSize.h;
+
+    CRect<float> rect(
+        displayOffset.w + x * scaleX,
+        displayOffset.h + y * scaleY,
+        displayOffset.w + (x + width) * scaleX,
+        displayOffset.h + (y + height) * scaleY );
+
+    CVulkanRender::Instance().setViewport( rect );
+}
+
+//
+//  DESC: Restore the full 2D display viewport
+//
+void CDevice::clearViewport()
+{
+    CVulkanRender::Instance().clearViewport();
 }
 

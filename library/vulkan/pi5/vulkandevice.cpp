@@ -54,6 +54,7 @@ CVulkanDevice::CVulkanDevice() :
     m_uploadFence(VK_NULL_HANDLE),
     m_swapchain(VK_NULL_HANDLE),
     m_swapchainExtent{0, 0},
+    m_presentMode(VK_PRESENT_MODE_FIFO_KHR),
     m_depthStencilFormat(VK_FORMAT_UNDEFINED),
     m_depthStencilImage(VK_NULL_HANDLE),
     m_depthStencilAllocation(VK_NULL_HANDLE),
@@ -608,6 +609,8 @@ void CVulkanDevice::createSwapchain()
 
         check( vkCreateSwapchainKHR( m_device, &createInfo, nullptr, &m_swapchain ), "vkCreateSwapchainKHR" );
 
+        m_presentMode = presentMode;
+
         if( oldSwapchain != VK_NULL_HANDLE )
             vkDestroySwapchainKHR( m_device, oldSwapchain, nullptr );
 
@@ -810,7 +813,7 @@ bool CVulkanDevice::surfaceHasArea() const
 
 //
 //  DESC: Recreate the swapchain for a new window size. Called between
-//        frames from CDevice::HandleResolutionChange().
+//        frames from CDevice::handleResolutionChange().
 //  PARAM: const CSize<int> & size - the window's new size
 //
 void CVulkanDevice::recreateSwapchain( const CSize<int> & size )
@@ -1160,10 +1163,15 @@ void CVulkanDevice::waitForLastPresent()
 {
     if( m_presentWait && (m_swapchain != VK_NULL_HANDLE) && (m_lastPresentId != 0) )
     {
-        const VkResult result = m_pWaitForPresent( m_device, m_swapchain, m_lastPresentId, PRESENT_WAIT_TIMEOUT_NS );
+        // An immediate present has no queued frame to wait for, and waiting
+        // on it can stall hiding the window (notably on Wayland)
+        if( m_presentMode != VK_PRESENT_MODE_IMMEDIATE_KHR )
+        {
+            const VkResult result = m_pWaitForPresent( m_device, m_swapchain, m_lastPresentId, PRESENT_WAIT_TIMEOUT_NS );
 
-        if( result == VK_TIMEOUT )
-            NGenFunc::PostDebugMsg( "Vulkan: the last present didn't finish within the wait timeout." );
+            if( result == VK_TIMEOUT )
+                NGenFunc::PostDebugMsg( "Vulkan: the last present didn't finish within the wait timeout." );
+        }
 
         m_lastPresentId = 0;
     }

@@ -25,7 +25,7 @@ namespace NScriptStatCounter
     //
     void IncCycle( CStatCounter & rCounter )
     {
-        rCounter.IncCycle( CDevice::Instance().GetNativeWindow() );
+        rCounter.IncCycle( CDevice::Instance().getNativeWindow() );
     }
 
     //

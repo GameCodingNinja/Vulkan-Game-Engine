@@ -29,7 +29,7 @@ namespace NScriptDevice
     //
     void GetScreenResolutions( asIScriptGeneric * pScriptGen )
     {
-        const std::vector< CSize<int> > resVec = CDevice::Instance().GetScreenResolutions();
+        const std::vector< CSize<int> > resVec = CDevice::Instance().getScreenResolutions();
 
         asITypeInfo * pArrayType = CScriptMgr::Instance().getPtrToTypeInfo( "array<CSize>" );
         CScriptArray * pArray = CScriptArray::Create( pArrayType, (asUINT)resVec.size() );
@@ -102,20 +102,7 @@ namespace NScriptDevice
         const float width = pScriptGen->GetArgFloat(2);
         const float height = pScriptGen->GetArgFloat(3);
 
-        const CSize<float> & deviceSize = CSettings::Instance().getDeviceSize();
-        const CSize<float> & halfDisplay = CVulkanRender::Instance().getHalfDisplay();
-        const CSize<float> & displayOffset = CVulkanRender::Instance().getDisplayOffset();
-
-        const float scaleX = (halfDisplay.w * 2.f) / deviceSize.w;
-        const float scaleY = (halfDisplay.h * 2.f) / deviceSize.h;
-
-        CRect<float> rect(
-            displayOffset.w + x * scaleX,
-            displayOffset.h + y * scaleY,
-            displayOffset.w + (x + width) * scaleX,
-            displayOffset.h + (y + height) * scaleY );
-
-        CVulkanRender::Instance().setViewport( rect );
+        CDevice::Instance().setViewport( x, y, width, height );
     }
 
     //
@@ -123,7 +110,7 @@ namespace NScriptDevice
     //
     void ClearViewport( CDevice & )
     {
-        CVulkanRender::Instance().clearViewport();
+        CDevice::Instance().clearViewport();
     }
 
     //
@@ -141,9 +128,9 @@ namespace NScriptDevice
         // Register type
         Throw( pEngine->RegisterObjectType( "CDevice", 0, asOBJ_REF|asOBJ_NOCOUNT) );
 
-        Throw( pEngine->RegisterObjectMethod("CDevice", "void showWindow(bool visible = true)", WRAP_MFN(CDevice, ShowWindow),    asCALL_GENERIC) );
-        Throw( pEngine->RegisterObjectMethod("CDevice", "void setFullScreen(bool)",             WRAP_MFN(CDevice, SetFullScreen), asCALL_GENERIC) );
-        Throw( pEngine->RegisterObjectMethod("CDevice", "void changeResolution(const CSize &in, bool)", WRAP_MFN(CDevice, ChangeResolution), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CDevice", "void showWindow(bool visible = true)", WRAP_MFN(CDevice, showWindow),    asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CDevice", "void setFullScreen(bool)",             WRAP_MFN(CDevice, setFullScreen), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CDevice", "void changeResolution(const CSize &in, bool)", WRAP_MFN(CDevice, changeResolution), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CDevice", "void render()",                         WRAP_OBJ_LAST(Render),            asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CDevice", "void beginFrame()",                     WRAP_OBJ_LAST(BeginFrame),        asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CDevice", "void endFrame()",                       WRAP_OBJ_LAST(EndFrame),          asCALL_GENERIC) );

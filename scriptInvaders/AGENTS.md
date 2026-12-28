@@ -198,11 +198,9 @@ same repository. Data and script groups for the level are named `(run)`.
 - **`data/`** — Runtime assets: `objects/`, `settings/`,
   `sound/`, `textures/`.
 - The template has no physics scene. `data/objects/2d/physics/` holds an
-  example world list table and `gamePhysics.cfg` that nothing loads, and
-  the default of `data/objects/2d/objectDataList/runData.lst` shows every
-  `<physics>` member. A state that uses physics loads its world group,
-  steps it before its strategy updates, and creates its physics sprites
-  after the world loads.
+  example world list table and `gamePhysics.cfg` that nothing loads. A
+  state that uses physics loads its world group, steps it before its
+  strategy updates, and creates its physics sprites after the world loads.
 
 ## Strategy and Menu Usage
 - The game's sprites are defined in XML under `data/objects/strategy/`.

@@ -103,13 +103,13 @@ void CGame::Create()
     CThreadPool::Instance().init( 2, -2 );
 
     // Create the window
-    CDevice::Instance().Create();
+    CDevice::Instance().create();
 
     // Open the gamepads
     CGamepadMgr::Instance().init( "data/settings/gamecontrollerdb.txt" );
 
     // Get local copy of the window handle
-    m_pWindow = CDevice::Instance().GetNativeWindow();
+    m_pWindow = CDevice::Instance().getNativeWindow();
 
     // Game start init
     Init();
@@ -123,7 +123,7 @@ void CGame::Create()
 void CGame::Init()
 {
     // Show the window
-    CDevice::Instance().ShowWindow( true );
+    CDevice::Instance().showWindow( true );
 
     // Apply the first configure's size change, such as full screen at
     // startup, before the black frame so the first buffer has that size.
@@ -189,7 +189,7 @@ void CGame::PollEvents()
             m_gameRunning = false;
 
             // Hide the window to give the impression of a quick exit
-            CDevice::Instance().ShowWindow( false );
+            CDevice::Instance().showWindow( false );
 
             break;
         }
@@ -198,7 +198,7 @@ void CGame::PollEvents()
     // A drag resize sends many sizes; only the last one matters
     if( m_pendingResize.has_value() )
     {
-        CDevice::Instance().HandleResolutionChange( m_pendingResize->w, m_pendingResize->h );
+        CDevice::Instance().handleResolutionChange( m_pendingResize->w, m_pendingResize->h );
         m_pendingResize.reset();
     }
 }   // PollEvents

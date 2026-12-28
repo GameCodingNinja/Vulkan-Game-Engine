@@ -184,6 +184,7 @@ private:
     // The swapchain. Null while the window has no area, such as minimized.
     VkSwapchainKHR m_swapchain;
     VkExtent2D m_swapchainExtent;
+    VkPresentModeKHR m_presentMode;
     std::vector<VkImage> m_swapchainImageVec;
     std::vector<VkImageView> m_swapchainViewVec;
 

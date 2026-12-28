@@ -3,7 +3,7 @@
         "data/objects/2d/objectDataList/startupDataList.lst"
     ],
     "(run)": [
-        "data/objects/2d/objectDataList/runData.lst"
+        "data/objects/2d/objectDataList/runSpriteSheetDataList.lst"
     ],
     "(menu)": [
         "data/objects/2d/objectDataList/menuBackgrounds.lst",

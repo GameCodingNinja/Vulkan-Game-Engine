@@ -22,8 +22,12 @@
         "data/scripts/keybindbtn.as"
     ],
     "(run)": [
+        "data/scripts/state_defs.as",
+        "data/scripts/shared_utilities.as",
         "data/scripts/run/game_defs.as",
         "data/scripts/run/utilityscripts.as",
+        "data/scripts/run/runscripts.as",
+        "data/scripts/run/playership.as",
         "data/scripts/run.as"
     ]
 }

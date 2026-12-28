@@ -33,35 +33,42 @@ public:
     }
 
     // Create the window and Vulkan
-    void Create();
+    void create();
 
     // Show/Hide the Window
-    void ShowWindow( bool visible );
+    void showWindow( bool visible );
 
     // Show/Hide the mouse pointer over the window
-    void SetMouseVisible( bool visible );
+    void setMouseVisible( bool visible );
 
     // Confine/Release the mouse pointer to the window
-    void SetMouseLocked( bool locked );
+    void setMouseLocked( bool locked );
 
     // Can the mouse pointer be locked to the window
-    bool CanLockMouse() const;
+    bool canLockMouse() const;
 
     // Get the native window
-    IWindow* GetNativeWindow();
+    IWindow* getNativeWindow();
 
     // Set full screen or windowed mode. Windowed mode uses the picked resolution.
-    void SetFullScreen( bool fullscreen );
+    void setFullScreen( bool fullscreen );
 
     // Pick the windowed size, then set full screen or windowed mode
-    void ChangeResolution( const CSize<float> & size, bool fullscreen );
+    void changeResolution( const CSize<float> & size, bool fullscreen );
 
     // Get the window sizes the player can pick, smallest first: common sizes
     // that fit the desktop, and the picked resolution
-    std::vector< CSize<int> > GetScreenResolutions() const;
+    std::vector< CSize<int> > getScreenResolutions() const;
 
     // Handle the resolution change
-    void HandleResolutionChange( int width, int height );
+    void handleResolutionChange( int width, int height );
+
+    // Set a 2D viewport from a design-space rect (x, y, width, height,
+    // from the top left), mapped through the aspect-locked display rect
+    void setViewport( float x, float y, float width, float height );
+
+    // Restore the full 2D display viewport
+    void clearViewport();
 
 private:
 

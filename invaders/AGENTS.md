@@ -25,7 +25,7 @@ engine's original software rasterizer.
   the JavaScript engine, the bar counts files: each frame the main thread
   sets it, through the control it finds once, to the library's file load
   count (`NGenFunc::GetLoadCount()`) since the end of `Init()`, out of
-  `LOAD_FILE_COUNT` (currently 146). The load logs the real count ("StartUp State load
+  `LOAD_FILE_COUNT` (currently 167). The load logs the real count ("StartUp State load
   complete!: N files"); update `LOAD_FILE_COUNT` when assets change. When the thread's `ESE_THREAD_LOAD_COMPLETE`
   (0x9003) event arrives, it loads the sounds and starts the minimum-logo
   wait: the finished bar holds for 500 ms and the logo stays up until
@@ -71,62 +71,143 @@ engine's original software rasterizer.
   the save file `data/settings/usersettings.json`, never in `settings.json`.
   `button_list.ctrl` in the menu control folder is an unused template file
   kept during the port.
-- `CRunState` opens the game start menu over the run shell: `Init()` prepares
-  the state-change `ScreenFade`, clears the event queue, resets the last used
-  device, allows menu actions, activates `pause_tree`, `game_start_tree`, and
-  `game_over_tree`, starts `game_start_tree`'s transition in, activates
-  `_run_`, initializes the reward/menu state, and pauses the game timers.
+- `CRunState` is the run world and player setup. `Load()` (load thread) loads
+  the `(run)` and `(menu)` object data (`runSpriteSheetDataList.lst`, which
+  maps `run.xml` glyphs through the run sprite sheet), the default light
+  group, and the `-run-` loader group (`run`, `train`, `buildings`,
+  `playership`). Empty `_enemy_` and `_enemy_shot_` strategies are created
+  as placeholders until Phase 5 adds their loaders, scripts, and AI data.
+  `Init()` sets the collision signal to `CRunState::collisionCallBack`,
+  prepares the state-change `ScreenFade`, clears the event queue, resets the
+  last used device, allows menu actions and activates/transitions
+  `pause_tree`, `game_start_tree`, and `game_over_tree`; activates
+  `_background_`, `_buildingsback_`, `_buildingsfront_`, `_buildings_`, and
+  `_forground_`; acquires `_lower_hud_`, `_upper_hud_`, the HUD run font and
+  progress bar, `_enemy_`, `_enemy_shot_`, and `_player_ship_`; places the
+  eight clouds at random with speeds/scales/flips; sets the day/night/dawn
+  HUD color arrays; gets the world, radar, and train cameras; resets the
+  world cameras; fills the camera transform list; sets the radar cameras'
+  projection height to `device height * 0.1` (`CCamera::setProjHeight`);
+  moves the buildings into the active list (their strategy `update()`) and
+  computes per-building health-character Y offsets keyed by node unique id;
+  calls `initPlayerShip()` and `initMiscObjects()`; resets the HUD run bar
+  (max 10, value 0, `Run 1`); clears easings; caches the movement, shoot,
+  boost, and shield action ids; primes the paused `player_thrust` loop;
+  shuffles the three gameplay music tracks and points the `music` channel
+  at the first; and sets the menu/pause defaults. The player is the
+  `SPlayerShip` struct (strategy, node, object, sprite, health/boost/shield
+  bars, shield and fire-tail sprites, fire-tail paused flag, speed, boost
+  and shield button/wait state, collision timer), the train is `STrain`,
+  and per-node ram/hit counts are C++ maps keyed by node unique id.
+  `initPlayerShip()` prepares `fireTailAnim` on the tail sprite and resets
+  the ship transform, collision enable/mask, bars, and shield.
+  `initMiscObjects()` initializes the music, wreck00 spawn/max, mini-boss,
+  health, pest, slow-heal (disabled until the reward), and train timers,
+  boss/battle/streak fields, per-node maps, and pauses the menu-paused
+  timers; `pauseGameTimers()`/`resumeGameTimers()` cover the music,
+  wreck00, mini-boss, train, health, wreck00-max, and pest timers (disabled
+  timers ignore pause as in JS).
   `HandleEvent()` calls `CMenuMgr::handleEvent()` first, then handles:
   `ESE_FADE_IN_START` for `ESE_FADE_GAME_STATE_CHANGE` by pre-updating the
-  strategies; `NMenuEvent::TRANS_IN` at `BEGIN` by crossfading the game music
-  to ambient when music is enabled and ambient is paused, and when the game
-  start stop toggle is set, toggling it off, dropping the shoot/shield state,
-  and pausing the game timers and looping run sounds; `NMenuEvent::TRANS_OUT`
-  at `END` when no tree is active by crossfading ambient back to the game
-  music for the gameplay menus and toggling the stop state back on to resume
-  timers and looping sounds; `ESE_SHOW_GAME_OVER_MENU` by clearing the restart
-  flag and event queue, resetting the last device, transitioning
-  `game_over_tree`, crossfading to ambient, and fading out the mini-boss loops
-  and boss alarm; `EGE_RESTART` with the `m_restartPicked` guard preparing the
-  500 ms `ESE_GAME_RELOAD` fade out; `ESE_FADE_OUT_COMPLETE` for that reload by
-  calling `restartGame()`; and `EVENT_WINDOW_FOCUS_LOST` by opening
-  `pause_tree` only when no menu is active. `restartGame()` stops the run
-  sounds and re-primes the thrust loop, applies the game over menu's picks in
-  `setupRewards()` (`setBattleTime()` sets the world sprite frames, train
-  frame, and HUD colors), closes the game over tree, resets the last device,
-  opens the game start menu in `displayGameStartMenu()`, and prepares the
-  reload fade in. The run world pointers used by `setupRewards()` and
-  `setBattleTime()` are filled when the run world is set up.
-  `Update()` runs the fade script and `CMenuMgr::update()`; the strategy
-  manager updates only while `CMenuMgr::isActive()` is false. Transform and
-  render always run, strategies before menus. `CMenuMgr::update()` also applies the
-  developer-only `device.cursor` settings from `data/settings/settings.json`
-  (`hideDuringGamePlay` and `lockToWindow`, both default `false`): hiding
-  during gameplay, staying hidden in menus for gamepad input, and confining
-  the pointer to the window while windowed and hidden. When the window cannot
-  lock the pointer (Wayland without `zwp_pointer_constraints_v1`), hiding only
-  happens in full screen.
+  strategy manager, lower HUD, upper HUD, enemy, and player strategy;
+  menu transition in/out crossfades and the game start/stop toggle (dropping
+  shoot/shield state, pausing timers and looping `(run)` sounds on begin;
+  resuming them when a gameplay menu closes); `ESE_SHOW_GAME_OVER_MENU` by
+  clearing the restart flag and event queue, resetting the last device,
+  transitioning `game_over_tree`, crossfading to ambient, and fading out the
+  mini-boss loops and boss alarm; `EGE_BOSS_DEFEATED` by calling
+  `endBossMusic()`, clearing `m_bossSprite`, resetting the mini-boss timer
+  and fought flags; `EGE_BUILDING_DESTROYED` by opening the game over menu
+  when the buildings strategy has no remaining active head; `EGE_RESTART`
+  with the `m_restartPicked` guard preparing the 500 ms `ESE_GAME_RELOAD`
+  fade out; `ESE_FADE_OUT_COMPLETE` for that reload by calling
+  `restartGame()`; and `EVENT_WINDOW_FOCUS_LOST` by opening `pause_tree`
+  only when no menu is active. Raw gameplay events handle shoot and shield
+  releases even in menus, and while no menu is up and the ship is alive:
+  movement, shooting (rapid-fire flag/timer), boost press/release, and
+  shield press (empty-bar/full-charge rules), with release-only movement and
+  boost handling while a menu is up. `GetActionPress()` maps the action
+  manager's current press/release mask to IDLE/DOWN/UP.
+  `restartGame()` stops `(run)` audio, re-primes the paused thrust loop,
+  resets the music channel, releases level pointers, deletes `_buildings_`,
+  `_enemy_`, `_enemy_shot_`, `_player_ship_`, and `_train_`, loads
+  `-reload-` (buildings, player ship, train; empty enemy placeholders are
+  recreated), activates and updates `_buildings_`, recomputes the health
+  offsets, reacquires the manual strategies, calls `initPlayerShip()` and
+  updates the player strategy so the new ship activates behind the menu,
+  then `initMiscObjects()`, sorts strategies, resets cameras/radar array,
+  resets input/easings, resets the HUD/run to `Run 1` and bar 0/10, applies
+  `setupRewards()` (unlimited boost, double health with 0.6/0.5 bar scale,
+  slow-heal timer, rapid fire, shield overdrive 1.5x, and battle time
+  frames/HUD colors), resets the last device, closes the game over tree,
+  opens `displayGameStartMenu()` (default start messages), and prepares the
+  reload fade in. The collision callback and per-node helpers cover the
+  player branches in JS order: wreck00 shot/ram, boss missile, mine, pest
+  shots/ships, mini-boss/boss ram with the shared collision timer, health
+  pickup, and player death (disable ship, hide bars/fire tail, pause thrust,
+  prepare `die`); player-shot branches for wreck00, pest00/01, mini-bosses,
+  boss, and health are present with the future script helper calls
+  (`Wreck00_IsShaking`, `Pest00_ApplyShotHit`, `Pest01_Killed`,
+  `Boss00_IsVulnerable`/`Boss00_ApplyShotHit`) staged for the enemy phases.
+  `GOD_MODE` is a false developer constant that grants damage immunity and
+  unlimited boost when changed.
+  `Update()` runs the fade script and `CMenuMgr::update()` (which also
+  applies the developer-only `device.cursor` settings), and while no menu is
+  active runs the JS order: easings; camera brake at the 400 px soft limit
+  and 90 px ship edge; boss lock hook; `handleEnemySpawn()` scaffold (Phase
+  5); rapid fire; train; clouds; radar camera swap; music rotation; slow
+  heal; boost bar drain/recharge/lockout/unlimited; shield bar
+  drain/recharge/overdrive; camera increments and background wrap; the
+  wrap-around camera; vertical bounds (`0.73`/`-0.92` of half design
+  height); ship move; X clamp; player/run-camera wrap; and manual strategy
+  updates (manager, upper HUD, lower HUD, enemy, enemy shot, player).
+  `Transform()` runs menus, cameras, then the strategy manager and manual
+  strategies. `render()` draws the manager, the wrap-around passes
+  (`_buildings_`, `_forground_`, and active train when the buildings camera
+  is outside `-4900..5000`; enemy strategies in the wider `±4500` band),
+  enemy/enemy-shot/player/lower-HUD, the radar strip using
+  `CDevice::setViewport(0, 0, designWidth, designHeight * 0.1)` and
+  fixed `radarCamera1` then `radarCamera2` passes (buildings, enemies,
+  enemy shots, player), `CDevice::clearViewport()`, upper HUD, and menus.
+  The `(run)` script group holds `state_defs.as`, `shared_utilities.as`,
+  `game_defs.as` (plain constants; its game events match `gamedefs.h`),
+  `utilityscripts.as`
+  (`PlayAnim`), `runscripts.as` (`Explode_animation` with optional offsets,
+  recomputes positions and wrap math; `Building_Die` tracking destroyed
+  building unique ids and dispatching `EGE_BUILDING_DESTROYED` after its
+  node is destroyed; `EnemyShip_CheckForCollideWithPlayer` using the player
+  camera and shield visibility for child checks), `playership.as`
+  (`PlayerShip_FireTailAnim`, `PlayerShip_ShootLazer`, `PlayerShip_Hit`,
+  `PlayerShip_Die`), and the retained placeholder `run.as`. `Explode_animation`
+  derives its owner strategy from the hit ship (player vs enemy), follows
+  the ship except the health character, and frees its node when done.
+  Unused template files (`data/scripts/run.as`, `button_list.ctrl`, and
+  other template leftovers) are kept during the port, not deleted.
 - **`data/`** — Runtime assets: `objects/`, `settings/`, `sound/`,
   `textures/`.
-- The template has no physics scene. The default of
-  `data/objects/2d/objectDataList/runData.lst` shows every `<physics>` member.
-  A state that uses physics loads its world group,
-  steps it before its strategy updates, and creates its physics sprites
-  after the world loads.
+- The template has no physics scene. A state that uses physics loads its
+  world group, steps it before its strategy updates, and creates its
+  physics sprites after the world loads.
 
 ## Strategy and Menu Usage
 - The game's sprites are defined in XML under `data/objects/strategy/`.
   `strategyListTable.json` maps a strategy to its `.strategy` templates and
   `loaderListTable.json` maps a load group to `.loader` files.
   `state/startup.loader` (loaded by file on the main thread, and the only
-  loader that activates) builds `_startup_`. The `-run-` group's
-  `run/run.loader`, loaded on the load thread by `CRunState::Load()`, builds
-  `_run_` (the backgrounds, which need no template) that shows behind the
-  game start menu. A loader on the load
+  loader that activates) builds `_startup_`. The `-run-` group's loaders
+  (`run.loader`, `train.loader`, `buildings.loader`, `playership.loader`),
+  loaded on the load thread by `CRunState::Load()`, build the world
+  strategies `_background_`, `_buildingsback_`, `_buildingsfront_`,
+  `_forground_`, `_upper_hud_`, `_lower_hud_`, `_buildings_`, `_train_`,
+  and `_player_ship_`; the enemy and enemy-shot loaders join the group in
+  Phase 5. `-reload-` holds buildings, player ship, and train for
+  `restartGame()` until the enemy loaders join it. A loader on the load
   thread must not use `activate="true"`, and the startup state must not
   activate, deactivate, or delete strategies while the thread runs, because
   the thread adds them to the strategy manager.
-- The `(run)` script group (`run.as`) holds the run state's sprite scripts.
+- The `(run)` script group holds the run scripts (`state_defs.as`,
+  `shared_utilities.as`, `run/game_defs.as`, `run/utilityscripts.as`,
+  `run/runscripts.as`, `run/playership.as`, and the retained `run.as`).
   A sprite script that shouldn't act during the update that activates its
   node behind a menu `Suspend()`s once first.
 

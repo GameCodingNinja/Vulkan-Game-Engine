@@ -572,7 +572,7 @@ void CMenuMgr::update()
     if( rSettings.getHideDuringGamePlay() )
     {
         const bool fullscreen = rSettings.getFullScreen();
-        const bool canHideCursor = fullscreen || CDevice::Instance().CanLockMouse();
+        const bool canHideCursor = fullscreen || CDevice::Instance().canLockMouse();
         const bool keepHiddenInMenu = CActionMgr::Instance().wasLastDeviceGamepad();
 
         const bool hideCursor = rSettings.getHideDuringGamePlay() && canHideCursor &&
@@ -583,8 +583,8 @@ void CMenuMgr::update()
         if( hideCursor != m_lastHideCursor )
         {
             m_lastHideCursor = hideCursor;
-            CDevice::Instance().SetMouseVisible( !hideCursor );
-            CDevice::Instance().SetMouseLocked( lockCursor );
+            CDevice::Instance().setMouseVisible( !hideCursor );
+            CDevice::Instance().setMouseLocked( lockCursor );
         }
     }
 }

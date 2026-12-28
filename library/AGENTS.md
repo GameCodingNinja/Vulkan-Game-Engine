@@ -183,13 +183,15 @@ deliberately differs from them.
   (`CStrategyMgr::isInPass()`), where a script would re-enter or free the
   active list.
 - `NScriptCamera` binds `CCamera` (the `CObject` visibility and transform
-  calls, `toOrthoCoord`, `toScreenCoord`, `transform`) as references to
+  calls, `toOrthoCoord`, `toScreenCoord`, `inView`, `inViewX`, `inViewY`,
+  `inViewWrapped`, `getProjSize`, `reset`, `transform`) as references to
   the manager's cameras, and the `CameraMgr` global (`getDefault`,
   `get`, `addToTransList`, `removeFromTransList`, `clearTransList`,
-  `transform`, `rebuildProjectionMatrix`).
-  `CameraMgr.clear()` isn't bound: strategies and scripts keep camera
-  references. Register it after `CPoint`, and `NScriptStatCounter` with
-  it.
+  `transform`, `rebuildProjectionMatrix`, `reset`). It also adds
+  `CStrategy::render(const CCamera &)` and `getCamera()`, so register it
+  after `CPoint` and `NScriptStrategy`; register `NScriptStatCounter` with
+  it. `CameraMgr.clear()` isn't bound: strategies and scripts keep camera
+  references.
 - Event queue, for games written only in script: once the game's C++
   calls `CActionMgr::enableEventQueue()` (off by default, so a game that
   never clears it doesn't grow it), `handleEvent()` also keeps each
@@ -333,7 +335,7 @@ deliberately differs from them.
   hides the pointer during gameplay per `hideDuringGamePlay` and keeps it
   hidden in menus while the last input device is gamepad; it locks it to the
   window while windowed and hidden per `lockToWindow`. If the window cannot
-  lock the pointer (`CDevice::CanLockMouse()`, which is false on Wayland
+  lock the pointer (`CDevice::canLockMouse()`, which is false on Wayland
   without `zwp_pointer_constraints_v1`), hiding happens only in full screen.
   It calls the `CDevice` methods only when the hide state changes.
 - Load errors throw `NExcept::CCriticalException` naming the menu, file, and
@@ -751,7 +753,7 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 - Windows push key, mouse button, motion, and `EVENT_MOUSE_WHEEL` events.
   One wheel notch is 1.0; +y scrolls up and +x scrolls right. Wheel events
   map to no actions.
-- Cursor control: `CDevice::SetMouseVisible(bool)` / `IWindow::SetMouseVisible(bool)`
+- Cursor control: `CDevice::setMouseVisible(bool)` / `IWindow::SetMouseVisible(bool)`
   hides or shows the pointer over the game window, and `SetMouseLocked(bool)`
   confines it to the window client area while windowed. The library applies
   these from `CMenuMgr::update()`; no script bindings expose them. On X11
@@ -875,13 +877,17 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   and drops every other refresh.
 - The swapchain is `B8G8R8A8_UNORM`. `settings.cfg` `<backbuffer VSync>`
   picks the present mode as the reference engine does: FIFO when on;
-  immediate, then FIFO relaxed, then FIFO when off.
+  immediate, then FIFO relaxed, then FIFO when off. Before hiding the
+  window or destroying the device, `waitForLastPresent()` uses
+  `VK_KHR_present_wait` so a queued FIFO present finishes before the
+  swapchain is hidden or freed; immediate present mode skips that wait
+  because it has no queued frame to complete and waiting can stall quit.
 - A frame is `CVulkanRender::beginFrame()`, the state's `render()`, and
   `CVulkanRender::endFrame()`, which calls `CVulkanDevice::beginFrame()`
   (wait for the frame's fence, acquire an image, begin dynamic rendering
   cleared to black), records the frame's draws, and calls `endFrame()`
   (submit and present). The CPU work happens before the acquire.
-- `CDevice::HandleResolutionChange()` calls `recreateSwapchain()` and
+- `CDevice::handleResolutionChange()` calls `recreateSwapchain()` and
   `CVulkanRender::setDisplaySize()` between frames. `beginFrame()` also
   recreates the swapchain after an out of date or suboptimal result, and
   returns no command buffer while the window has no area (minimized), so
@@ -949,6 +955,12 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 - The aspect-locked 2D display rect (`getHalfDisplay()`,
   `getDisplayOffset()`) is the 2D viewport. `setClipRect()` (window pixels,
   x2/y2 exclusive) becomes the scissor until `clearClipRect()`.
+  `CDevice::setViewport(x, y, width, height)` maps a design-space rect
+  (top-left origin) through the aspect-locked display rect to the renderer's
+  window-pixel viewport, and `CDevice::clearViewport()` restores the full
+  display; the `Device.setViewport`/`clearViewport` script calls and C++
+  radar passes share them. `CVulkanRender::setViewport()` itself still takes
+  window pixels.
 - Descriptor set 0 holds the textures and samplers (desktop) or one
   combined image sampler bound per draw (Pi 5). Set 1, one per frame
   in flight, holds the frame's uniform (the additive color), its 3D draw
@@ -1005,7 +1017,7 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 
 - Windows are resizable on X11, Wayland, and Windows.
 - Window implementations push `EVENT_WINDOW_RESIZE`, but resize work is
-  deferred to `CDevice::HandleResolutionChange()` from the game's event loop.
+  deferred to `CDevice::handleResolutionChange()` from the game's event loop.
   `CGame::PollEvents()` keeps the newest size the frame's events sent and
   calls it once after them, so a drag resize recreates the swapchain once
   a frame.
@@ -1035,6 +1047,10 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
 - `perspectiveFovRH`, `perspectiveFovLH`, `orthographicRH`, and
   `orthographicLH` initialize their matrices themselves. Perspective builders
   explicitly set `m_33 = 0`.
+- `CCamera::setProjHeight()` changes an orthographic camera's projection
+  height and rebuilds its projection and final matrices, for per-camera
+  viewports such as the radar strip. `CCamera::reset()` restores the loaded
+  transform and visibility, not the projection size.
 - Consumers must keep references to managed cameras rather than copies so
   `CCameraMgr::rebuildProjectionMatrix()` updates remain visible.
 
@@ -1172,7 +1188,7 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   `hideDuringGamePlay` and `lockToWindow` (default `false`) — applied by
   `CMenuMgr::update()` each frame. They are never written to the save file,
   shown in a settings menu, or cleared by a save version reset. Cursor hiding
-  is limited to full screen when `CDevice::CanLockMouse()` is false.
+  is limited to full screen when `CDevice::canLockMouse()` is false.
 
 ## Code Style
 

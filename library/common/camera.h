@@ -63,8 +63,9 @@ public:
     // Get the final matrix
     const CMatrix & getFinalMatrix() const;
 
-    // Get the orthographic projection size
+    // Get/Set the orthographic projection size
     CSize<float> getProjSize() const;
+    void setProjHeight( float height );
 
     // Convert a window position in pixels to orthographic coordinates
     CPoint<float> toOrthoCoord( const CPoint<float> & position ) const;
