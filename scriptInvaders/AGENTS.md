@@ -89,8 +89,9 @@ same repository. Data and script groups for the level are named `(run)`.
     `handleEnemySpawn()` before the player and cameras move, as the
     JavaScript game's `handleEnemySpawn()` does: the swarm-gone Pest timer
     reset and Pest spawn timer, then one of wreck00, mini-boss, or health
-    character. Health character and pest01 swarm creation go through
-    `Spawn` into the `(run)` group, so they start the next frame. It also
+    character. Health character and pest01 swarm creation call the `(run)`
+    helpers synchronously through `ScriptMgr.callBool`/`ScriptMgr.call`, so
+    they start in the same frame. It also
     updates the strategies (the manager's, then the player, enemy, enemy
     shot, and HUD ones), the player's easing, cameras, boost, shield, and
     fire tail, the clouds, the train, the boss screen lock, and the ram and

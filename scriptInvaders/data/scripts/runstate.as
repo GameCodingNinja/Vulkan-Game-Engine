@@ -562,10 +562,6 @@ final class CRunState : iGameState
             if( event.getCode() == 0 )
                 DispatchEvent( NStateDefs::ESE_SHOW_GAME_OVER_MENU );
         }
-        else if( event.type == NGameDefs::EGE_HEALTH_SPAWNED )
-        {
-            mHealthSpawnTimerEnabled = false;
-        }
         else if( event.type == NGameDefs::EGE_PEST_KILLED )
         {
             updateHudProgress( (event.getCode() > 0) ? event.getCode() : 1 );
@@ -1151,8 +1147,8 @@ final class CRunState : iGameState
 
                     if( pestType == "pest01_ship" )
                     {
+                        ScriptMgr.call( "(run)", "Run_SpawnPest01Swarm" );
                         mSwarmActive = true;
-                        Spawn( "Run_SpawnPest01Swarm", "(run)" );
                     }
                     else
                     {
@@ -1210,7 +1206,8 @@ final class CRunState : iGameState
         // game's timer, it stays expired until a spawn succeeds.
         else if( mHealthSpawnTimerEnabled && (mHealthSpawnTimer <= 0) )
         {
-            Spawn( "Run_TrySpawnHealthCharacter", "(run)" );
+            if( ScriptMgr.callBool( "(run)", "Run_TrySpawnHealthCharacter" ) )
+                mHealthSpawnTimerEnabled = false;
         }
     }
 

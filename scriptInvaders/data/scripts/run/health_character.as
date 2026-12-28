@@ -65,10 +65,10 @@ bool IsBuildingFree( CNode @building )
 
 //
 //  DESC: Spawn the health character on a random free building, if there
-//        is one. Runs in the (run) group from the run state's spawn timer,
-//        which it tells when one spawned.
+//        is one. Called synchronously from the run state's spawn timer.
+//  RET: bool - true when the health character and its help marker spawned
 //
-void Run_TrySpawnHealthCharacter()
+bool Run_TrySpawnHealthCharacter()
 {
     if( gAIData.buildingsStrategy is null )
         InitAIData();
@@ -108,7 +108,9 @@ void Run_TrySpawnHealthCharacter()
             healthNode.getSprite().setPos( buildingPos.x, y );
             helpNode.getSprite().setPos( buildingPos.x, y + 90 );
 
-            DispatchEvent( NGameDefs::EGE_HEALTH_SPAWNED );
+            return true;
         }
     }
+
+    return false;
 }

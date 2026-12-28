@@ -2,35 +2,37 @@ Plan summary: bring scriptInvaders/data/scripts/runstate.as in line with
 the JavaScript reference javajcript-webgl-game-engine/invaders/source/state/
 runstate.js.
 
-Status: plan reviewed; all seven open questions resolved (including keeping
-the port's current no-gameReady implementation and updating JS in Phase 16,
-with rewarded-ad blocking via the ad/menu flow dropped from JS). No phases
-implemented yet; 16 phases remain.
+Status: Phase 1 is committed. Phase 2 is implemented and awaiting review/
+commit. All seven open questions are resolved; Phases 3-14 remain (14
+phases total). Added Phase 3 to use the engine script timer (scripttimer/
+CTimer) and remove all manual timer bookkeeping; the old timer-only phases
+(health spawn interval, level-up wreck reset, pause timer semantics) are
+folded into it.
 
 First, the two functions mentioned as missing ARE in the current
 data/scripts/runstate.as:
 - HandleEnemySpawn() is at line 1114 (called at line 883).
 - HandleMusicChange() is at line 491 (called at line 900).
 They were added by the C++ merge commit 1fec6cc. They still do not match the
-JavaScript versions in behavior and update order, which Phase 3 fixes.
+JavaScript versions in behavior and update order, which Phase 4 fixes.
 
 Howard's answers to the open questions:
-1. Naming: rename to JS run*/camelCase naming (Phase 1).
+1. Naming: rename to JS run*/camelCase naming (Phase 1, committed).
 2. Deferred Spawn: make health-character and Pest01 swarm creation
-   synchronous like JS (Phase 2, adds a small library ScriptMgr call
-   binding).
+   synchronous like JS (Phase 2, implemented; adds a small library
+   ScriptMgr.call/callBool binding).
 3. Event messaging: Option A - keep EGE_* events and the mBossVulnerable
    mirror, fix duplicate/grouping issues, and document the possible
    one-frame event reaction latency in AGENTS notes.
 4. gameReady/menu gating: keep the current port implementation (no mGameReady,
    no MenuMgr.allow(false/true)) because the always-present game start menu
-   and synchronous restart cover it; add Phase 16 to update JS
+   and synchronous restart cover it; Phase 14 updates JS
    invaders/source/state/runstate.js to remove gameReady and match the port.
    Rewarded-ad blocking via the ad/menu flow is no longer needed and is
    dropped from JS too.
-5. Restart fade timing: match JS, remove the extra Hold(250) (Phase 13).
+5. Restart fade timing: match JS, remove the extra Hold(250) (Phase 11).
 6. Fire tail: port the JS PlayerShip_FireTailAnim script + strategy entry
-   (Phase 15).
+   (Phase 13).
 7. Touch/ads/GOD_MODE: stay out of scope; keep mGodMode (confirmed).
 
 No open questions remain. Overall direction: JavaScript game code is where
@@ -40,76 +42,80 @@ porting; mismatches are fixed in the port or JS as appropriate.
 Main remaining differences found by the comparison:
 1. Naming: runstate.as uses PascalCase methods and level* names; data uses
    levelCamera, level_* HUD nodes/objects/control/sound and Level text;
-   constants use *_LEVEL_*; JS uses camelCase and run* names.
-2. Health character and Pest01 swarm use Spawn() next-frame deferral; JS
-   creates them in the same frame. Health timer disable waits on
-   EGE_HEALTH_SPAWNED.
-3. update()/UpdatePlayer() order differs from JS. HandleEnemySpawn runs
+   constants use *_LEVEL_*; JS uses camelCase and run* names. (Phase 1 done.)
+2. Health character and Pest01 swarm used Spawn() next-frame deferral; JS
+   creates them in the same frame. Health timer disable waited on
+   EGE_HEALTH_SPAWNED. (Phase 2 implemented.)
+3. Manual timing instead of a Timer: JS uses Timer objects with wall-clock
+   performance.now semantics for music, wreck spawn/max, mini-boss, train,
+   health, pest, slow-heal and collision cooldown; per-enemy ram uses
+   performance.now timestamps. Port uses manual floats/booleans/accumulators
+   and an unused CGameTimer script class, causing interval/reset/pause bugs.
+   New Phase 3 migrates all of it to the engine script timer (scripttimer/
+   CTimer) and removes CGameTimer and the manual fields/timers.
+4. update()/UpdatePlayer() order differs from JS. HandleEnemySpawn runs
    before easings/brake/boss lock, boost/shield/fire-tail run before boss
    lock, and strategy updates run before clouds/train/ram/music/rapid-fire/
    slow-heal/radar. Rapid-fire shots and train activations can lag a frame.
    HandleMusicChange also checks/advances during boss battle and runs in the
    wrong place.
-4. Boost/shield bars still use simple booleans and skip recharge/hide when
+5. Boost/shield bars still use simple booleans and skip recharge/hide when
    already at max, which can leave a bar visible after a quick press/release;
    JS uses EAP_UP/EAP_IDLE states and hides at full.
-5. UpdateHudProgress unconditionally resets the wreck00 spawn timer on every
-   level-up instead of only at levels 5/10/20/40 when the interval changes;
-   also truncates score value with int.
-6. Health spawn timer rerolls a new 20-60 s interval on level 3, pickup and
-   shot; JS keeps one random interval per run and resets elapsed time.
-7. Pest01 last-member death dispatches EGE_PEST_KILLED (resets timer
-   immediately) and swarm-gone resets again; JS resets once when swarm gone.
-   Pest level-2 threshold also rerolls instead of keeping initial interval.
-8. Wreck kill score and building-save bonus are two UpdateHudProgress calls;
+6. Timer semantics: updateHudProgress unconditionally resets the wreck00
+   spawn timer on every level-up; health interval rerolls; pest01 last-member
+   death resets Pest timer and swarm-gone resets again; slow-heal/ram timers
+   freeze in menus. These take effect through the Timer migration in Phase 3
+   (with pest event/score rules in Phase 6).
+7. Wreck kill score and building-save bonus are two UpdateHudProgress calls;
    JS heals first and adds base+bonus in one call.
-9. Building destroyed event uses standing count after early removal of
+8. Building destroyed event uses standing count after early removal of
    falling buildings, so game over can open while another building still
    falls; JS waits until every building finishes falling.
-10. Battle-time selection skips inactive _train_, so trains after restart
-    use the wrong frame.
-11. Clouds are re-randomized on restart and use float random for discrete
+9. Battle-time selection skips inactive _train_, so trains after restart
+   use the wrong frame.
+10. Clouds are re-randomized on restart and use float random for discrete
     values/widths; JS initializes once and keeps them across restarts.
-12. Slow-heal and ram timers freeze during menus; JS wall-clock timers keep
-    running and update before collisions.
-13. Missing duplicate-restart guard, input reset on menu open, and
+11. Missing duplicate-restart guard, input reset on menu open, and
     ActionMgr.resetLastUsedDevice() on init/restart; menu crossfades can
     double-trigger; restart fade has extra 250 ms hold and transitions
     menus at a different time than JS.
-14. Render draws extra buildingsback/buildingsfront wrap passes and swaps
+12. Render draws extra buildingsback/buildingsfront wrap passes and swaps
     radar camera render order via radarCamAry.
-15. Fire tail is manually animated in runstate.as and advances first frame
+13. Fire tail is manually animated in runstate.as and advances first frame
     immediately; JS uses missing PlayerShip_FireTailAnim script at 24 fps.
-16. Smaller collision/health/name differences listed in the Markdown plan.
-17. JS runstate.js still uses gameReady gating; the port keeps its current
-    no-gameReady implementation, so Phase 16 updates JS to match.
+14. Smaller collision/health/name differences listed in the Markdown plan.
+15. JS runstate.js still uses gameReady gating; the port keeps its current
+    no-gameReady implementation, so Phase 14 updates JS to match.
 
-The plan has 16 focused phases, each ending with build, Xvfb smoke test,
+The plan has 14 focused phases, each ending with build, Xvfb smoke test,
 play/debug verification, and Howard's review/commit:
-1. Naming alignment: run*/camelCase and data renames.
-2. Synchronous health-character and Pest01 swarm creation.
-3. Update loop order and handleEnemySpawn/handleMusicChange alignment.
-4. Boost/shield bar state machine.
-5. Health spawn timer interval.
-6. Pest kill/timer event semantics.
-7. Level-up wreck spawn timer reset.
-8. Wreck/building-save score grouping.
-9. Building destroyed/game-over timing.
-10. Battle-time train frame.
-11. Clouds across restart and cloud randomness/constants.
-12. Pause timer semantics for slow-heal and ram cooldowns.
-13. Menu transition/input reset, restart guard, last device, fade/start menu.
-14. Wrap-pass render list, radar order, render/transform order.
-15. Fire tail script parity.
-16. Update JS runstate.js to remove gameReady (and drop rewarded-ad
+1. Naming alignment: run*/camelCase and data renames. (committed)
+2. Synchronous health-character and Pest01 swarm creation. (implemented,
+   awaiting review/commit)
+3. Use the engine script timer (scripttimer/CTimer) and remove manual
+   timing: extend CTimer to JS Timer semantics, replace all manual runstate
+   timers, add pauseGameTimers/resumeGameTimers and wall-clock slow-heal/ram
+   handling, and remove CGameTimer plus manual fields/flags/accumulators.
+4. Update loop order and handleEnemySpawn/handleMusicChange alignment.
+5. Boost/shield bar state machine.
+6. Pest kill/timer event semantics (event/score/double-reset logic; timers
+   use the Timer objects from Phase 3).
+7. Wreck/building-save score grouping.
+8. Building destroyed/game-over timing.
+9. Battle-time train frame.
+10. Clouds across restart and cloud randomness/constants.
+11. Menu transition/input reset, restart guard, last device, fade/start menu.
+12. Wrap-pass render list, radar order, render/transform order.
+13. Fire tail script parity.
+14. Update JS runstate.js to remove gameReady (and drop rewarded-ad
     blocking via the ad/menu flow) to match the port's implementation.
 
-Out of scope for the port (existing decisions): rewarded ads/ad menu,
-mobile touch, portal score/lifecycle hooks, engine cursor handling,
-event-based cross-group messaging (keep events; document one-frame
-latency), no gameReady flag in the port (JS updated in Phase 16, dropping
-rewarded-ad blocking via the ad/menu flow), and engine-specific
-adaptations (radar viewport, camera list, camera reset scope).
+Out of scope (existing port decisions): rewarded ads/ad menu, mobile touch,
+portal score/lifecycle hooks, engine cursor handling, event-based cross-
+group messaging (keep events; document one-frame latency), no gameReady
+flag in the port (JS updated in Phase 14), and engine-specific adaptations
+(radar viewport, camera list, camera reset scope).
 
 See companion runstate_match_plan.md for exact files, line refs, per-phase
 changes, and tests.

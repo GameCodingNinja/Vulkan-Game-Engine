@@ -150,7 +150,10 @@ deliberately differs from them.
   (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `freeGroup`),
   `FontMgr.loadFromXML`/`loadFromJSON`, `ScriptMgr`
   (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `freeGroup`,
-  `setMaxPoolPercentage`),
+  `setMaxPoolPercentage`, and `call`/`callBool( group, funcName )`, which
+  run another group's function synchronously on a pooled context; the
+  function must not `Suspend()`, and a missing group or function, suspend,
+  or script error throws),
   `StrategyMgr.loadListTableFromXML`/`loadListTableFromJSON`, the
   `StrategyLoader` global
   (`loadListTableFromXML`/`loadListTableFromJSON`, `loadGroup`, `load`),
@@ -204,6 +207,9 @@ deliberately differs from them.
   because each group is its own module and `shared` code can't reach
   module globals. The game registers a global instance (Invaders names it
   `scriptCleanupCallback`) and clears it before the modules are discarded.
+  For a synchronous call into another group, scripts use `ScriptMgr.call`
+  or `ScriptMgr.callBool`; the target runs to its end on a pooled context
+  and must not `Suspend()`.
 - `CSprite` and `CObject` share the `CObject` visibility and transform
   calls through `NScriptObject::Register()`.
 - `CNode`, `CObject`, `CSprite`, `CStrategy`, and `uiControl` handles are

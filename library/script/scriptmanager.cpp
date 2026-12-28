@@ -511,6 +511,52 @@ void CScriptMgr::call( asIScriptFunction * pScriptFunc, std::span<const CScriptP
 }
 
 
+// Defined below; used by the group call wrappers
+static void ThrowIfSuspended( asIScriptContext * pContext, asIScriptFunction * pMethod );
+
+//
+//  DESC: Run a function from another script group to its end now on a
+//        pooled context
+//  PARAM: const std::string & group - script group (module) name
+//         const std::string & funcName - function name in that group
+//
+void CScriptMgr::call( const std::string & group, const std::string & funcName )
+{
+    call( getPtrToFunc( group, funcName ) );
+}
+
+
+//
+//  DESC: Run a boolean function from another script group to its end now on
+//        a pooled context
+//  PARAM: const std::string & group - script group (module) name
+//         const std::string & funcName - function name in that group
+//  RET: the function's bool return value
+//
+bool CScriptMgr::callBool( const std::string & group, const std::string & funcName )
+{
+    asIScriptFunction * pScriptFunc = getPtrToFunc( group, funcName );
+    asIScriptContext * pContext = getContext();
+    bool result = false;
+
+    try
+    {
+        prepare( pScriptFunc, pContext );
+        executeScript( pContext );
+        ThrowIfSuspended( pContext, pScriptFunc );
+        result = (pContext->GetReturnByte() != 0);
+    }
+    catch( ... )
+    {
+        recycleContext( pContext );
+        throw;
+    }
+
+    recycleContext( pContext );
+    return result;
+}
+
+
 //
 //  DESC: Prepare a script class method call, optionally on an object
 //

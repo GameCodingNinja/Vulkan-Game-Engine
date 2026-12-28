@@ -118,6 +118,12 @@ public:
     // fails or suspends.
     void call( asIScriptFunction * pScriptFunc, std::span<const CScriptParam> params = {} );
 
+    // Run a function from another script group to its end on a pooled
+    // context. Throws if the group or function is missing, or if the
+    // function fails or suspends.
+    void call( const std::string & group, const std::string & funcName );
+    bool callBool( const std::string & group, const std::string & funcName );
+
     // Call a method on a script class object to its end on a pooled context.
     // Throws if the script fails or suspends.
     void callMethod( asIScriptObject * pObject, asIScriptFunction * pMethod, std::span<const CScriptParam> params = {} );
