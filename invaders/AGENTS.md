@@ -25,7 +25,7 @@ engine's original software rasterizer.
   the JavaScript engine, the bar counts files: each frame the main thread
   sets it, through the control it finds once, to the library's file load
   count (`NGenFunc::GetLoadCount()`) since the end of `Init()`, out of
-  `LOAD_FILE_COUNT` (currently 129). The load logs the real count ("StartUp State load
+  `LOAD_FILE_COUNT` (currently 146). The load logs the real count ("StartUp State load
   complete!: N files"); update `LOAD_FILE_COUNT` when assets change. When the thread's `ESE_THREAD_LOAD_COMPLETE`
   (0x9003) event arrives, it loads the sounds and starts the minimum-logo
   wait: the finished bar holds for 500 ms and the logo stays up until
@@ -54,20 +54,52 @@ engine's original software rasterizer.
   completes. A `prepareOnInit` script with `forceUpdate` runs on the load
   thread, so it must not play sounds or touch other main-thread state.
   `data/objects/2d/menu/` holds the menu list table, tree files, `.menu` and
-  `.ctrl` files, and `menu_action.json`. `main_menu.cfg` has one tree,
-  `pause_tree`, with the pause, settings, key bindings, and confirmation
-  menus. The `(menu)` script group holds `defs.as`, `uidefs.as`, `menu.as`,
-  `confirmbtn.as`, and the settings and key binding control scripts.
-  The key binding scroll box rows must match the `playerVisible` actions in
-  `controllerMapping.json`. Player choices go in the save file
-  `data/settings/usersettings.json`, never in `settings.json`.
-- `CRunState` starts paused behind the pause menu: its `Init()` activates
-  `_run_`, runs one strategy update so its nodes show behind
-  the menu, then activates `pause_tree` and transitions it in. Its strategy
-  updates stop while `CMenuMgr::isActive()` and start when the last menu
-  closes; transform and render always run, strategies before menus. It reopens the
-  pause menu on `EVENT_WINDOW_FOCUS_LOST`. It forwards events to `CMenuMgr`
-  and renders the menus last. `CMenuMgr::update()` also applies the
+  `.ctrl` files, and `menu_action.json`. `main_menu.cfg` has three trees:
+  `pause_tree` (pause, settings, key bindings, confirmation), and one modal
+  tree each for `game_start_menu` and `game_over_menu`. The game over menu
+  holds the desktop rewards and battle time lists plus Exit Game. The
+  `(menu)` script group holds `defs.as`, `uidefs.as`, the shared utilities,
+  `run/game_defs.as`, `menu.as`, `menusettings.as`, `confirmbtn.as`,
+  `resolutionbtn.as`, `fullscreencheckbox.as`, `deadzoneslider.as`,
+  `applybtn.as`, and `keybindbtn.as`. The menu scripts show the saved sound
+  toggles and settings, apply resolution/full screen/dead zone through
+  `ApplyBtn_execute`, save with `CSettings::saveSettings()` and
+  `CActionMgr::saveToFile()`, and handle key binding capture (Enter and
+  Escape cancel; the confirmation menu's yes button resets defaults through
+  `KeyBindBtn_reset`). The key binding scroll box rows must match the
+  `playerVisible` actions in `controllerMapping.json`. Player choices go in
+  the save file `data/settings/usersettings.json`, never in `settings.json`.
+  `button_list.ctrl` in the menu control folder is an unused template file
+  kept during the port.
+- `CRunState` opens the game start menu over the run shell: `Init()` prepares
+  the state-change `ScreenFade`, clears the event queue, resets the last used
+  device, allows menu actions, activates `pause_tree`, `game_start_tree`, and
+  `game_over_tree`, starts `game_start_tree`'s transition in, activates
+  `_run_`, initializes the reward/menu state, and pauses the game timers.
+  `HandleEvent()` calls `CMenuMgr::handleEvent()` first, then handles:
+  `ESE_FADE_IN_START` for `ESE_FADE_GAME_STATE_CHANGE` by pre-updating the
+  strategies; `NMenuEvent::TRANS_IN` at `BEGIN` by crossfading the game music
+  to ambient when music is enabled and ambient is paused, and when the game
+  start stop toggle is set, toggling it off, dropping the shoot/shield state,
+  and pausing the game timers and looping run sounds; `NMenuEvent::TRANS_OUT`
+  at `END` when no tree is active by crossfading ambient back to the game
+  music for the gameplay menus and toggling the stop state back on to resume
+  timers and looping sounds; `ESE_SHOW_GAME_OVER_MENU` by clearing the restart
+  flag and event queue, resetting the last device, transitioning
+  `game_over_tree`, crossfading to ambient, and fading out the mini-boss loops
+  and boss alarm; `EGE_RESTART` with the `m_restartPicked` guard preparing the
+  500 ms `ESE_GAME_RELOAD` fade out; `ESE_FADE_OUT_COMPLETE` for that reload by
+  calling `restartGame()`; and `EVENT_WINDOW_FOCUS_LOST` by opening
+  `pause_tree` only when no menu is active. `restartGame()` stops the run
+  sounds and re-primes the thrust loop, applies the game over menu's picks in
+  `setupRewards()` (`setBattleTime()` sets the world sprite frames, train
+  frame, and HUD colors), closes the game over tree, resets the last device,
+  opens the game start menu in `displayGameStartMenu()`, and prepares the
+  reload fade in. The run world pointers used by `setupRewards()` and
+  `setBattleTime()` are filled when the run world is set up.
+  `Update()` runs the fade script and `CMenuMgr::update()`; the strategy
+  manager updates only while `CMenuMgr::isActive()` is false. Transform and
+  render always run, strategies before menus. `CMenuMgr::update()` also applies the
   developer-only `device.cursor` settings from `data/settings/settings.json`
   (`hideDuringGamePlay` and `lockToWindow`, both default `false`): hiding
   during gameplay, staying hidden in menus for gamepad input, and confining
@@ -89,13 +121,14 @@ engine's original software rasterizer.
   `state/startup.loader` (loaded by file on the main thread, and the only
   loader that activates) builds `_startup_`. The `-run-` group's
   `run/run.loader`, loaded on the load thread by `CRunState::Load()`, builds
-  `_run_` (the backgrounds, which need no template). A loader on the load
+  `_run_` (the backgrounds, which need no template) that shows behind the
+  game start menu. A loader on the load
   thread must not use `activate="true"`, and the startup state must not
   activate, deactivate, or delete strategies while the thread runs, because
   the thread adds them to the strategy manager.
 - The `(run)` script group (`run.as`) holds the run state's sprite scripts.
   A sprite script that shouldn't act during the update that activates its
-  node behind the pause menu `Suspend()`s once first.
+  node behind a menu `Suspend()`s once first.
 
 ## Build
 - CMake ≥ 3.25, C++26, Linux (X11 + Wayland) and Windows.

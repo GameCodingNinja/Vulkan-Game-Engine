@@ -59,7 +59,7 @@
 // The number of files AssetLoad() loads, which fill the loading bar, as
 // the JavaScript engine's STARTUP_ASSET_COUNT does. The load logs the real
 // count when it's done; update this when it changes.
-constexpr int LOAD_FILE_COUNT = 129;
+constexpr int LOAD_FILE_COUNT = 146;
 
 // Minimum time the logo stays visible (ms), and the post-load progress hold
 constexpr double MIN_LOAD_TIME = 1500.0;
