@@ -27,7 +27,12 @@
         "data/scripts/run/game_defs.as",
         "data/scripts/run/utilityscripts.as",
         "data/scripts/run/runscripts.as",
+        "data/scripts/run/health_character.as",
         "data/scripts/run/playership.as",
+        "data/scripts/run/ai_data.as",
+        "data/scripts/run/enemy_shared.as",
+        "data/scripts/run/wreck00_ai.as",
+        "data/scripts/run/wreck00.as",
         "data/scripts/run.as"
     ]
 }

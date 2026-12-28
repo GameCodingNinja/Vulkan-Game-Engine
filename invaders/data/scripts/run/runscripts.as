@@ -9,15 +9,47 @@
 array<uint> gDestroyedBuildingIds;
 
 //
-//  DESC: Is the building already destroyed (falling)? Used by the enemy AI
-//        so it won't pick a falling building. Kept keyed by unique id, as
-//        the JavaScript game keeps a destroyed member on the sprite.
-//  PARAM: CSprite &sprite - the building sprite
-//  RET: bool - true when its die script has started
+//  DESC: Clear the destroyed building list (restart)
 //
-bool Building_IsDestroyed( CSprite &sprite )
+void ClearDestroyedBuildingIds()
 {
-    const uint id = sprite.getNode().getUniqueId();
+    gDestroyedBuildingIds.resize( 0 );
+}
+
+//
+//  DESC: Mark a building destroyed. The JavaScript game sets the sprite's
+//        destroyed flag when its die script is prepared, so enemies and the
+//        health character stop picking it while it falls.
+//  PARAM: int nodeId - the building node's unique id
+//
+void Building_MarkDestroyedById( int nodeId )
+{
+    const uint id = uint(nodeId);
+
+    for( uint i = 0; i < gDestroyedBuildingIds.length(); ++i )
+        if( gDestroyedBuildingIds[i] == id )
+            return;
+
+    gDestroyedBuildingIds.insertLast( id );
+}
+
+//
+//  DESC: Mark a building destroyed
+//  PARAM: CSprite &sprite - the building sprite
+//
+void Building_MarkDestroyed( CSprite &sprite )
+{
+    Building_MarkDestroyedById( int(sprite.getNode().getUniqueId()) );
+}
+
+//
+//  DESC: Is the building already destroyed (falling)?
+//  PARAM: int nodeId - the building node's unique id
+//  RET: bool - true when its die script has been prepared/started
+//
+bool Building_IsDestroyedById( int nodeId )
+{
+    const uint id = uint(nodeId);
 
     for( uint i = 0; i < gDestroyedBuildingIds.length(); ++i )
     {
@@ -26,6 +58,42 @@ bool Building_IsDestroyed( CSprite &sprite )
     }
 
     return false;
+}
+
+//
+//  DESC: Is the building already destroyed (falling)?
+//  PARAM: CSprite &sprite - the building sprite
+//  RET: bool - true when its die script has been prepared/started
+//
+bool Building_IsDestroyed( CSprite &sprite )
+{
+    return Building_IsDestroyedById( int(sprite.getNode().getUniqueId()) );
+}
+
+//
+//  DESC: Find a strategy's active head sprite by its node unique id
+//  PARAM: CStrategy @strategy - the strategy to search
+//         uint uniqueId - the node's unique id
+//  RET: the sprite, or null when its node is gone
+//
+CSprite @FindActiveSpriteByUniqueId( CStrategy @strategy, uint uniqueId )
+{
+    CSprite @pResult = null;
+
+    if( strategy !is null )
+    {
+        for( uint i = 0; i < strategy.getActiveCount(); ++i )
+        {
+            CNode @node = strategy.getActiveNode( i );
+            if( (node !is null) && (node.getUniqueId() == uniqueId) )
+            {
+                @pResult = node.getSprite();
+                break;
+            }
+        }
+    }
+
+    return pResult;
 }
 
 //
@@ -52,6 +120,7 @@ void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shi
 
     const int shipId = shipSprite.getNode().getId();
     const int projectileId = projectileSprite.getNode().getId();
+    const uint shipUniqueId = shipSprite.getNode().getUniqueId();
 
     if( shipId == PLAYER_SHIP_ID )
     {
@@ -101,12 +170,21 @@ void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shi
     // hit, so its explosion stays where the hit was.
     CStrategy @ownerStrategy = StrategyMgr.getStrategy(
         (shipId == PLAYER_SHIP_ID) ? "_player_ship_" : "_enemy_" );
-    const bool followShip = (shipId != HEALTH_CHARACTER);
+    bool followShip = (shipId != HEALTH_CHARACTER);
 
     while( true )
     {
         if( followShip )
-            sprite.setPos( shipSprite.getPos().x - dif.x, shipSprite.getPos().y - dif.y );
+        {
+            // Look the ship up each frame so a freed ship can't leave a
+            // stale handle (the health character is freed on its hit)
+            CSprite @pShip = FindActiveSpriteByUniqueId( ownerStrategy, shipUniqueId );
+
+            if( pShip !is null )
+                sprite.setPos( pShip.getPos().x - dif.x, pShip.getPos().y - dif.y );
+            else
+                followShip = false;
+        }
 
         if( anim.execute() )
             break;
@@ -126,7 +204,8 @@ void Building_Die( CSprite &sprite )
 {
     // Mark it destroyed at the start of the fall, so no enemy or health
     // character picks it while it falls
-    gDestroyedBuildingIds.insertLast( sprite.getNode().getUniqueId() );
+    const uint buildingId = sprite.getNode().getUniqueId();
+    Building_MarkDestroyedById( int(buildingId) );
 
     float rotDir = (RandInt( 0, 1 ) == 0) ? -0.005 : 0.005;
 
@@ -138,6 +217,10 @@ void Building_Die( CSprite &sprite )
     }
 
     StrategyMgr.getStrategy( "_buildings_" ).destroy( sprite.getNode() );
+
+    // Out of the AI's building list once its node is removed, as in the
+    // JavaScript game's strategy node array
+    RemoveBuildingDataById( buildingId );
 
     DispatchEvent( EGE_BUILDING_DESTROYED );
 }

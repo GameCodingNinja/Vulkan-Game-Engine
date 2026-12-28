@@ -151,6 +151,7 @@ namespace
     constexpr int BOSS00_SHOT_ID = -21;
 
     // Boss constants used by the hooks ready for Phase 8
+    constexpr int BOSS00_WRECK00_SPAWN_SLOWDOWN = 4;
     constexpr float BOSS00_CAMERA_EASING_SPEED = 25.f;
     constexpr float BOSS00_CAMERA_EASING_RAMP_SEC = 0.5f;
     constexpr float BOSS00_LOCK_BRAKE_SEC = 0.4f;
@@ -221,14 +222,9 @@ void CRunState::Load()
 
     CLightMgr::Instance().LoadGroup( "(default)" );
 
-    // Create the run strategies and their nodes
+    // Create the run strategies and their nodes (including the enemy and
+    // enemy-shot strategies)
     CStrategyLoader::Instance().loadGroup( "-run-" );
-
-    // The enemy and enemy-shot strategies stay empty until Phase 5's
-    // scripts and loader entries are added. They are still acquired and
-    // updated with the rest of the run so the state layout matches the JS.
-    CStrategyMgr::Instance().addStrategy( "_enemy_" );
-    CStrategyMgr::Instance().addStrategy( "_enemy_shot_" );
 
 }   // Load
 
@@ -381,6 +377,11 @@ void CRunState::Init()
     m_enemyStrategy = &CStrategyMgr::Instance().getStrategy( "_enemy_" );
     m_enemyShotStrategy = &CStrategyMgr::Instance().getStrategy( "_enemy_shot_" );
     m_playerStrategy = &CStrategyMgr::Instance().getStrategy( "_player_ship_" );
+
+    // Register the AI scripts and load the enemy AI trees on the main
+    // thread, in the (run) script group where the AI classes live. The
+    // JavaScript game does this in its load().
+    CScriptMgr::Instance().prepareSpawn( "Run_RegisterAndLoadAI", "(run)" );
 
     // Randomly distribute the clouds
     initClouds();
@@ -940,18 +941,14 @@ void CRunState::restartGame()
     // boss music current)
     resetMusicChannel();
 
-    // Phase 5 clears the AI data and callbacks here
+    // Clear the (run) group's AI state before its strategies reload
+    CScriptMgr::Instance().call( "(run)", "Run_ClearRunAI" );
 
     releaseLevelHandles();
     CStrategyMgr::Instance().deleteStrategyLst(
         {"_buildings_", "_enemy_", "_enemy_shot_", "_player_ship_", "_train_"} );
 
     CStrategyLoader::Instance().loadGroup( "-reload-" );
-
-    // The enemy and enemy-shot strategies are empty placeholders until
-    // Phase 5's loader entries are added
-    CStrategyMgr::Instance().addStrategy( "_enemy_" );
-    CStrategyMgr::Instance().addStrategy( "_enemy_shot_" );
 
     // Activate the reloaded buildings and move their nodes into the active
     // list so the offsets (and later the AI) can see the sprites
@@ -1433,7 +1430,7 @@ void CRunState::wreck00Hit( CSprite & sprite, CSprite & hitBySprite )
 //
 int CRunState::buildingSaveBonus( CSprite & sprite )
 {
-    // The wreck00 AI's state helper (Phase 5) answers whether it is attacking a building
+    // The wreck00 AI's state helper answers whether it is attacking a building
     if( !CScriptMgr::Instance().callBool(
             "(run)", "Wreck00_IsShaking", static_cast<int>( sprite.getNode()->getUniqueId() ) ) )
     {
@@ -1650,12 +1647,156 @@ void CRunState::handleShipMovement( const CEvent & rEvent )
 
 
 //
-//  DESC: Handle the enemy spawn (scaffold extended in the enemy phases)
+//  DESC: Is a building free for the health character? Not destroyed and not
+//        targeted by an enemy.
+//
+bool CRunState::isBuildingFree( CNode & rBuilding )
+{
+    bool result = false;
+
+    if( (rBuilding.getType() == ENodeType::SPRITE) && (rBuilding.getSprite() != nullptr) )
+    {
+        result = CScriptMgr::Instance().callBool(
+            "(run)", "Run_IsBuildingFree", static_cast<int>( rBuilding.getUniqueId() ) );
+    }
+
+    return result;
+
+}   // isBuildingFree
+
+
+//
+//  DESC: Track the health character's target building in the (run) scripts
+//
+void CRunState::setHealthTarget( CNode & rBuilding )
+{
+    asIScriptFunction * pScriptFunc = CScriptMgr::Instance().getPtrToFunc(
+        "(run)", "HealthCharacter_SetTarget" );
+    const CScriptParam param( static_cast<int>( rBuilding.getUniqueId() ) );
+    CScriptMgr::Instance().call( pScriptFunc, std::span<const CScriptParam>( &param, 1 ) );
+
+}   // setHealthTarget
+
+
+//
+//  DESC: Release the health character's target building
+//
+void CRunState::clearHealthTarget()
+{
+    CScriptMgr::Instance().call( "(run)", "HealthCharacter_ClearTarget" );
+
+}   // clearHealthTarget
+
+
+//
+//  DESC: Handle the enemy spawn
 //
 void CRunState::handleEnemySpawn()
 {
-    // Phase 5 adds the swarm-gone reset, Pest, wreck00, mini-boss, and
-    // health-character spawns here in JavaScript order.
+    // The swarm is gone (all killed): the Pest spawn timer starts over
+    if( m_swarmActive && (countPest01() == 0) )
+    {
+        m_swarmActive = false;
+        m_pestSpawnTimer.Reset( randomInt( PEST_SPAWN_TIME_MIN, PEST_SPAWN_TIME_MAX ) );
+    }
+
+    // Create a Pest (from run PEST_RUN_THRESHOLD): pest00 or the pest01
+    // swarm. The actual Pests are added in Phase 7; the timer and its
+    // battle/streak gate are kept here with JavaScript timing.
+    if( m_pestSpawnTimer.Expired( true ) )
+    {
+        m_pestSpawnTimer.Reset( randomInt( PEST_SPAWN_TIME_MIN, PEST_SPAWN_TIME_MAX ) );
+
+        if( (m_playerRun >= PEST_BATTLE_SPAWN_RUN) ||
+            (!m_bossBattleActive && !isMiniBossActive()) )
+        {
+            if( countPests() == 0 )
+            {
+                // Phase 7 spawns pest01 swarm or pest00 ship here
+            }
+        }
+    }
+
+    // Create wreck00 and position it outside of the view. During the boss
+    // battle only every Nth spawn tick spawns one (much slower).
+    if( m_wreck00SpawnTimer.Expired( true ) )
+    {
+        if( ((static_cast<int>(m_enemyStrategy->getActiveCount()) - countPests()) < m_wreck00Max) &&
+            (!m_bossBattleActive ||
+             ((++m_wreck00BossSpawnTick % BOSS00_WRECK00_SPAWN_SLOWDOWN) == 0)) )
+        {
+            CCompositeNode * pNode = m_enemyStrategy->create( "wreck00_ship" );
+            if( (pNode != nullptr) && (pNode->getSprite() != nullptr) )
+                pNode->getSprite()->setPos( 0.f, CSettings::Instance().getDeviceSize().h );
+        }
+
+        if( (m_wreck00MaxTimer.Expired( true )) && (m_wreck00Max < MAX_WRECK00) )
+            ++m_wreck00Max;
+    }
+    // Create a mini-boss (Phase 6 adds the spawn and boss hook)
+    else if( m_miniBossSpawnTimer.Expired( false, true ) )
+    {
+        m_miniBossSpawnTimer.Disable();
+
+        // Phase 6 spawns a mini-boss or the boss here
+    }
+    // Create a health character and position it on a building
+    else if( m_healthSpawnTimer.Expired( false, false ) )
+    {
+        if( m_buildingsStrategy != nullptr )
+        {
+            const auto buildings = m_buildingsStrategy->getActiveNodes();
+
+            // Pick a random building out of the free ones (not targeted,
+            // not destroyed)
+            int freeCount = 0;
+            for( const auto & upNode : buildings )
+            {
+                if( isBuildingFree( *upNode ) )
+                    ++freeCount;
+            }
+
+            // If none are free, we'll try again next time
+            if( freeCount > 0 )
+            {
+                int index = randomInt( 0, freeCount - 1 );
+                CNode * pTargetBuilding = nullptr;
+
+                for( const auto & upNode : buildings )
+                {
+                    if( isBuildingFree( *upNode ) && ((index--) == 0) )
+                    {
+                        pTargetBuilding = upNode.get();
+                        break;
+                    }
+                }
+
+                if( pTargetBuilding != nullptr )
+                {
+                    CSoundMgr::Instance().play( "(run)", "health_char_spawn" );
+
+                    CCompositeNode * pHelpNode = m_enemyStrategy->create( "help" );
+                    CCompositeNode * pHealthNode = m_enemyStrategy->create( "health_character" );
+
+                    if( (pHelpNode != nullptr) && (pHealthNode != nullptr) )
+                    {
+                        float offsetY = 0.f;
+
+                        const auto offsetIter = m_healthCharYOffsets.find( pTargetBuilding->getUniqueId() );
+                        if( offsetIter != m_healthCharYOffsets.end() )
+                            offsetY = offsetIter->second;
+
+                        const CPoint<float> & targetPos = pTargetBuilding->getObject()->getPos();
+
+                        pHealthNode->getSprite()->setPos( targetPos.x, targetPos.y + offsetY );
+                        pHelpNode->getSprite()->setPos( targetPos.x, targetPos.y + offsetY + 90.f );
+                        setHealthTarget( *pTargetBuilding );
+                        m_healthSpawnTimer.Disable();
+                    }
+                }
+            }
+        }
+    }
 
 }   // handleEnemySpawn
 
@@ -1970,6 +2111,34 @@ void CRunState::destroyHealthCharacter()
 
 
 //
+//  DESC: Number of living Pests (pest00 and pest01 members)
+//
+int CRunState::countPests() const
+{
+    int pestCount = 0;
+
+    if( m_enemyStrategy != nullptr )
+    {
+        for( const auto & upNode : m_enemyStrategy->getActiveNodes() )
+        {
+            const int id = upNode->getId();
+
+            if( ((id == PEST00_SHIP_ID) || (id == PEST01_SHIP_ID)) &&
+                (upNode->getSprite() != nullptr) &&
+                (upNode->getSprite()->getCollisionComponent() != nullptr) &&
+                upNode->getSprite()->getCollisionComponent()->isEnabled() )
+            {
+                ++pestCount;
+            }
+        }
+    }
+
+    return pestCount;
+
+}   // countPests
+
+
+//
 //  DESC: Number of living pest01 swarm members
 //
 int CRunState::countPest01() const
@@ -1993,6 +2162,32 @@ int CRunState::countPest01() const
     return pestCount;
 
 }   // countPest01
+
+
+//
+//  DESC: Is a mini-boss out?
+//
+bool CRunState::isMiniBossActive() const
+{
+    bool active = false;
+
+    if( m_enemyStrategy != nullptr )
+    {
+        for( const auto & upNode : m_enemyStrategy->getActiveNodes() )
+        {
+            const int id = upNode->getId();
+
+            if( (id == MINI_BOSS_00_SHIP_ID) || (id == MINI_BOSS_01_SHIP_ID) )
+            {
+                active = true;
+                break;
+            }
+        }
+    }
+
+    return active;
+
+}   // isMiniBossActive
 
 
 //
@@ -2136,6 +2331,9 @@ void CRunState::collisionCallBack( CSprite & spriteA, CSprite & spriteB )
             destroyHealthCharacter();
             CSoundMgr::Instance().play( "(run)", "exclamation_male_b" );
             m_healthSpawnTimer.Reset();
+
+            // Release its lock on the building
+            clearHealthTarget();
 
             if( !isBarMax( *m_playerShip.progressBar ) )
             {
@@ -2309,6 +2507,9 @@ void CRunState::collisionCallBack( CSprite & spriteA, CSprite & spriteB )
         // Stop any more collision detection for the shot and the health character
         pChecker->getCollisionComponent()->setEnable( false );
         pHitShip->getCollisionComponent()->setEnable( false );
+
+        // Release its lock on the building
+        clearHealthTarget();
 
         // Execute the script that handles being hit
         const CScriptParam param( pChecker->getScriptRef() );

@@ -17,15 +17,20 @@ engine's original software rasterizer.
   (`CRunState::Load()`) and the menus on a thread while the game loop keeps
   drawing. As in Vulkan, its `Init()` also creates the script engine,
   registers only the bindings the fades use (string, globals, color,
-  `CVisual`, high resolution timer; the thread registers the rest), loads the `(state)` script group, and prepares
-  `State_StartUpFadeIn` (250 ms black, 500 ms fade in); the thread starts
-  when that script sends `ESE_FADE_IN_COMPLETE`.
+  `CVisual`, high resolution timer; the thread registers the rest,
+  including the `scriptmath` add-on and `NScriptAI`), loads the `(state)`
+  script group, and prepares `State_StartUpFadeIn` (250 ms black, 500 ms
+  fade in); the thread starts when that script sends
+  `ESE_FADE_IN_COMPLETE`. `Init()` constructs `CAIMgr::Instance()` on the
+  main thread before the load thread registers the AI bindings, because the
+  singleton records its main thread when first constructed and
+  `NScriptAI::Register()` touches it on the load thread.
   States set up members in the constructor and do their loading and manager
   calls in `Init()`, which `CGame` calls right after creating the state. As in
   the JavaScript engine, the bar counts files: each frame the main thread
   sets it, through the control it finds once, to the library's file load
   count (`NGenFunc::GetLoadCount()`) since the end of `Init()`, out of
-  `LOAD_FILE_COUNT` (currently 167). The load logs the real count ("StartUp State load
+  `LOAD_FILE_COUNT` (currently 176). The load logs the real count ("StartUp State load
   complete!: N files"); update `LOAD_FILE_COUNT` when assets change. When the thread's `ESE_THREAD_LOAD_COMPLETE`
   (0x9003) event arrives, it loads the sounds and starts the minimum-logo
   wait: the finished bar holds for 500 ms and the logo stays up until
@@ -75,8 +80,11 @@ engine's original software rasterizer.
   the `(run)` and `(menu)` object data (`runSpriteSheetDataList.lst`, which
   maps `run.xml` glyphs through the run sprite sheet), the default light
   group, and the `-run-` loader group (`run`, `train`, `buildings`,
-  `playership`). Empty `_enemy_` and `_enemy_shot_` strategies are created
-  as placeholders until Phase 5 adds their loaders, scripts, and AI data.
+  `playership`, `enemy`, `enemyshot`). The loaders create `_enemy_` and
+  `_enemy_shot_` from their Phase 5 templates: `enemy.strategy` holds
+  `explode`, `wreck00_ship`, `health_character`, and `help`;
+  `enemyshot.strategy` holds `wreck00_shot`. The `wreck00.ai` tree is
+  loaded later in `Init()` (see below).
   `Init()` sets the collision signal to `CRunState::collisionCallBack`,
   prepares the state-change `ScreenFade`, clears the event queue, resets the
   last used device, allows menu actions and activates/transitions
@@ -94,11 +102,18 @@ engine's original software rasterizer.
   (max 10, value 0, `Run 1`); clears easings; caches the movement, shoot,
   boost, and shield action ids; primes the paused `player_thrust` loop;
   shuffles the three gameplay music tracks and points the `music` channel
-  at the first; and sets the menu/pause defaults. The player is the
-  `SPlayerShip` struct (strategy, node, object, sprite, health/boost/shield
-  bars, shield and fire-tail sprites, fire-tail paused flag, speed, boost
-  and shield button/wait state, collision timer), the train is `STrain`,
-  and per-node ram/hit counts are C++ maps keyed by node unique id.
+  at the first; and sets the menu/pause defaults. It also schedules the
+  main-thread script `Run_RegisterAndLoadAI` in the `(run)` group with
+  `CScriptMgr::prepareSpawn()`: `AIMgr.registerHead("AI_Enemy_Head")`,
+  `Wreck00_RegisterAI()` (the wreck00 group/leaves), and `wreck00.ai`
+  loading have to run in the `(run)` module context, an engine-required
+  main-thread timing difference from the JavaScript game's `load()`. The
+  player is the `SPlayerShip` struct (strategy, node, object, sprite,
+  health/boost/shield bars, shield and fire-tail sprites, fire-tail paused
+  flag, speed, boost and shield button/wait state, collision timer), the
+  train is `STrain`, and per-node ram/hit counts are C++ maps keyed by node
+  unique id; per-node AI data lives in the `(run)` scripts keyed by node
+  unique id.
   `initPlayerShip()` prepares `fireTailAnim` on the tail sprite and resets
   the ship transform, collision enable/mask, bars, and shield.
   `initMiscObjects()` initializes the music, wreck00 spawn/max, mini-boss,
@@ -129,38 +144,64 @@ engine's original software rasterizer.
   boost handling while a menu is up. `GetActionPress()` maps the action
   manager's current press/release mask to IDLE/DOWN/UP.
   `restartGame()` stops `(run)` audio, re-primes the paused thrust loop,
-  resets the music channel, releases level pointers, deletes `_buildings_`,
-  `_enemy_`, `_enemy_shot_`, `_player_ship_`, and `_train_`, loads
-  `-reload-` (buildings, player ship, train; empty enemy placeholders are
-  recreated), activates and updates `_buildings_`, recomputes the health
-  offsets, reacquires the manual strategies, calls `initPlayerShip()` and
-  updates the player strategy so the new ship activates behind the menu,
-  then `initMiscObjects()`, sorts strategies, resets cameras/radar array,
-  resets input/easings, resets the HUD/run to `Run 1` and bar 0/10, applies
-  `setupRewards()` (unlimited boost, double health with 0.6/0.5 bar scale,
-  slow-heal timer, rapid fire, shield overdrive 1.5x, and battle time
-  frames/HUD colors), resets the last device, closes the game over tree,
-  opens `displayGameStartMenu()` (default start messages), and prepares the
-  reload fade in. The collision callback and per-node helpers cover the
-  player branches in JS order: wreck00 shot/ram, boss missile, mine, pest
-  shots/ships, mini-boss/boss ram with the shared collision timer, health
-  pickup, and player death (disable ship, hide bars/fire tail, pause thrust,
-  prepare `die`); player-shot branches for wreck00, pest00/01, mini-bosses,
-  boss, and health are present with the future script helper calls
-  (`Wreck00_IsShaking`, `Pest00_ApplyShotHit`, `Pest01_Killed`,
-  `Boss00_IsVulnerable`/`Boss00_ApplyShotHit`) staged for the enemy phases.
+  resets the music channel, calls `CScriptMgr::Instance().call("(run)",
+  "Run_ClearRunAI")` to clear AI heads, wreck/health state, group state,
+  destroyed-building ids, and `gAIData` before its strategies reload, then
+  releases level pointers, deletes `_buildings_`, `_enemy_`, `_enemy_shot_`,
+  `_player_ship_`, and `_train_`, loads `-reload-` (buildings, player ship,
+  enemy, enemy shot, train), activates and updates `_buildings_`, recomputes
+  the health offsets, reacquires the manual strategies, calls
+  `initPlayerShip()` and updates the player strategy so the new ship
+  activates behind the menu, then `initMiscObjects()`, sorts strategies,
+  resets cameras/radar array, resets input/easings, resets the HUD/run to
+  `Run 1` and bar 0/10, applies `setupRewards()` (unlimited boost, double
+  health with 0.6/0.5 bar scale, slow-heal timer, rapid fire, shield
+  overdrive 1.5x, and battle time frames/HUD colors), resets the last
+  device, closes the game over tree, opens `displayGameStartMenu()` (default
+  start messages), and prepares the reload fade in. The collision callback
+  and per-node helpers cover the player branches in JS order: wreck00
+  shot/ram, boss missile, mine, pest shots/ships, mini-boss/boss ram with
+  the shared collision timer, health pickup (clears the target building,
+  heals, resets the spawn timer, removes health and help), and player death
+  (disable ship, hide bars/fire tail, pause thrust, prepare `die`);
+  player-shot branches for wreck00, pest00/01, mini-bosses, boss, and health
+  are present, with wreck00's helping handled now (`Wreck00_IsShaking`,
+  `HealthCharacter_ClearTarget`) and the future script helper calls
+  (`Pest00_ApplyShotHit`, `Pest01_Killed`, `Boss00_IsVulnerable`/
+  `Boss00_ApplyShotHit`) staged for later phases. Wreck00 kills call
+  `updateHudProgress(1)` in passive mode (frame 0) and
+  `updateHudProgress(2 + buildingSaveBonus)` in aggressive mode (frame 1,
+  three hits), where `buildingSaveBonus` heals 10 when `Wreck00_IsShaking`
+  says it is attacking a building and returns 2 bonus points.
   `GOD_MODE` is a false developer constant that grants damage immunity and
   unlimited boost when changed.
   `Update()` runs the fade script and `CMenuMgr::update()` (which also
   applies the developer-only `device.cursor` settings), and while no menu is
   active runs the JS order: easings; camera brake at the 400 px soft limit
-  and 90 px ship edge; boss lock hook; `handleEnemySpawn()` scaffold (Phase
-  5); rapid fire; train; clouds; radar camera swap; music rotation; slow
-  heal; boost bar drain/recharge/lockout/unlimited; shield bar
-  drain/recharge/overdrive; camera increments and background wrap; the
-  wrap-around camera; vertical bounds (`0.73`/`-0.92` of half design
-  height); ship move; X clamp; player/run-camera wrap; and manual strategy
-  updates (manager, upper HUD, lower HUD, enemy, enemy shot, player).
+  and 90 px ship edge; boss lock hook; `handleEnemySpawn()`; rapid fire;
+  train; clouds; radar camera swap; music rotation; slow heal; boost bar
+  drain/recharge/lockout/unlimited; shield bar drain/recharge/overdrive;
+  camera increments and background wrap; the wrap-around camera; vertical
+  bounds (`0.73`/`-0.92` of half design height); ship move; X clamp;
+  player/run-camera wrap; and manual strategy updates (manager, upper HUD,
+  lower HUD, enemy, enemy shot, player). `handleEnemySpawn()` keeps the
+  JavaScript order: resets the Pest spawn timer when a swarm is gone; runs
+  the Pest spawn timer scaffold (`expired(true)`, condition/streak gate
+  kept; actual pest00/pest01 creation comes in Phase 7); on the wreck00
+  spawn timer expiry creates `wreck00_ship` at `(0, designHeight)` while
+  `(enemy count - countPests()) < m_wreck00Max` (every
+  `BOSS00_WRECK00_SPAWN_SLOWDOWN`th tick during the boss battle), and
+  increments `m_wreck00Max` on `m_wreck00MaxTimer` up to `MAX_WRECK00`; else
+  if the mini-boss timer expires (`expired(false, true)`) disables it and
+  leaves the Phase 6 spawn hook; else if the health timer is expired
+  (`expired(false, false)`), counts free buildings with `isBuildingFree()`
+  (calling `Run_IsBuildingFree` in `(run)`, which excludes destroyed and
+  enemy-targeted buildings), picks one at random, plays
+  `health_char_spawn`, creates `help` then `health_character`, places the
+  health character at the building's loaded Y + its `initHealthCharYOffsets`
+  offset and help 90 above it, calls `HealthCharacter_SetTarget`, and
+  disables the health timer. `isBuildingFree()`/`setHealthTarget()`/
+  `clearHealthTarget()` call the `(run)` helpers synchronously.
   `Transform()` runs menus, cameras, then the strategy manager and manual
   strategies. `render()` draws the manager, the wrap-around passes
   (`_buildings_`, `_forground_`, and active train when the buildings camera
@@ -170,17 +211,57 @@ engine's original software rasterizer.
   fixed `radarCamera1` then `radarCamera2` passes (buildings, enemies,
   enemy shots, player), `CDevice::clearViewport()`, upper HUD, and menus.
   The `(run)` script group holds `state_defs.as`, `shared_utilities.as`,
-  `game_defs.as` (plain constants; its game events match `gamedefs.h`),
-  `utilityscripts.as`
-  (`PlayAnim`), `runscripts.as` (`Explode_animation` with optional offsets,
-  recomputes positions and wrap math; `Building_Die` tracking destroyed
-  building unique ids and dispatching `EGE_BUILDING_DESTROYED` after its
-  node is destroyed; `EnemyShip_CheckForCollideWithPlayer` using the player
-  camera and shield visibility for child checks), `playership.as`
-  (`PlayerShip_FireTailAnim`, `PlayerShip_ShootLazer`, `PlayerShip_Hit`,
-  `PlayerShip_Die`), and the retained placeholder `run.as`. `Explode_animation`
-  derives its owner strategy from the hit ship (player vs enemy), follows
-  the ship except the health character, and frees its node when done.
+  `game_defs.as` (plain constants ported from `gamedefs.js` and the run
+  state's wreck00/shooter constants; game events match `gamedefs.h`),
+  `utilityscripts.as` (`PlayAnim`), `runscripts.as`
+  (`Explode_animation`, `Building_Die`, `EnemyShip_CheckForCollideWithPlayer`,
+  `Building_MarkDestroyed`/`Building_IsDestroyedById`), `health_character.as`
+  (`HealthCharacter_Animation`, `HealthCharacter_Hit`),
+  `playership.as` (`PlayerShip_FireTailAnim`, `PlayerShip_ShootLazer`,
+  `PlayerShip_Hit`, `PlayerShip_Die`), `ai_data.as` (`CAIData`/`gAIData`,
+  `InitAIData`/`ClearAIData`, the building list and building-type Y offsets,
+  AI head tracking `gAIHeads`, `Run_RegisterAndLoadAI`, `Run_ClearRunAI`,
+  `RunAIScript`, `AI_Enemy_Head`), `enemy_shared.as`
+  (`HealthCharacter_SetTarget`/`ClearTarget`, `IsBuildingTargeted`/
+  `IsBuildingTargetedById`, `Run_IsBuildingFree`), `wreck00_ai.as`
+  (`Wreck00_RegisterAI`, `CWreck00Data`/`gWreckData`, `AI_Wreck00_Group`
+  lock cap/cooldown, and `AI_Wreck00_base`/`AI_Wreck00_Shoot`/`Descend`/
+  `Roam`/`DescendToBuilding`/`DestroyBuilding` with the JS constants, easing,
+  hover/path shape, building lock/save state and attack shake), `wreck00.as`
+  (`AI_Wreck00`, `Wreck00Ship_Shoot`, `Wreck00Shot_Hit`, `Wreck00Ship_Hit`,
+  `Wreck00_IsShaking`, `Wreck00Ship_Die`), and the retained placeholder
+  `run.as`. `Explode_animation` derives its owner strategy from the hit ship
+  (player vs enemy), computes its position from `projectileSprite` and
+  `shipSprite`, follows the ship except the health character, and frees its
+  node when the animation ends; because a wreck or health character can be
+  freed while the animation runs, it looks its target up by node unique id
+  in the owner strategy each frame instead of using the original sprite
+  handle. The explode scripts in `playerShip.strategy` and `enemy.strategy`
+  have `forceUpdate="true"` so their initial position is computed when
+  prepared while both sprites still exist. `Building_Die` marks the
+  building destroyed (`Building_MarkDestroyedById`) at fall start and
+  removes it from the AI's `gAIData.buildings` list (`RemoveBuildingDataById`)
+  once its node is destroyed; `AI_Wreck00_DestroyBuilding` also marks the
+  building destroyed as soon as it prepares its `die` script, matching the
+  JavaScript constructor timing so health selection and other wrecks skip
+  it immediately. Buildings are still freed when the fall completes, and
+  the C++ event check opens the game over menu once every building node is
+  being removed. `health_character.as` handles the animation and hit
+  (explosion, hiding the player shot, clearing the target, removing the
+  health character and help marker); pickup removal and healing stay in the
+  C++ collision callback. `enemy_shared.as` tracks the health character's
+  target building id alongside the wreck00 AI's `targetBuilding`, so
+  `Run_IsBuildingFree` excludes both; this also drives the C++ health spawn
+  selection. AI registration/loading/cleanup uses the `(run)` module via
+  `Run_RegisterAndLoadAI` and `Run_ClearRunAI`; `AIMgr.registerHead`,
+  `registerGroup`, `registerLeaf`, and `loadFromXML` run on the main thread
+  when the spawned script executes, while `clearGroups` and the script-side
+  data clears run on restart. The AI group owns the lock cap/cooldown and
+  the wreck00 AI classes own per-enemy fields keyed by node unique id in
+  `(run)`; C++ keeps per-node hit/ram counters and timers. Phase 5's
+  `enemy.strategy`/`enemyshot.strategy` intentionally contain only the
+  nodes/scripts that exist now; later enemy phases add their nodes/scripts
+  there.
   Unused template files (`data/scripts/run.as`, `button_list.ctrl`, and
   other template leftovers) are kept during the port, not deleted.
 - **`data/`** — Runtime assets: `objects/`, `settings/`, `sound/`,
@@ -195,21 +276,25 @@ engine's original software rasterizer.
   `loaderListTable.json` maps a load group to `.loader` files.
   `state/startup.loader` (loaded by file on the main thread, and the only
   loader that activates) builds `_startup_`. The `-run-` group's loaders
-  (`run.loader`, `train.loader`, `buildings.loader`, `playership.loader`),
-  loaded on the load thread by `CRunState::Load()`, build the world
-  strategies `_background_`, `_buildingsback_`, `_buildingsfront_`,
-  `_forground_`, `_upper_hud_`, `_lower_hud_`, `_buildings_`, `_train_`,
-  and `_player_ship_`; the enemy and enemy-shot loaders join the group in
-  Phase 5. `-reload-` holds buildings, player ship, and train for
-  `restartGame()` until the enemy loaders join it. A loader on the load
-  thread must not use `activate="true"`, and the startup state must not
-  activate, deactivate, or delete strategies while the thread runs, because
-  the thread adds them to the strategy manager.
+  (`run.loader`, `train.loader`, `buildings.loader`, `playership.loader`,
+  `enemy.loader`, `enemyshot.loader`), loaded on the load thread by
+  `CRunState::Load()`, build the world strategies `_background_`,
+  `_buildingsback_`, `_buildingsfront_`, `_forground_`, `_upper_hud_`,
+  `_lower_hud_`, `_buildings_`, `_train_`, `_player_ship_`, `_enemy_`, and
+  `_enemy_shot_`. `-reload-` holds buildings, player ship, enemy, enemy
+  shot, and train for `restartGame()`. A loader on the load thread must not
+  use `activate="true"`, and the startup state must not activate,
+  deactivate, or delete strategies while the thread runs, because the thread
+  adds them to the strategy manager.
 - The `(run)` script group holds the run scripts (`state_defs.as`,
   `shared_utilities.as`, `run/game_defs.as`, `run/utilityscripts.as`,
-  `run/runscripts.as`, `run/playership.as`, and the retained `run.as`).
-  A sprite script that shouldn't act during the update that activates its
-  node behind a menu `Suspend()`s once first.
+  `run/runscripts.as`, `run/health_character.as`, `run/playership.as`,
+  `run/ai_data.as`, `run/enemy_shared.as`, `run/wreck00_ai.as`,
+  `run/wreck00.as`, and the retained `run.as`). `enemy.strategy` and
+  `enemyshot.strategy` are in `strategyListTable.json` as `_enemy_` and
+  `_enemy_shot_`; `data/objects/ai/wreck00.ai` is loaded when
+  `Run_RegisterAndLoadAI` runs. A sprite script that shouldn't act during
+  the update that activates its node behind a menu `Suspend()`s once first.
 
 ## Build
 - CMake ≥ 3.25, C++26, Linux (X11 + Wayland) and Windows.

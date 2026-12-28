@@ -1,0 +1,9 @@
+<loader>
+
+    <!-- The enemies; loaded on the load thread and also reloaded on restart -->
+    <strategy name="_enemy_" defaultGroup="(run)">
+        <node name="wreck00_ship" instance="wreck00_ship" active="false"/>
+        <node name="explode" instance="explode" active="false"/>
+    </strategy>
+
+</loader>

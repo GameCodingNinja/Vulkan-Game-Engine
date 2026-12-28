@@ -34,6 +34,7 @@
 #include <script/scriptactionmanager.h>
 #include <script/scriptsound.h>
 #include <script/scriptsprite.h>
+#include <script/scriptai.h>
 #include <script/scriptuicontrol.h>
 #include <script/scriptmenu.h>
 #include <script/scriptmenumanager.h>
@@ -44,6 +45,7 @@
 #include <utilities/genfunc.h>
 #include <utilities/exceptionhandling.h>
 #include <utilities/highresolutiontimer.h>
+#include <ai/aimanager.h>
 
 // Game dependencies
 #include "runstate.h"
@@ -52,6 +54,7 @@
 // AngelScript lib dependencies
 #include <scriptstdstring/scriptstdstring.h>
 #include <scriptarray/scriptarray.h>
+#include <scriptmath/scriptmath.h>
 
 // Standard lib dependencies
 #include <exception>
@@ -60,7 +63,7 @@
 // The number of files AssetLoad() loads, which fill the loading bar, as
 // the JavaScript engine's STARTUP_ASSET_COUNT does. The load logs the real
 // count when it's done; update this when it changes.
-constexpr int LOAD_FILE_COUNT = 167;
+constexpr int LOAD_FILE_COUNT = 176;
 
 // Minimum time the logo stays visible (ms), and the post-load progress hold
 constexpr double MIN_LOAD_TIME = 1500.0;
@@ -99,6 +102,10 @@ void CStartUpState::Init()
     // The strategy and loader list tables. The load thread only reads them.
     CStrategyMgr::Instance().LoadListTableFromJSON( "data/objects/strategy/strategyListTable.json" );
     CStrategyLoader::Instance().LoadListTableFromJSON( "data/objects/strategy/loaderListTable.json" );
+
+    // Construct the AI manager on the main thread, before the load thread
+    // registers the script AI bindings and checks its thread id
+    (void)CAIMgr::Instance();
 
     // Create the script engine and register only what the fade scripts
     // use. The load thread registers the rest.
@@ -227,6 +234,7 @@ void CStartUpState::AssetLoad()
         NScriptActionManager::Register();
         NScriptSound::Register();
         NScriptSprite::Register();
+        NScriptAI::Register();
         NScriptUIControl::Register();
         NScriptMenu::Register();
         NScriptMenuManager::Register();
@@ -234,6 +242,9 @@ void CStartUpState::AssetLoad()
         NScriptCamera::Register();
         NScriptCollision::Register();
         NScriptPhysics::Register();
+
+        // The run's AI scripts use the math functions (abs, sin, sqrt)
+        RegisterScriptMath( CScriptMgr::Instance().getEnginePtr() );
 
         // Load the list tables
         CLightMgr::Instance().LoadListTableFromJSON( "data/objects/lightDataList/dataListTable.json" );

@@ -172,8 +172,16 @@ private:
     void startBossMusic();
     void endBossMusic();
 
-    // Handle the enemy spawn (scaffold extended in the enemy phases)
+    // Handle the enemy spawn (Pests and mini-bosses are added in their phases)
     void handleEnemySpawn();
+
+    // Is a building free for the health character? Not destroyed and not
+    // targeted by an enemy.
+    bool isBuildingFree( CNode & rBuilding );
+
+    // Track the health character's target building in the (run) scripts
+    void setHealthTarget( CNode & rBuilding );
+    void clearHealthTarget();
 
     // Camera easing and boss screen lock hooks
     void startCameraEasing( int moveDir );
@@ -193,7 +201,9 @@ private:
     int incMiniBossHit( CNode & node );
     void destroyHealthCharacter();
     void pest01Killed( CSprite & sprite, CSprite & killerSprite );
+    int countPests() const;
     int countPest01() const;
+    bool isMiniBossActive() const;
 
     // Progress bar helpers
     bool isBarMin( const CUIProgressBar & bar ) const;

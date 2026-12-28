@@ -220,6 +220,17 @@ deliberately differs from them.
   For a synchronous call into another group, scripts use `ScriptMgr.call`
   or `ScriptMgr.callBool`; the target runs to its end on a pooled context
   and must not `Suspend()`.
+- `script/scriptai.cpp` binds the AI behavior-tree manager (`CAIMgr` as
+  `AIMgr`) and `IAIGroup`/`AIHead`/`AINodeData` for script AI trees:
+  `registerHead`, `registerLeaf`, `registerCondition`, `registerGroup`
+  (the registry is looked up in the calling script module), `loadFromXML`,
+  `hasAI`, `deleteAI`, `clear`, `clearGroups`, `create`, `destroy`,
+  `getGroup`, `getTime`, and the debug tracing calls. AI script classes and
+  tree instances are main-thread only, and `CAIMgr` records the thread that
+  first constructs the singleton, so a game that registers `NScriptAI` on
+  its load thread must construct `CAIMgr::Instance()` on the main thread
+  first. `CScriptMgr::cleanup()` calls `CAIMgr::cleanup()` before the script
+  engine shuts down.
 - `CSprite` and `CObject` share the `CObject` visibility and transform
   calls through `NScriptObject::Register()`.
 - `CNode`, `CObject`, `CSprite`, `CStrategy`, and `uiControl` handles are
