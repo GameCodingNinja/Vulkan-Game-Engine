@@ -3,8 +3,8 @@
 ## Status
 Plan reviewed; all seven open questions resolved (including keeping the
 port's current no-`gameReady` implementation and updating JS in Phase 14,
-dropping rewarded-ad blocking via the ad/menu flow). Phases 1-8 are
-committed; Phase 9 is implemented and awaiting review/commit; Phases 10-14
+dropping rewarded-ad blocking via the ad/menu flow). Phases 1-9 are
+committed; Phase 10 is implemented and awaiting review/commit; Phases 11-14
 remain. Phase 3 consolidated timer handling on the engine script timer; old
 timer-only phases (health interval, level-up wreck reset, pause timing) were
 folded into it.
@@ -767,18 +767,17 @@ chosen day/night/dawn along with world/HUD; repeat restarts.
 
 ### Phase 10 — Clouds across restart and cloud randomness/constants
 **Scope:** Finding #7 clouds part (old parity #9 + minor cloud init parity).
-**Changes:**
-- Keep `clouds`/`cloudSpeed` across `restartGame()`: call `initClouds()`
-  only on initial setup (`initLevel(false)`), not reload; split cleanup so
-  `releaseLevelHandles()` doesn't clear clouds on reload (clear only in
-  `destroy()`/state teardown). Background strategy isn't deleted on restart,
-  so handles stay valid; verify no stale handles.
-- Use JS discrete `RandomInt` for cloud X position (`-640..640` design width),
-  scale (`2..4`), and rotation flip; use named constants for min/max Y,
-  max clouds, half width (`Settings.getDeviceSizeHalf().w` or constants
-  matching fixed 1280x720 design). Update `handleCloudMovement()` to use
-  same width constant/settings rather than hardcoded 640 only if consistent
-  with design resolution.
+**Changes (implemented):**
+- Call `initClouds()` only on the initial setup (`initLevel(false)`), not
+  reload; `releaseLevelHandles()` keeps `mClouds`/`mCloudSpeed` and
+  `destroy()` clears them. The background strategy isn't deleted on restart,
+  so cloud handles stay valid.
+- Added `MAX_CLOUDS`, `CLOUD_MIN_Y`, and `CLOUD_MAX_Y` to `NGameDefs`.
+- Match JS cloud randomization: `RandomArbitrary` for speed, `RandInt` for
+  X (`-640..640`), Y (`CLOUD_MIN_Y..CLOUD_MAX_Y`), scale (`2..4`), and the
+  `RandInt(0, 1)` rotation flip. `handleCloudMovement()` uses
+  `Settings.getDeviceSizeHalf().w` and recomputes the sprite width after
+  rescaling for the respawn X, matching JS.
 **Testing:** Build/smoke; record cloud pos/scale/rotation/speed, restart,
 verify clouds persist and continue moving; initial load still randomizes;
 duration across restarts no crash; cloud spawn/flip distribution sane.

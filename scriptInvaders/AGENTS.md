@@ -130,7 +130,11 @@ same repository. Data and script groups for the level are named `(run)`.
     deleted and reloaded (`-reload-`), rewards and battle time applied
     (`setupRewards()` reads both menu selections and calls
     `setBattleTime(battleTimeIndex)`, which sets the train node's frame
-    directly even while inactive, as in JS), then the game start menu. The camera easing brakes as it nears 400 px
+    directly even while inactive, as in JS), then the game start menu.
+    Clouds are initialized once with `initClouds()` on the initial load and
+    kept across restarts (`releaseLevelHandles()` doesn't clear
+    `mClouds`/`mCloudSpeed`; `destroy()` does), using JS's discrete `RandInt`
+    values and `Settings.getDeviceSizeHalf().w` for the wrap edge. The camera easing brakes as it nears 400 px
     from the screen center, like the JavaScript game, so the ship stops
     without overshoot, and the ship stays 90 px from the screen sides (60 px
     while the boss screen is locked). The vertical edge stop resets the Y

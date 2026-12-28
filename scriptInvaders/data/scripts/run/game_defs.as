@@ -16,6 +16,11 @@ namespace NGameDefs
     // buildings (big enemies like the boss sit right up to it)
     const float ENEMY_WRAP_RENDER_DIST = 4500;
 
+    // Clouds
+    const int MAX_CLOUDS = 8;
+    const int CLOUD_MIN_Y = -150;
+    const int CLOUD_MAX_Y = 300;
+
     // The player ship
     const float PLAYER_SHIP_SPEED = 12;
     const float PLAYER_SHIP_BOOST_SPEED = 16;

@@ -245,7 +245,9 @@ final class CRunState : iGameState
         mRadarCamAry.insertLast( CameraMgr.get( "radarCamera1" ) );
         mRadarCamAry.insertLast( CameraMgr.get( "radarCamera2" ) );
 
-        initClouds();
+        if( !reload )
+            initClouds();
+
         initPlayerShip();
         initHud();
     }
@@ -363,8 +365,6 @@ final class CRunState : iGameState
     //
     void releaseLevelHandles()
     {
-        mClouds.resize( 0 );
-        mCloudSpeed.resize( 0 );
         mRadarCamAry.resize( 0 );
 
         @mPlayerStrategy = null;
@@ -400,6 +400,8 @@ final class CRunState : iGameState
         @gRunState = null;
 
         releaseLevelHandles();
+        mClouds.resize( 0 );
+        mCloudSpeed.resize( 0 );
     }
 
     //
@@ -409,17 +411,17 @@ final class CRunState : iGameState
     {
         CStrategy @background = StrategyMgr.getStrategy( "_background_" );
 
-        for( int i = 0; i < 8; ++i )
+        for( int i = 0; i < NGameDefs::MAX_CLOUDS; ++i )
         {
             CSprite @sprite = background.getNode( "cloud_" + i ).getSprite();
 
-            sprite.setPos( RandomArbitrary( -640, 640 ), RandomArbitrary( -150, 300 ) );
-            sprite.setScale( RandomArbitrary( 2, 4 ), RandomArbitrary( 2, 4 ) );
-            if( RandomArbitrary( 0, 2 ) >= 1 )
-                sprite.setRot( 0, 180 );
-
             mClouds.insertLast( sprite );
             mCloudSpeed.insertLast( RandomArbitrary( 0.001, 0.02 ) );
+            sprite.setPos( float(RandInt( -640, 640 )),
+                float(RandInt( NGameDefs::CLOUD_MIN_Y, NGameDefs::CLOUD_MAX_Y )) );
+            sprite.setScale( float(RandInt( 2, 4 )), float(RandInt( 2, 4 )) );
+            if( RandInt( 0, 1 ) != 0 )
+                sprite.setRot( 0, 180 );
         }
     }
 
@@ -1352,21 +1354,23 @@ final class CRunState : iGameState
     void handleCloudMovement()
     {
         const float elapsed = HighResTimer.getElapsedTime();
+        const float screenHalfW = Settings.getDeviceSizeHalf().w;
 
-        for( uint i = 0; i < mClouds.length(); ++i )
+        for( int i = 0; i < NGameDefs::MAX_CLOUDS; ++i )
         {
             CSprite @cloud = mClouds[i];
             cloud.incPos( elapsed * mCloudSpeed[i], 0 );
 
             const float halfW = cloud.getSize().w / 2;
-            if( cloud.getPos().x - halfW > 640 )
+            if( cloud.getPos().x - halfW > screenHalfW )
             {
-                cloud.setScale( RandomArbitrary( 2, 4 ), RandomArbitrary( 2, 4 ) );
+                cloud.setScale( float(RandInt( 2, 4 )), float(RandInt( 2, 4 )) );
                 mCloudSpeed[i] = RandomArbitrary( 0.001, 0.02 );
-                cloud.setPos( -(halfW + 640), RandomArbitrary( -150, 300 ) );
+                cloud.setPos( -((cloud.getSize().w / 2) + screenHalfW),
+                    float(RandInt( NGameDefs::CLOUD_MIN_Y, NGameDefs::CLOUD_MAX_Y )) );
 
                 cloud.setRot( 0, 0 );
-                if( RandomArbitrary( 0, 2 ) >= 1 )
+                if( RandInt( 0, 1 ) != 0 )
                     cloud.setRot( 0, 180 );
             }
         }
