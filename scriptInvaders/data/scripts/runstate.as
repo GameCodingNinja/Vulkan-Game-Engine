@@ -2108,7 +2108,6 @@ final class CRunState : iGameState
 
         // The game over menu's picks apply to the new run
         setupRewards();
-        setBattleTime();
 
         // Close the game over menu and show the game start menu
         MenuMgr.transitionMenu( "game_over_tree" );
@@ -2121,6 +2120,7 @@ final class CRunState : iGameState
     void setupRewards()
     {
         const int featureIndex = MenuMgr.getMenu( "game_over_menu" ).getControl( "feature_btn_lst" ).getActiveIndex();
+        const int battleTimeIndex = MenuMgr.getMenu( "game_over_menu" ).getControl( "battle_time_btn_lst" ).getActiveIndex();
 
         mUnlimitedBoost = mGodMode;
         mRapidFire = false;
@@ -2150,22 +2150,26 @@ final class CRunState : iGameState
             mShieldBar.setProgressBarMaxValue( NGameDefs::PLAYER_SHIELD_MAX * NGameDefs::SHIELD_OVERDRIVE_SCALE );
             mShieldBar.setProgressBarValue( NGameDefs::PLAYER_SHIELD_MAX * NGameDefs::SHIELD_OVERDRIVE_SCALE );
         }
+
+        setBattleTime( battleTimeIndex );
     }
 
     //
     //  DESC: Set the battle time (day, night, dawn): every world sprite's
     //        frame variant, and the HUD colors
     //
-    void setBattleTime()
+    void setBattleTime( int index = 0 )
     {
-        const int index = MenuMgr.getMenu( "game_over_menu" ).getControl( "battle_time_btn_lst" ).getActiveIndex();
-
         setStrategyFrame( StrategyMgr.getStrategy( "_background_" ), index );
         setStrategyFrame( StrategyMgr.getStrategy( "_buildingsback_" ), index );
         setStrategyFrame( StrategyMgr.getStrategy( "_buildingsfront_" ), index );
         setStrategyFrame( StrategyMgr.getStrategy( "_buildings_" ), index );
         setStrategyFrame( StrategyMgr.getStrategy( "_forground_" ), index );
-        setStrategyFrame( StrategyMgr.getStrategy( "_train_" ), index );
+
+        // Set the train's frame directly like the JavaScript game, even while
+        // the reloaded train strategy is inactive
+        CNode @trainNode = StrategyMgr.getStrategy( "_train_" ).getNode( "train" );
+        trainNode.getSprite().setFrame( uint(index) );
 
         CColor bkColor( 0, 150, 255, 1 );
         CColor frameColor( 48, 97, 153, 1 );

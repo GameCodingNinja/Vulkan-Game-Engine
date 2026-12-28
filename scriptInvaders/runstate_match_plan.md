@@ -3,8 +3,8 @@
 ## Status
 Plan reviewed; all seven open questions resolved (including keeping the
 port's current no-`gameReady` implementation and updating JS in Phase 14,
-dropping rewarded-ad blocking via the ad/menu flow). Phases 1-7 are
-committed; Phase 8 is implemented and awaiting review/commit; Phases 9-14
+dropping rewarded-ad blocking via the ad/menu flow). Phases 1-8 are
+committed; Phase 9 is implemented and awaiting review/commit; Phases 10-14
 remain. Phase 3 consolidated timer handling on the engine script timer; old
 timer-only phases (health interval, level-up wreck reset, pause timing) were
 folded into it.
@@ -751,17 +751,15 @@ falling; single last building still triggers normally; later restart works.
 
 ### Phase 9 — Battle-time train frame
 **Scope:** Finding #7 train part (old parity #8).
-**Changes in `runstate.as`:**
-- Store current battle-time selection (e.g. `battleTimeIndex = 0`) and set
-  it in `setBattleTime()` (Phase 1 name); reset to 0 on initial/level reset
-  as JS default path expects (note restart order: initLevel(true) ->
-  resetLevelState -> setupRewards -> setBattleTime).
-- When `_train_` is activated/spawned in `handleTrainSpawn()`, apply
-  `trainSprite.setFrame(battleTimeIndex)` if valid (frame < frame count),
-  matching JS's direct node frame set even while inactive.
-- Keep `setStrategyFrame` applying frames to active world strategies and
-  HUD colors as now; ensure train already active at setBattleTime also gets
-  the frame.
+**Changes (implemented) in `runstate.as`:**
+- `setupRewards()` reads both the reward and `battle_time_btn_lst` menu
+  selections and calls `setBattleTime( battleTimeIndex )`, matching JS.
+- `setBattleTime( int index = 0 )` takes the index argument and keeps
+  applying `setStrategyFrame` to active world strategies and HUD colors;
+  it sets the train node's frame directly via
+  `StrategyMgr.getStrategy("_train_").getNode("train").getSprite().setFrame(index)`
+  even while inactive, exactly like JS's direct `get('train').setFrame(index)`.
+- No extra train state or `handleTrainSpawn()` frame logic is needed.
 **Testing:** Build/smoke; restart into each battle time, wait for train
 spawn (or temporary debug timer) and verify train texture frame matches
 chosen day/night/dawn along with world/HUD; repeat restarts.

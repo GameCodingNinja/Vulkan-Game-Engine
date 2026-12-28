@@ -127,8 +127,10 @@ same repository. Data and script groups for the level are named `(run)`.
     `EGE_BUILDING_DESTROYED` with the standing + still-falling count; 0
     opens the menu), and restarts from it through `runRestartFade`: fade out, the `(run)`
     AI cleanup through `scriptCleanupCallback`, the five level strategies
-    deleted and reloaded (`-reload-`), rewards and battle time applied,
-    then the game start menu. The camera easing brakes as it nears 400 px
+    deleted and reloaded (`-reload-`), rewards and battle time applied
+    (`setupRewards()` reads both menu selections and calls
+    `setBattleTime(battleTimeIndex)`, which sets the train node's frame
+    directly even while inactive, as in JS), then the game start menu. The camera easing brakes as it nears 400 px
     from the screen center, like the JavaScript game, so the ship stops
     without overshoot, and the ship stays 90 px from the screen sides (60 px
     while the boss screen is locked). The vertical edge stop resets the Y
