@@ -147,8 +147,13 @@ final class CRunState : iGameState
     int mBoostId = 0;
     int mShieldId = 0;
 
-    // Was a menu up last frame (to pause and resume the looping sounds)
+    // Was a menu up last frame (to pause and resume the looping sounds),
+    // and the active menu's name for the close crossfade
     bool mMenuWasActive = false;
+    string mActiveMenuName;
+
+    // A restart was picked on the game over menu (ignores another pick during its fade)
+    bool mRestartPicked = false;
 
     // The game over menu's picks: rewards and battle time
     // Developer switch: the player takes no damage and has unlimited boost
@@ -194,6 +199,10 @@ final class CRunState : iGameState
         mUpperHudStrategy.update();
         mLowerHudStrategy.update();
         mEnemyStrategy.update();
+
+        // Clear the last device used so that the button on the start game menu
+        // is active by default
+        ActionMgr.resetLastUsedDevice();
 
         // The modal trees are ready; the run starts behind the game start menu
         MenuMgr.activateTree( "pause_tree" );
@@ -595,6 +604,8 @@ final class CRunState : iGameState
         }
         else if( event.type == NStateDefs::ESE_SHOW_GAME_OVER_MENU )
         {
+            mRestartPicked = false;
+
             // Discard the rest of the frame's events (another building could
             // report the game over again) and start from the first device
             ActionMgr.clearQueue();
@@ -618,8 +629,13 @@ final class CRunState : iGameState
         }
         else if( event.type == NGameDefs::EGE_RESTART )
         {
-            // The game over menu's Ok was picked
-            Spawn( "runRestartFade" );
+            // Only the first restart pick of a game over counts: a second
+            // press during the fade would start another fade and restart twice
+            if( !mRestartPicked )
+            {
+                mRestartPicked = true;
+                Spawn( "runRestartFade" );
+            }
         }
         // Gameplay input. Releases are checked even while a menu is up so
         // the ship doesn't keep moving after it closes.
@@ -858,27 +874,48 @@ final class CRunState : iGameState
 
         // Pause the run's looping sounds behind a menu, as the JavaScript game does
         const bool menuActive = MenuMgr.isActive();
+
+        // Keep the showing menu's name for the close crossfade check
+        if( menuActive )
+            mActiveMenuName = MenuMgr.getActiveMenu().getName();
+
         if( menuActive != mMenuWasActive )
         {
             if( menuActive )
             {
-                pauseGameTimers();
-                SoundMgr.pauseLoopingSounds( "(run)" );
-
-                // Crossfade from the game music to the ambient music
-                if( Settings.getSoundEnabled() && Settings.getSoundMusicEnabled() )
+                // Crossfade from the game music to the ambient music only if
+                // the ambient music is paused, as in JS
+                if( Settings.getSoundMusicEnabled() &&
+                    SoundMgr.isPaused( "(music)", "LOOP_Synthetic_Humanity" ) )
+                {
                     SoundMgr.crossfade( SoundMgr.getChannelSound( "music" ),
                         SoundMgr.getSound( "(music)", "LOOP_Synthetic_Humanity" ), 500, NDefs::ESND_FADE_PAUSE );
+                }
+
+                // A release can be missed while paused: drop the fire/shield state
+                mShootHeld = false;
+                mShieldButtonPress = EAP_UP;
+                setShield( false );
+
+                pauseGameTimers();
+                SoundMgr.pauseLoopingSounds( "(run)" );
             }
             else
             {
-                resumeGameTimers();
-                SoundMgr.resumeLoopingSounds( "(run)" );
-
-                // Crossfade from the ambient music to the game music
-                if( Settings.getSoundEnabled() && Settings.getSoundMusicEnabled() )
+                // Crossfade from the ambient music to the game music only when
+                // one of the gameplay menus closed
+                if( Settings.getSoundEnabled() && Settings.getSoundMusicEnabled() &&
+                    ((mActiveMenuName == "game_start_menu") ||
+                     (mActiveMenuName == "pause_menu") ||
+                     (mActiveMenuName == "settings_menu") ||
+                     (mActiveMenuName == "key_bindings_menu")) )
+                {
                     SoundMgr.crossfade( SoundMgr.getSound( "(music)", "LOOP_Synthetic_Humanity" ),
                         SoundMgr.getChannelSound( "music" ), 500, NDefs::ESND_FADE_PAUSE );
+                }
+
+                resumeGameTimers();
+                SoundMgr.resumeLoopingSounds( "(run)" );
             }
 
             mMenuWasActive = menuActive;
@@ -1636,6 +1673,18 @@ final class CRunState : iGameState
             mBossSprite.setPos( 0, Settings.getDeviceSize().h );
         }
 
+        startBossMusic();
+    }
+
+    //
+    //  DESC: Boss battle started: sound the alarm and crossfade to the boss
+    //        music
+    //
+    void startBossMusic()
+    {
+        if( mBossBattleActive )
+            return;
+
         mBossBattleActive = true;
         SoundMgr.play( "(run)", "boss_battle_start" );
     }
@@ -2113,8 +2162,22 @@ final class CRunState : iGameState
         // The game over menu's picks apply to the new run
         setupRewards();
 
-        // Close the game over menu and show the game start menu
-        MenuMgr.transitionMenu( "game_over_tree" );
+        // Clear the last device used so that the button on the start game menu
+        // is active by default
+        ActionMgr.resetLastUsedDevice();
+    }
+
+    //
+    //  DESC: Set the game start menu's default messages and show it
+    //
+    void displayGameStartMenu()
+    {
+        uiControl @boldFontMsg = MenuMgr.getMenu( "game_start_menu" ).getControl( "bold_font_msg" );
+        uiControl @regFontMsg = MenuMgr.getMenu( "game_start_menu" ).getControl( "reg_font_msg" );
+
+        boldFontMsg.createFontString( 0 );
+        regFontMsg.createFontString( 0 );
+
         MenuMgr.transitionMenu( "game_start_tree" );
     }
 
@@ -2305,6 +2368,9 @@ void runRestartFade()
     CColor black( 0, 0, 0, 1 );
     NVisualUtils::ColorTo( 500, black, visual );
 
+    // Fade out complete: close the game over menu and restart the run
+    MenuMgr.transitionMenu( "game_over_tree" );
+
     // Clear the (run) group's AI state before its strategies reload. The
     // function is registered by that group with the C++ callback slot.
     scriptCleanupCallback.call();
@@ -2312,7 +2378,9 @@ void runRestartFade()
     if( gRunState !is null )
         gRunState.restartGame();
 
-    Hold( 250 );
+    // Fade in start: display the game start menu and show it
+    if( gRunState !is null )
+        gRunState.displayGameStartMenu();
 
     CColor white( 1, 1, 1, 1 );
     NVisualUtils::ColorTo( 500, white, visual );

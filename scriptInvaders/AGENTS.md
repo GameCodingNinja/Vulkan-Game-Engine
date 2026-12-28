@@ -125,13 +125,20 @@ same repository. Data and script groups for the level are named `(run)`.
     falling (`Building_Die` removes a falling building from the AI building
     list at once, counts it in `gBuildingsFallingCount`, and dispatches
     `EGE_BUILDING_DESTROYED` with the standing + still-falling count; 0
-    opens the menu), and restarts from it through `runRestartFade`: fade out, the `(run)`
-    AI cleanup through `scriptCleanupCallback`, the five level strategies
-    deleted and reloaded (`-reload-`), rewards and battle time applied
-    (`setupRewards()` reads both menu selections and calls
-    `setBattleTime(battleTimeIndex)`, which sets the train node's frame
-    directly even while inactive, as in JS), then the game start menu.
-    Clouds are initialized once with `initClouds()` on the initial load and
+    opens the menu), and restarts from it through `runRestartFade`: fade out
+    500 ms, close the game over menu, `(run)` AI cleanup through
+    `scriptCleanupCallback`, the five level strategies deleted and reloaded
+    (`-reload-`), rewards and battle time applied (`setupRewards()` reads both
+    menu selections and calls `setBattleTime(battleTimeIndex)`, which sets the
+    train node's frame directly even while inactive, as in JS), then a
+    500 ms fade in starting `displayGameStartMenu()` (default start menu text
+    and `game_start_tree` transition). Only the first `EGE_RESTART` pick is
+    accepted (`mRestartPicked`, reset when the game over menu opens). Opening
+    a menu drops `mShootHeld`/shield state and pauses timers/looping sounds;
+    music crossfades to ambient only if music is enabled and ambient is paused,
+    and back only when a gameplay menu (game_start/pause/settings/key_bindings)
+    closes. `ActionMgr.resetLastUsedDevice()` runs on init, restart, and game
+    over show. Clouds are initialized once with `initClouds()` on the initial load and
     kept across restarts (`releaseLevelHandles()` doesn't clear
     `mClouds`/`mCloudSpeed`; `destroy()` does), using JS's discrete `RandInt`
     values and `Settings.getDeviceSizeHalf().w` for the wrap edge. The camera easing brakes as it nears 400 px

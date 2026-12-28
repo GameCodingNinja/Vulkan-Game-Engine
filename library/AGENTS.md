@@ -351,6 +351,7 @@ deliberately differs from them.
   names. Calls that may find no control return a handle (`uiControl@`):
   `findControl()` and `getActiveControl()`. A call for one control type,
   such as `getToggleState()`, throws a script exception on another type.
+  `CMenu.getName()` returns the menu's name for state event handling.
   `MenuMgr` binds only what menu scripts use; the game's C++ loads, updates,
   and draws the menus. Scripts end a menu transition with
   `DispatchEvent( NMenuEvent::TRANS_IN, NTransCode::END )`, which carries no

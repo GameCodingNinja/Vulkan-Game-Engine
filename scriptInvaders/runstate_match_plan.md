@@ -3,8 +3,8 @@
 ## Status
 Plan reviewed; all seven open questions resolved (including keeping the
 port's current no-`gameReady` implementation and updating JS in Phase 14,
-dropping rewarded-ad blocking via the ad/menu flow). Phases 1-9 are
-committed; Phase 10 is implemented and awaiting review/commit; Phases 11-14
+dropping rewarded-ad blocking via the ad/menu flow). Phases 1-10 are
+committed; Phase 11 is implemented and awaiting review/commit; Phases 12-14
 remain. Phase 3 consolidated timer handling on the engine script timer; old
 timer-only phases (health interval, level-up wreck reset, pause timing) were
 folded into it.
@@ -786,39 +786,35 @@ duration across restarts no crash; cloud spawn/flip distribution sane.
 ### Phase 11 — Menu transition/input reset, restart guard, last device, fade/start-menu flow
 **Scope:** Finding #8 (old parity #10 + new menu/restart/fade items;
 includes resolved decision 5 where applicable).
-**Changes:**
-- Add `restartPicked` (reset false on `ESE_SHOW_GAME_OVER_MENU`, initial
-  reset, and after restart): in `EGE_RESTART` handler, ignore duplicates and
-  only start `runRestartFade` the first time; next game over works again.
-- On menu transition/open (use menu state change or `NMenuEvent::TRANS_IN/
-  TRANS_OUT` BEGIN events if reliable), match JS pause transition resets:
-  `shootHeld=false`; shield button state up; `setShield(false)`; retain
-  `mMenuWasActive` sound/timer behavior. Ensure pause menu, game over menu,
-  and focus-loss pause all reset.
-- Add `ActionMgr.resetLastUsedDevice()` in `init()` and `restartGame()`
-  (JS `clearLastDeviceUsed`), keeping existing game-over call.
-- Fix menu crossfade conditions to JS: on pause/menu open only crossfade if
-  `Settings.getSoundMusicEnabled()` and ambient sound `isPaused()`; on
-  close only when `soundEnabled && soundMusicEnabled` and the menu is one of
-  game_start/pause/settings/key_bindings; avoid duplicate crossfade with
-  game-over handler.
+**Changes (implemented):**
+- Add `mRestartPicked` (initial false; reset on `ESE_SHOW_GAME_OVER_MENU`):
+  in `EGE_RESTART`, ignore duplicates and only start `runRestartFade` the
+  first time; the next game over shows the menu again with the flag reset.
+- On menu open (`menuActive` false->true in `update()`, matching the JS
+  pause transition reset), reset `mShootHeld`, `mShieldButtonPress = EAP_UP`,
+  and `setShield(false)`; retain `mMenuWasActive` timer/looping behavior.
+  Covers pause menu, game over menu, and focus-loss pause.
+- Track the showing menu name through the new `CMenu.getName()` binding for
+  the close crossfade check.
+- Add `ActionMgr.resetLastUsedDevice()` in `init()` and `restartGame()`,
+  keeping the existing game-over call.
+- Match JS menu crossfade conditions: on menu open only crossfade if
+  `Settings.getSoundMusicEnabled()` and ambient `LOOP_Synthetic_Humanity`
+  `isPaused()`; on close only when `soundEnabled && soundMusicEnabled` and
+  the closed menu is `game_start_menu`, `pause_menu`, `settings_menu`, or
+  `key_bindings_menu`. Avoids the duplicate game-over crossfade.
 - Do not add `mGameReady` or `MenuMgr.allow(false/true)` gating (resolved
-  decision 4): keep the current port implementation, where the always-present
-  game start menu and synchronous restart already cover the not-ready
-  window, and keep the existing focus-loss check without a ready flag.
-  Phase 14 updates JS `runstate.js` to remove its `gameReady` dependence to
-  match.
-- Align restart/fade flow (decision 5): remove extra `Hold(250)` in
-  `runRestartFade`; start game over/start menu transitions at JS time
-  (close game over on fade-out complete; transition game_start when
-  fade-in starts). Add fade start events (`ESE_FADE_IN_START`/`OUT_START` in
-  `state_defs.as`/`state.as` `State_FadeIn`/`State_FadeOut`, or a local
-  restart helper) if needed to run `displayGameStartMenu` timing; desktop
-  default messages (no ads) set/keep start menu text and transition. Keep
-  `StrategyMgr`/Hud pre-update so world draws behind the start menu as
-  currently needed by the port.
-- Add `startBossMusic()` helper with `mBossBattleActive` early-return if
-  touching spawnBoss; update AGENTS notes for restart guard/menu/input.
+  decision 4); keep the existing focus-loss check without a ready flag.
+  Phase 14 updates JS `runstate.js` to remove its `gameReady` dependence.
+- Align restart/fade flow (decision 5): remove extra `Hold(250)` from
+  `runRestartFade`; after the 500 ms fade out, transition the game over menu
+  out, clean up `(run)` AI, call `restartGame()`; at fade-in start call
+  `displayGameStartMenu()` (default text via `createFontString(0)` and
+  `game_start_tree` transition) then fade in 500 ms. Remove menu transitions
+  from `restartGame()`; keep the strategy pre-update so the world draws
+  behind the start menu.
+- Add `startBossMusic()` helper with `mBossBattleActive` early return and call
+  it from `spawnBoss()`; update AGENTS and library binding notes.
 **Testing:** Build/smoke; hold fire/shield then lose focus/open pause menu
 and release keys; resume verifies no stuck firing/shield; double-click
 restart Ok during fade only restarts once; restart flow menus/fade timing

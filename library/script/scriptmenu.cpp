@@ -29,6 +29,15 @@ namespace NScriptMenu
     NScriptObject::CObjectRef * GetActiveControl( CMenu & menu )                   { return NScriptObject::ToRef( menu.getPtrToActiveControl() ); }
 
     //
+    //  DESC: Get the menu's name as a string (for state event handling)
+    //
+    void GetName( asIScriptGeneric * pScriptGen )
+    {
+        CMenu * pMenu = static_cast<CMenu *>(pScriptGen->GetObject());
+        new (pScriptGen->GetAddressOfReturnLocation()) std::string( pMenu->getName() );
+    }
+
+    //
     //  DESC: Dispatch a menu event that carries the menu itself, so only
     //        that menu and its tree handle it when several trees are active.
     //
@@ -60,6 +69,7 @@ namespace NScriptMenu
         Throw( pEngine->RegisterObjectMethod("CMenu", "bool isActive()",                     WRAP_MFN(CMenu, isActive),                     asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenu", "void activateFirstInactiveControl()", WRAP_MFN(CMenu, activateFirstInactiveControl), asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("CMenu", "void deactivateAllControls()",        WRAP_MFN(CMenu, deactivateAllControls),        asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("CMenu", "string getName() const",              asFUNCTION(GetName),                           asCALL_GENERIC) );
 
         // Visible, position, rotation, and scale
         NScriptObject::Register( pEngine, "CMenu", false );
