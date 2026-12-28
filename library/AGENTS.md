@@ -253,6 +253,20 @@ deliberately differs from them.
   they read the file. A new kind of file load must count too.
 - Scripts read it with the global `GetLoadCount()` (`scriptglobals.cpp`).
 
+## Timer
+
+- `utilities/timer.h` (`CTimer`, bound in `script/scripttimer.cpp`) matches
+  the JavaScript engine's `Timer`: it counts milliseconds with
+  `HighResTimer.getTime()` and accumulates elapsed time when checked, so
+  time passes even while `expired()` is not called. `expired( resetOnExpire,
+  disableOnExpire )` returns the disabled value when disabled (default
+  false), `reset( interval = -1 )` clears elapsed/disabled while keeping the
+  interval unless a nonnegative interval is passed, `set` changes and resets,
+  `setExpired` marks it expired, `pause`/`resume` freeze wall-clock counting,
+  and `getElapsedTime`, `getInterval`/`setInterval`, `isDisabled`,
+  `isPaused`, and `setDisableValue` expose the rest of the JS Timer API.
+  Scripts own their timers (non-copyable value type).
+
 ## Easing
 
 - `utilities/easing.h` ports Vulkan's `NEasing` curves and `CEasing` with

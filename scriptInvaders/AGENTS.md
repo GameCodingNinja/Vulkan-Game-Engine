@@ -95,7 +95,13 @@ same repository. Data and script groups for the level are named `(run)`.
     updates the strategies (the manager's, then the player, enemy, enemy
     shot, and HUD ones), the player's easing, cameras, boost, shield, and
     fire tail, the clouds, the train, the boss screen lock, and the ram and
-    boss ram timers. It transforms strategies then menus, and draws the world, the
+    boss ram timers. It uses `CTimer` (the library script timer matching JS
+    `Timer`) for the music, wreck spawn/max, mini-boss, train, health, pest,
+    slow-heal, and shared mini-boss/boss collision timers; menus pause the
+    seven JS-paused timers through `pauseGameTimers()`/`resumeGameTimers()`,
+    while slow-heal and collision/ram timing stay wall-clock; per-enemy ram
+    times use `HighResTimer.getTime()`. It transforms strategies then menus,
+    and draws the world, the
     wrap-around passes (enemies included in a wider band), the player, the
     radar strip (design-space top of the screen), the upper HUD, then the
     menus. It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`, opens

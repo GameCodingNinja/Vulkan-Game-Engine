@@ -1,7 +1,6 @@
-
 //
 //  FILE:  timer.cpp
-//  DESC:  Timer Class
+//  DESC:  Timer Class, matching the JavaScript engine's Timer
 //
 
 // Physical component dependency
@@ -14,40 +13,30 @@
 //
 //  DESC: Constructer
 //
-CTimer::CTimer(double interval, bool startExpired)
-    : timeInterval(interval),
-      disabled(false)
+CTimer::CTimer() : CTimer( 0.0, false )
+{
+}
+
+CTimer::CTimer( double interval, bool startExpired )
+    : expiredTime(0),
+      timeInterval(interval),
+      lastTime(CHighResTimer::Instance().GetTime()),
+      disabled(false),
+      disableValue(false),
+      isPaused(false)
 {
     if( startExpired )
         SetExpired();
     else
         Reset();
-
-}
-
-CTimer::CTimer()
-    : expiredTime(CHighResTimer::Instance().GetTime()),
-      disabled(false)
-{
 }
 
 
 //
-//  DESC: destructer
+//  DESC: Destructor
 //
 CTimer::~CTimer()
 {
-}
-
-
-//
-//  DESC: Reset the timer to start over
-//
-void CTimer::Reset()
-{
-    expiredTime = timeInterval + CHighResTimer::Instance().GetTime();
-    disabled = false;
-
 }
 
 
@@ -56,53 +45,154 @@ void CTimer::Reset()
 //
 void CTimer::SetExpired()
 {
-    expiredTime = CHighResTimer::Instance().GetTime();
-
-}
-
-
-//
-//  DESC: Set the timer interval
-//
-void CTimer::Set( double interval )
-{
-    timeInterval = interval;
-    Reset();
-
+    expiredTime = timeInterval;
 }
 
 
 //
 //  DESC: Has the timer expired
-//  PARAM: resetOnExpire - Reset the timer if it has expired
+//  PARAM: resetOnExpire - reset the timer if it has expired
+//         disableOnExpire - disable the timer if it has expired
 //
-bool CTimer::Expired( bool resetOnExpire )
+bool CTimer::Expired( bool resetOnExpire, bool disableOnExpire )
 {
     // Has the timer been disabled
     if( disabled )
-        return false;
+        return disableValue;
 
-    bool result(false);
+    bool result = false;
 
-    if( CHighResTimer::Instance().GetTime() > expiredTime )
+    if( !isPaused )
     {
-        result = true;
+        const double currentTime = CHighResTimer::Instance().GetTime();
+        expiredTime += currentTime - lastTime;
+        lastTime = currentTime;
 
-        if( resetOnExpire )
-            Reset();
+        if( expiredTime > timeInterval )
+        {
+            result = true;
+
+            if( resetOnExpire )
+                Reset();
+
+            if( disableOnExpire )
+                disabled = disableOnExpire;
+        }
     }
 
     return result;
-
 }
 
 
 //
-//  DESC: Disable this timer
+//  DESC: Reset the timer to start over
+//  PARAM: double interval - new interval, or a negative value to keep the
+//         current interval
 //
-void CTimer::Disable(bool value)
+void CTimer::Reset( double interval )
+{
+    if( interval >= 0 )
+        timeInterval = interval;
+
+    expiredTime = 0;
+    disabled = false;
+    lastTime = CHighResTimer::Instance().GetTime();
+}
+
+
+//
+//  DESC: Set the timer interval and restart the timer
+//
+void CTimer::Set( double interval )
+{
+    timeInterval = interval;
+    Reset();
+}
+
+
+//
+//  DESC: Disable or enable this timer
+//
+void CTimer::Disable( bool value )
 {
     disabled = value;
-
 }
 
+
+//
+//  DESC: Pause the timer (it stops counting until Resume())
+//
+void CTimer::Pause()
+{
+    if( !isPaused && !disabled )
+    {
+        isPaused = true;
+        expiredTime += CHighResTimer::Instance().GetTime() - lastTime;
+    }
+}
+
+
+//
+//  DESC: Resume a paused timer
+//
+void CTimer::Resume()
+{
+    if( isPaused && !disabled )
+    {
+        isPaused = false;
+        lastTime = CHighResTimer::Instance().GetTime();
+    }
+}
+
+
+//
+//  DESC: Get the elapsed time, capped at the interval
+//
+double CTimer::GetElapsedTime()
+{
+    const double currentTime = CHighResTimer::Instance().GetTime();
+    expiredTime += currentTime - lastTime;
+    lastTime = currentTime;
+
+    if( expiredTime > timeInterval )
+        return timeInterval;
+
+    return expiredTime;
+}
+
+
+//
+//  DESC: Value returned by Expired() while disabled
+//
+void CTimer::SetDisableValue( bool value )
+{
+    disableValue = value;
+}
+
+
+//
+//  DESC: Get/set the interval
+//
+double CTimer::GetInterval() const
+{
+    return timeInterval;
+}
+
+void CTimer::SetInterval( double interval )
+{
+    timeInterval = interval;
+}
+
+
+//
+//  DESC: State accessors
+//
+bool CTimer::IsDisabled() const
+{
+    return disabled;
+}
+
+bool CTimer::IsPaused() const
+{
+    return isPaused;
+}

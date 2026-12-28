@@ -74,7 +74,7 @@ final class CRunState : iGameState
     bool mFireTailPaused = true;
 
     // The train
-    float mTrainTimer = 0;
+    CTimer mTrainTimer;
     int mTrainDir = 0;
     CSprite @mTrainSprite;
     CNode @mTrainNode;
@@ -82,24 +82,20 @@ final class CRunState : iGameState
     // The run's progress
     int mPlayerRun = 1;
 
-    // Wreck00 respawn: its countdown and interval, and how many may be out
-    float mWreck00SpawnTimer = 2500;
-    float mWreck00SpawnInterval = 2500;
+    // Wreck00 respawn: its timer and how many may be out
+    CTimer mWreck00SpawnTimer;
     int mWreck00Max = NGameDefs::MIN_WRECK00;
-    float mWreck00MaxTimer = 20000;
+    CTimer mWreck00MaxTimer;
     bool mPlayerDead = false;
 
     // Each wreck's last ram time, by unique node id (the JavaScript game
     // keeps ramTime on the sprite)
     array<uint> mRamIds;
-    array<float> mRamTimes;
-    float mRamClock = 0;
+    array<double> mRamTimes;
 
     // Mini-bosses: their spawn timer, the type rotation, and the hits each
     // one takes (which grows per kill)
-    float mMiniBossSpawnTimer = 0;
-    float mMiniBossSpawnInterval = 0;
-    bool mMiniBossSpawnTimerEnabled = false;
+    CTimer mMiniBossSpawnTimer;
     bool mAllowMiniBoss = false;
     string mLastMiniBossType;
     int mMiniBossStreakCount = 0;
@@ -109,22 +105,21 @@ final class CRunState : iGameState
     int mMiniBoss01ShipHitCount = NGameDefs::MINI_BOSS_01_INITIAL_SHIP_HIT_COUNT;
 
     // The shared mini-boss/boss ram cooldown
-    float mBossRamTimer = 0;
+    CTimer mCollisionTimer;
 
     // Hits on each mini-boss, by unique node id
     array<uint> mMiniBossHitIds;
     array<int> mMiniBossHitCounts;
 
     // Pests: one shared spawn timer, the type rotation, and the swarm state
-    float mPestSpawnTimer = 0;
-    bool mPestSpawnTimerEnabled = false;
+    CTimer mPestSpawnTimer;
     string mLastPestType;
     int mPestStreakCount = 0;
     bool mSwarmActive = false;
 
     // Boss battle: the boss out, its mirrored vulnerable state (it's set in
     // the (run) scripts), the screen lock and brake. Its ram cooldown is the
-    // shared mBossRamTimer above.
+    // shared mCollisionTimer above.
     CSprite @mBossSprite = null;
     bool mBossBattleActive = false;
     bool mBossVulnerable = false;
@@ -134,13 +129,12 @@ final class CRunState : iGameState
     int mWreck00BossSpawnTick = 0;
 
     // The health character's spawn timer (enabled from run 3)
-    float mHealthSpawnTimer = 0;
-    bool mHealthSpawnTimerEnabled = false;
+    CTimer mHealthSpawnTimer;
 
     // The music rotation: its tracks, the current one, and its change timer
     array<string> mMusicAry;
     int mMusicCounter = 0;
-    float mMusicTimer = 0;
+    CTimer mMusicTimer;
 
     // Cached action ids
     int mLeftId = 0;
@@ -162,7 +156,7 @@ final class CRunState : iGameState
     bool mShieldOverdrive = false;
     bool mShootHeld = false;
     float mRapidFireTime = 0;
-    float mSlowHealTimer = 0;
+    CTimer mSlowHealTimer;
 
     //
     //  DESC: Set up the run and open the game start menu over it
@@ -259,19 +253,21 @@ final class CRunState : iGameState
     //
     void resetLevelState()
     {
-        mTrainTimer = RandomArbitrary( 10000, 25000 );
-        mWreck00SpawnTimer = 2500;
-        mWreck00SpawnInterval = 2500;
+        mTrainTimer.reset( RandInt( 10000, 25000 ) );
+        mTrainTimer.resume();
+
+        mWreck00SpawnTimer.reset( 2500 );
+        mWreck00SpawnTimer.resume();
         mWreck00Max = NGameDefs::MIN_WRECK00;
-        mWreck00MaxTimer = 20000;
+        mWreck00MaxTimer.reset( 20000 );
+        mWreck00MaxTimer.resume();
 
         mRamIds.resize( 0 );
         mRamTimes.resize( 0 );
-        mRamClock = 0;
 
-        mMiniBossSpawnInterval = RandomArbitrary( 30000, 130000 );
-        mMiniBossSpawnTimer = mMiniBossSpawnInterval;
-        mMiniBossSpawnTimerEnabled = false;
+        mMiniBossSpawnTimer.reset( RandInt( 30000, 130000 ) );
+        mMiniBossSpawnTimer.resume();
+        mMiniBossSpawnTimer.disable();
         mAllowMiniBoss = false;
         mLastMiniBossType = "";
         mMiniBossStreakCount = 0;
@@ -279,12 +275,12 @@ final class CRunState : iGameState
         mFoughtMiniBoss01 = false;
         mMiniBoss00ShipHitCount = NGameDefs::MINI_BOSS_00_INITIAL_SHIP_HIT_COUNT;
         mMiniBoss01ShipHitCount = NGameDefs::MINI_BOSS_01_INITIAL_SHIP_HIT_COUNT;
-        mBossRamTimer = 0;
         mMiniBossHitIds.resize( 0 );
         mMiniBossHitCounts.resize( 0 );
 
-        mPestSpawnTimer = RandomArbitrary( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX );
-        mPestSpawnTimerEnabled = false;
+        mPestSpawnTimer.reset( RandInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
+        mPestSpawnTimer.resume();
+        mPestSpawnTimer.disable();
         mLastPestType = "";
         mPestStreakCount = 0;
         mSwarmActive = false;
@@ -295,18 +291,21 @@ final class CRunState : iGameState
         mBossScreenLock = false;
         mBossBrake = false;
         mBossBrakeDone = false;
-        mBossRamTimer = 0;
         mWreck00BossSpawnTick = 0;
 
-        mHealthSpawnTimer = 0;
-        mHealthSpawnTimerEnabled = false;
+        mHealthSpawnTimer.reset( RandInt( 20000, 60000 ) );
+        mHealthSpawnTimer.resume();
+        mHealthSpawnTimer.disable();
 
-        mMusicTimer = 300000;
+        mMusicTimer.reset( 300000 );
+        mMusicTimer.resume();
 
         mPlayerDead = false;
         mShootHeld = false;
         mRapidFireTime = 0;
-        mSlowHealTimer = 0;
+        mSlowHealTimer.reset( 2000 );
+        mSlowHealTimer.resume();
+        mSlowHealTimer.disable();
         mFireTailFrame = 0;
         mFireTailTime = 0;
         mFireTailPaused = true;
@@ -324,6 +323,35 @@ final class CRunState : iGameState
 
         // The game start menu is up, so the first update doesn't crossfade
         mMenuWasActive = true;
+        pauseGameTimers();
+    }
+
+    //
+    //  DESC: Pause the music change and spawn timers (a menu is up)
+    //
+    void pauseGameTimers()
+    {
+        mMusicTimer.pause();
+        mWreck00SpawnTimer.pause();
+        mMiniBossSpawnTimer.pause();
+        mTrainTimer.pause();
+        mHealthSpawnTimer.pause();
+        mWreck00MaxTimer.pause();
+        mPestSpawnTimer.pause();
+    }
+
+    //
+    //  DESC: Resume the music change and spawn timers (the menus closed)
+    //
+    void resumeGameTimers()
+    {
+        mMusicTimer.resume();
+        mWreck00SpawnTimer.resume();
+        mMiniBossSpawnTimer.resume();
+        mTrainTimer.resume();
+        mHealthSpawnTimer.resume();
+        mWreck00MaxTimer.resume();
+        mPestSpawnTimer.resume();
     }
 
     //
@@ -429,6 +457,11 @@ final class CRunState : iGameState
         mEasingX.init( 0, 0, 0.25, NEasing::linear );
         mEasingY.init( 0, 0, 0.25, NEasing::linear );
         mCameraEasingX.init( 0, 0, 0.25, NEasing::linear );
+
+        // Shared mini-boss/boss ram cooldown, starting expired
+        mCollisionTimer.reset( NGameDefs::MINI_BOSS_RAM_COOLDOWN );
+        mCollisionTimer.resume();
+        mCollisionTimer.setExpired();
     }
 
     //
@@ -471,8 +504,6 @@ final class CRunState : iGameState
     //
     void resetMusicChannel()
     {
-        mMusicTimer = 300000;
-
         SoundMgr.setChannelSound( "music", SoundMgr.getSound( "(music)", getRotationMusic() ) );
         SoundMgr.clearChannelMemory( "music" );
     }
@@ -490,10 +521,8 @@ final class CRunState : iGameState
     //
     void handleMusicChange()
     {
-        mMusicTimer -= HighResTimer.getElapsedTime();
-        if( (mMusicTimer <= 0) && !mBossBattleActive )
+        if( !mBossBattleActive && mMusicTimer.expired(true) )
         {
-            mMusicTimer = 300000;
             mMusicCounter = (mMusicCounter + 1) % int(mMusicAry.length());
             SoundMgr.playOnChannel( "music", SoundMgr.getSound( "(music)", getRotationMusic() ), 500, NDefs::ESND_FADE_STOP );
         }
@@ -567,7 +596,7 @@ final class CRunState : iGameState
             updateHudProgress( (event.getCode() > 0) ? event.getCode() : 1 );
 
             // The next Pest's spawn timer starts when a pest00 or the last pest01 in a swarm dies
-            mPestSpawnTimer = RandomArbitrary( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX );
+            mPestSpawnTimer.reset( RandInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
         }
         else if( event.type == NGameDefs::EGE_BOSS_DEFEATED )
         {
@@ -575,8 +604,7 @@ final class CRunState : iGameState
             @mBossSprite = null;
 
             // Mini-boss spawns come back; both have to be fought again
-            mMiniBossSpawnTimer = mMiniBossSpawnInterval;
-            mMiniBossSpawnTimerEnabled = true;
+            mMiniBossSpawnTimer.reset();
             mFoughtMiniBoss00 = false;
             mFoughtMiniBoss01 = false;
         }
@@ -852,6 +880,7 @@ final class CRunState : iGameState
         {
             if( menuActive )
             {
+                pauseGameTimers();
                 SoundMgr.pauseLoopingSounds( "(run)" );
 
                 // Crossfade from the game music to the ambient music
@@ -861,6 +890,7 @@ final class CRunState : iGameState
             }
             else
             {
+                resumeGameTimers();
                 SoundMgr.resumeLoopingSounds( "(run)" );
 
                 // Crossfade from the ambient music to the game music
@@ -890,9 +920,6 @@ final class CRunState : iGameState
             handleCloudMovement();
             handleTrainSpawn( easingVal );
 
-            mRamClock += HighResTimer.getElapsedTime();
-            mBossRamTimer -= HighResTimer.getElapsedTime();
-
             handleMusicChange();
 
             // Rapid Fire: keep firing while the button is held
@@ -908,20 +935,14 @@ final class CRunState : iGameState
 
             // Slow Heal Over Time: a small heal every 2 seconds. At full
             // health the bar goes, as the JavaScript game hides it.
-            if( mSlowHealTimer > 0 )
+            if( !mSlowHealTimer.isDisabled() && mSlowHealTimer.expired(true) )
             {
-                mSlowHealTimer -= HighResTimer.getElapsedTime();
-                if( mSlowHealTimer <= 0 )
+                if( mHealthBar.isVisible() )
                 {
-                    mSlowHealTimer = 2000;
-
-                    if( mHealthBar.isVisible() )
-                    {
-                        if( isBarMax( mHealthBar ) )
-                            mHealthBar.setVisible( false );
-                        else
-                            mHealthBar.incProgressBarValue( 1.5 );
-                    }
+                    if( isBarMax( mHealthBar ) )
+                        mHealthBar.setVisible( false );
+                    else
+                        mHealthBar.incProgressBarValue( 1.5 );
                 }
             }
         }
@@ -1109,22 +1130,17 @@ final class CRunState : iGameState
     //
     void handleEnemySpawn()
     {
-        const float elapsed = HighResTimer.getElapsedTime();
-
         // The swarm is gone (all killed): the Pest spawn timer starts over
         if( mSwarmActive && (countPest01() == 0) )
         {
             mSwarmActive = false;
-            mPestSpawnTimer = RandomArbitrary( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX );
+            mPestSpawnTimer.reset( RandInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
         }
 
         // Pests, one at a time (enabled from run 2)
-        if( mPestSpawnTimerEnabled )
+        if( mPestSpawnTimer.expired(true) )
         {
-            mPestSpawnTimer -= elapsed;
-            if( mPestSpawnTimer <= 0 )
-            {
-                mPestSpawnTimer = RandomArbitrary( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX );
+            mPestSpawnTimer.reset( RandInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
 
                 // None while a mini-boss or the boss is out, until the run
                 // reaches the battle spawn run
@@ -1158,25 +1174,13 @@ final class CRunState : iGameState
                             pestNode.getSprite().setPos( 0, Settings.getDeviceSize().h );
                     }
                 }
-            }
         }
-
-        // The spawn timers count down every frame, as the JavaScript game's
-        // Timer objects keep wall time while they aren't checked
-        mWreck00SpawnTimer -= elapsed;
-        mWreck00MaxTimer -= elapsed;
-        if( mMiniBossSpawnTimerEnabled )
-            mMiniBossSpawnTimer -= elapsed;
-        if( mHealthSpawnTimerEnabled )
-            mHealthSpawnTimer -= elapsed;
 
         // Spawn the wreck00 enemies, above the view: the AI moves them in
         // its first update, after this frame's transform, so the collision
         // check must not see them at 0,0 (the JavaScript game does the same)
-        if( mWreck00SpawnTimer <= 0 )
+        if( mWreck00SpawnTimer.expired(true) )
         {
-            mWreck00SpawnTimer = mWreck00SpawnInterval;
-
             if( ((int(mEnemyStrategy.getActiveCount()) - countPests()) < mWreck00Max) &&
                 (!mBossBattleActive || ((++mWreck00BossSpawnTick % int(NGameDefs::BOSS00_WRECK00_SPAWN_SLOWDOWN)) == 0)) )
             {
@@ -1185,29 +1189,21 @@ final class CRunState : iGameState
                     wreckNode.getSprite().setPos( 0, Settings.getDeviceSize().h );
             }
 
-            // More wrecks allowed over time, up to the cap. The timer runs
-            // every frame like the JavaScript game's; it's only checked and
-            // reset here, on a spawn tick.
-            if( mWreck00MaxTimer <= 0 )
-            {
-                mWreck00MaxTimer = 20000;
-
-                if( mWreck00Max < NGameDefs::MAX_WRECK00 )
-                    mWreck00Max++;
-            }
+            if( mWreck00MaxTimer.expired(true) && (mWreck00Max < NGameDefs::MAX_WRECK00) )
+                mWreck00Max++;
         }
         // Mini-bosses, one at a time (enabled from run 3). The timer is
         // disabled until its death resets it.
-        else if( mMiniBossSpawnTimerEnabled && (mMiniBossSpawnTimer <= 0) )
+        else if( mMiniBossSpawnTimer.expired(false, true) )
         {
             spawnMiniBoss();
         }
         // The health character spawns from run 3. Like the JavaScript
         // game's timer, it stays expired until a spawn succeeds.
-        else if( mHealthSpawnTimerEnabled && (mHealthSpawnTimer <= 0) )
+        else if( mHealthSpawnTimer.expired(false, false) )
         {
             if( ScriptMgr.callBool( "(run)", "Run_TrySpawnHealthCharacter" ) )
-                mHealthSpawnTimerEnabled = false;
+                mHealthSpawnTimer.disable();
         }
     }
 
@@ -1403,29 +1399,24 @@ final class CRunState : iGameState
                 StrategyMgr.deactivateStrategy( "_train_" );
                 @mTrainSprite = null;
                 @mTrainNode = null;
-                mTrainTimer = RandomArbitrary( 10000, 25000 );
+                mTrainTimer.reset( RandInt( 10000, 25000 ) );
             }
         }
-        else
+        else if( mTrainTimer.expired(false, true) )
         {
-            mTrainTimer -= HighResTimer.getElapsedTime();
+            CStrategy @train = StrategyMgr.activateStrategy( "_train_" );
+            @mTrainNode = train.getNode( "train" );
+            @mTrainSprite = mTrainNode.getSprite();
 
-            if( mTrainTimer <= 0 )
+            if( RandomArbitrary( 0, 2 ) < 1 )
             {
-                CStrategy @train = StrategyMgr.activateStrategy( "_train_" );
-                @mTrainNode = train.getNode( "train" );
-                @mTrainSprite = mTrainNode.getSprite();
-
-                if( RandomArbitrary( 0, 2 ) < 1 )
-                {
-                    mTrainDir = -1;
-                    mTrainSprite.setPos( 640 + mTrainNode.getRadius(), -298 );
-                }
-                else
-                {
-                    mTrainDir = 1;
-                    mTrainSprite.setPos( -(640 + mTrainNode.getRadius()), -298 );
-                }
+                mTrainDir = -1;
+                mTrainSprite.setPos( 640 + mTrainNode.getRadius(), -298 );
+            }
+            else
+            {
+                mTrainDir = 1;
+                mTrainSprite.setPos( -(640 + mTrainNode.getRadius()), -298 );
             }
         }
     }
@@ -1445,38 +1436,33 @@ final class CRunState : iGameState
             SoundMgr.play( "(run)", "run_up" );
 
             // Enable the health character at run 3, as the JavaScript game does
-            if( (mPlayerRun == NGameDefs::HEALTH_CHAR_THRESHOLD) && !mHealthSpawnTimerEnabled )
+            if( (mPlayerRun == NGameDefs::HEALTH_CHAR_THRESHOLD) && mHealthSpawnTimer.isDisabled() )
             {
-                mHealthSpawnTimer = RandomArbitrary( 20000, 60000 );
-                mHealthSpawnTimerEnabled = true;
+                mHealthSpawnTimer.reset();
             }
 
             // Enable the Pest spawns at their threshold
-            if( (mPlayerRun >= NGameDefs::PEST_RUN_THRESHOLD) && !mPestSpawnTimerEnabled )
+            if( (mPlayerRun >= NGameDefs::PEST_RUN_THRESHOLD) && mPestSpawnTimer.isDisabled() )
             {
-                mPestSpawnTimer = RandomArbitrary( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX );
-                mPestSpawnTimerEnabled = true;
+                mPestSpawnTimer.reset();
             }
 
             // Enable mini-boss spawns at the first threshold
             if( (mPlayerRun >= NGameDefs::MINI_BOSS_01_RUN_THRESHOLD) && !mAllowMiniBoss )
             {
+                mMiniBossSpawnTimer.reset();
                 mAllowMiniBoss = true;
-                mMiniBossSpawnTimer = mMiniBossSpawnInterval;
-                mMiniBossSpawnTimerEnabled = true;
             }
 
             // Spawn the wrecks faster as the run rises
-            if( (mPlayerRun == 5) && (mWreck00SpawnInterval > 2300) )
-                mWreck00SpawnInterval = 2250;
-            else if( (mPlayerRun == 10) && (mWreck00SpawnInterval > 2100) )
-                mWreck00SpawnInterval = 2000;
-            else if( (mPlayerRun == 20) && (mWreck00SpawnInterval > 1800) )
-                mWreck00SpawnInterval = 1750;
-            else if( (mPlayerRun == 40) && (mWreck00SpawnInterval > 1600) )
-                mWreck00SpawnInterval = 1500;
-
-            mWreck00SpawnTimer = mWreck00SpawnInterval;
+            if( (mPlayerRun == 5) && (mWreck00SpawnTimer.getInterval() > 2300) )
+                mWreck00SpawnTimer.reset( 2250 );
+            else if( (mPlayerRun == 10) && (mWreck00SpawnTimer.getInterval() > 2100) )
+                mWreck00SpawnTimer.reset( 2000 );
+            else if( (mPlayerRun == 20) && (mWreck00SpawnTimer.getInterval() > 1800) )
+                mWreck00SpawnTimer.reset( 1750 );
+            else if( (mPlayerRun == 40) && (mWreck00SpawnTimer.getInterval() > 1600) )
+                mWreck00SpawnTimer.reset( 1500 );
         }
 
         mHudProgressBar.incProgressBarValue( value );
@@ -1520,21 +1506,22 @@ final class CRunState : iGameState
     bool canCollide( CNode @node, float cooldown )
     {
         const uint id = node.getUniqueId();
+        const double now = HighResTimer.getTime();
 
         for( uint i = 0; i < mRamIds.length(); ++i )
         {
             if( mRamIds[i] == id )
             {
-                if( (mRamClock - mRamTimes[i]) < cooldown )
+                if( (now - mRamTimes[i]) <= cooldown )
                     return false;
 
-                mRamTimes[i] = mRamClock;
+                mRamTimes[i] = now;
                 return true;
             }
         }
 
         mRamIds.insertLast( id );
-        mRamTimes.insertLast( mRamClock );
+        mRamTimes.insertLast( now );
 
         return true;
     }
@@ -1598,9 +1585,6 @@ final class CRunState : iGameState
     //
     void spawnMiniBoss()
     {
-        // Disabled until it dies (its death resets it)
-        mMiniBossSpawnTimerEnabled = false;
-
         // Once both mini-bosses have been fought, the boss battle takes the
         // next mini-boss's turn
         if( mFoughtMiniBoss00 && mFoughtMiniBoss01 )
@@ -1675,7 +1659,7 @@ final class CRunState : iGameState
             SoundMgr.play( "(run)", "boss_battle_end" );
 
             // Restart the 5 minute rotation so it doesn't swap right after
-            mMusicTimer = 300000;
+            mMusicTimer.reset();
         }
     }
 
@@ -1749,10 +1733,8 @@ final class CRunState : iGameState
             else if( (spriteA.getNode().getId() == NGameDefs::MINI_BOSS_00_SHIP_ID) ||
                      (spriteA.getNode().getId() == NGameDefs::MINI_BOSS_01_SHIP_ID) )
             {
-                if( mBossRamTimer <= 0 )
+                if( mCollisionTimer.expired(true) )
                 {
-                    mBossRamTimer = NGameDefs::MINI_BOSS_RAM_COOLDOWN;
-
                     damagePlayer( NGameDefs::MINI_BOSS_RAM_DAMAGE, shieldHit );
                     playerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
                 }
@@ -1808,10 +1790,8 @@ final class CRunState : iGameState
             // The boss rammed the ship
             else if( spriteA.getNode().getId() == NGameDefs::BOSS00_SHIP_ID )
             {
-                if( mBossRamTimer <= 0 )
+                if( mCollisionTimer.expired(true) )
                 {
-                    mBossRamTimer = NGameDefs::MINI_BOSS_RAM_COOLDOWN;
-
                     damagePlayer( NGameDefs::BOSS00_RAM_DAMAGE, shieldHit );
                     playerHitEffect( spriteA, "EXPLOSION_Metllic", shieldHit );
                 }
@@ -1822,8 +1802,7 @@ final class CRunState : iGameState
                 destroyHealthCharacter();
                 SoundMgr.play( "(run)", "exclamation_male_b" );
 
-                mHealthSpawnTimer = RandomArbitrary( 20000, 60000 );
-                mHealthSpawnTimerEnabled = true;
+                mHealthSpawnTimer.reset();
 
                 if( !isBarMax( mHealthBar ) )
                 {
@@ -1881,8 +1860,7 @@ final class CRunState : iGameState
             SoundMgr.play( "(run)", "scream_male_b" );
             SoundMgr.play( "(run)", "gore_splat" );
 
-            mHealthSpawnTimer = RandomArbitrary( 20000, 60000 );
-            mHealthSpawnTimerEnabled = true;
+            mHealthSpawnTimer.reset();
         }
         // A player shot hit a pest
         else if( (spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
@@ -1916,8 +1894,7 @@ final class CRunState : iGameState
                     SoundMgr.play( "(run)", "mini_boss_00_descend_to_crash" );
                     SoundMgr.fadeTo( "(run)", "mini_boss_00_loop_sound", 0.0, 2000, NDefs::ESND_FADE_STOP );
 
-                    mMiniBossSpawnTimer = mMiniBossSpawnInterval;
-                    mMiniBossSpawnTimerEnabled = true;
+                    mMiniBossSpawnTimer.reset();
 
                     // Each kill makes the next mini_boss_00 take more hits
                     if( mMiniBoss00ShipHitCount < NGameDefs::MINI_BOSS_00_MAX_SHIP_HIT_COUNT )
@@ -1934,8 +1911,7 @@ final class CRunState : iGameState
                     updateHudProgress( NGameDefs::MINI_BOSS_01_SHIP_HIT_VALUE );
                     SoundMgr.fadeTo( "(run)", "mini_boss_01_loop_sound", 0.0, 2000, NDefs::ESND_FADE_STOP );
 
-                    mMiniBossSpawnTimer = mMiniBossSpawnInterval;
-                    mMiniBossSpawnTimerEnabled = true;
+                    mMiniBossSpawnTimer.reset();
 
                     // Each kill makes the next mini_boss_01 take more hits
                     if( mMiniBoss01ShipHitCount < NGameDefs::MINI_BOSS_01_MAX_SHIP_HIT_COUNT )
@@ -2029,7 +2005,7 @@ final class CRunState : iGameState
         }
         else if( featureIndex == 3 )
         {
-            mSlowHealTimer = 2000;
+            mSlowHealTimer.reset( 2000 );
         }
         else if( featureIndex == 4 )
         {
