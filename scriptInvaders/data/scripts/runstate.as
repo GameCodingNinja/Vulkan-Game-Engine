@@ -904,34 +904,61 @@ final class CRunState : iGameState
 
         if( !menuActive )
         {
-            // Spawn enemies before the player and cameras move, as the
-            // JavaScript game's update() does
+            const float elapsed = HighResTimer.getElapsedTime();
+
+            mEasingX.execute();
+            mEasingY.execute();
+            mCameraEasingX.execute();
+
+            float easingVal = (mEasingX.getValue() + mCameraEasingX.getValue()) * HighResTimer.getTimeScale();
+
+            // Smooth edge brake: the camera easing slides the ship on the screen,
+            // so cap its move to a braking curve near the soft limit. The easing
+            // itself is left alone.
+            const float camEase = mCameraEasingX.getValue();
+            if( camEase != 0 )
+            {
+                const float shipScreenX = mShipSprite.getPos().x + CameraMgr.get( "runCamera" ).getPos().x;
+                const float distLeft = (camEase > 0) ? (CAMERA_EASING_SOFT_LIMIT + shipScreenX) : (CAMERA_EASING_SOFT_LIMIT - shipScreenX);
+                const float absEase = abs( camEase );
+
+                if( distLeft < (absEase * absEase) / (2 * CAMERA_EASING_BRAKE_ACCEL) )
+                {
+                    const float brakeEase = sqrt( 2 * CAMERA_EASING_BRAKE_ACCEL * ((distLeft > 0) ? distLeft : 0) );
+                    easingVal += (((camEase > 0) ? brakeEase : -brakeEase) - camEase) * HighResTimer.getTimeScale();
+                }
+            }
+
+            // Boss battle: lock the screen while the boss is in view (only the
+            // player ship moves)
+            if( handleBossScreenLock() )
+                easingVal = 0;
+
+            // Spawn enemies, as the JavaScript game's update() does
             handleEnemySpawn();
-
-            const float easingVal = updatePlayer();
-
-            StrategyMgr.update();
-            mUpperHudStrategy.update();
-            mLowerHudStrategy.update();
-            mEnemyStrategy.update();
-            mEnemyShotStrategy.update();
-            mPlayerStrategy.update();
-
-            handleCloudMovement();
-            handleTrainSpawn( easingVal );
-
-            handleMusicChange();
 
             // Rapid Fire: keep firing while the button is held
             if( mRapidFire && mShootHeld && mShipSprite.isCollisionEnabled() )
             {
-                mRapidFireTime -= HighResTimer.getElapsedTime();
+                mRapidFireTime -= elapsed;
                 if( mRapidFireTime <= 0 )
                 {
                     mRapidFireTime = NGameDefs::RAPID_FIRE_INTERVAL;
                     firePlayerShot();
                 }
             }
+
+            // Spawn and move the train
+            handleTrainSpawn( easingVal );
+
+            // Move the clouds
+            handleCloudMovement();
+
+            // Move the radar strip with the run camera
+            handleRadarMovement( easingVal );
+
+            // Change the music every 5 minutes (not during the boss battle)
+            handleMusicChange();
 
             // Slow Heal Over Time: a small heal every 2 seconds. At full
             // health the bar goes, as the JavaScript game hides it.
@@ -945,180 +972,147 @@ final class CRunState : iGameState
                         mHealthBar.incProgressBarValue( 1.5 );
                 }
             }
-        }
-    }
 
-    //
-    //  DESC: The player's movement, cameras, boost and shield bars, and
-    //        wrap. Returns the final world/camera scroll delta.
-    //
-    float updatePlayer()
-    {
-        const float elapsed = HighResTimer.getElapsedTime();
-
-        mEasingX.execute();
-        mEasingY.execute();
-        mCameraEasingX.execute();
-
-        float easingVal = (mEasingX.getValue() + mCameraEasingX.getValue()) * HighResTimer.getTimeScale();
-
-        // Smooth edge brake: the camera easing slides the ship on the screen,
-        // so cap its move to a braking curve near the soft limit. The easing
-        // itself is left alone.
-        const float camEase = mCameraEasingX.getValue();
-        if( camEase != 0 )
-        {
-            const float shipScreenX = mShipSprite.getPos().x + CameraMgr.get( "runCamera" ).getPos().x;
-            const float distLeft = (camEase > 0) ? (CAMERA_EASING_SOFT_LIMIT + shipScreenX) : (CAMERA_EASING_SOFT_LIMIT - shipScreenX);
-            const float absEase = abs( camEase );
-
-            if( distLeft < (absEase * absEase) / (2 * CAMERA_EASING_BRAKE_ACCEL) )
+            // Boost bar: drain while boosting, recharge while the button is up.
+            // Stop at full, as the JavaScript game's EAP_IDLE press state does.
+            if( !mUnlimitedBoost && (mBoostSpeed == NGameDefs::PLAYER_SHIP_BOOST_SPEED) && !isBarMin( mBoostBar ) )
             {
-                const float brakeEase = sqrt( 2 * CAMERA_EASING_BRAKE_ACCEL * ((distLeft > 0) ? distLeft : 0) );
-                easingVal += (((camEase > 0) ? brakeEase : -brakeEase) - camEase) * HighResTimer.getTimeScale();
+                mBoostBar.incProgressBarValue( -elapsed );
+
+                if( isBarMin( mBoostBar ) )
+                {
+                    mWaitForFullBoost = true;
+                    mBoostSpeed = 0;
+                    easeToCruiseSpeed();
+                }
             }
-        }
-
-        // Boost bar: drain while boosting, recharge while the button is up.
-        // Stop at full, as the JavaScript game's EAP_IDLE press state does.
-        if( !mUnlimitedBoost && (mBoostSpeed == NGameDefs::PLAYER_SHIP_BOOST_SPEED) && !isBarMin( mBoostBar ) )
-        {
-            mBoostBar.incProgressBarValue( -elapsed );
-
-            if( isBarMin( mBoostBar ) )
+            else if( !mBoostButtonDown && !isBarMax( mBoostBar ) )
             {
-                mWaitForFullBoost = true;
-                mBoostSpeed = 0;
-                easeToCruiseSpeed();
-            }
-        }
-        else if( !mBoostButtonDown && !isBarMax( mBoostBar ) )
-        {
-            mBoostBar.incProgressBarValue( elapsed * 1.5 );
+                mBoostBar.incProgressBarValue( elapsed * 1.5 );
 
-            if( isBarMax( mBoostBar ) )
+                if( isBarMax( mBoostBar ) )
+                    mBoostBar.setVisible( false );
+            }
+            // Unlimited boost: the bar stays full, so hide it once released
+            else if( mUnlimitedBoost && !mBoostButtonDown && mBoostBar.isVisible() )
+            {
                 mBoostBar.setVisible( false );
-        }
-        // Unlimited boost: the bar stays full, so hide it once released
-        else if( mUnlimitedBoost && !mBoostButtonDown && mBoostBar.isVisible() )
-        {
-            mBoostBar.setVisible( false );
-        }
-
-        // Shield bar: drain while the shield is up, recharge while the button is up
-        if( mShieldOn )
-        {
-            mShieldBar.incProgressBarValue( -elapsed );
-
-            if( isBarMin( mShieldBar ) )
-            {
-                mWaitForFullShield = !mShieldOverdrive;
-                setShield( false );
             }
-        }
-        else if( !mShieldButtonDown && !isBarMax( mShieldBar ) )
-        {
-            mShieldBar.incProgressBarValue( elapsed * NGameDefs::SHIELD_RECHARGE_SPEED * (mShieldOverdrive ? NGameDefs::SHIELD_OVERDRIVE_SCALE : 1) );
 
-            if( isBarMax( mShieldBar ) )
-                mShieldBar.setVisible( false );
-        }
-
-        // The fire tail cycles while the ship thrusts
-        if( !mFireTailPaused )
-        {
-            mFireTailTime -= elapsed;
-            if( mFireTailTime < 0 )
+            // Shield bar: drain while the shield is up, recharge while the button is up
+            if( mShieldOn )
             {
-                mFireTailTime = 1000.0 / 24;
-                mFireTailFrame = (mFireTailFrame + 1) % int(mFireTailSprite.getFrameCount());
-                mFireTailSprite.setFrame( uint(mFireTailFrame) );
+                mShieldBar.incProgressBarValue( -elapsed );
+
+                if( isBarMin( mShieldBar ) )
+                {
+                    mWaitForFullShield = !mShieldOverdrive;
+                    setShield( false );
+                }
             }
+            else if( !mShieldButtonDown && !isBarMax( mShieldBar ) )
+            {
+                mShieldBar.incProgressBarValue( elapsed * NGameDefs::SHIELD_RECHARGE_SPEED * (mShieldOverdrive ? NGameDefs::SHIELD_OVERDRIVE_SCALE : 1) );
+
+                if( isBarMax( mShieldBar ) )
+                    mShieldBar.setVisible( false );
+            }
+
+            // Move the cameras with the ship
+            CCamera @runCamera = CameraMgr.get( "runCamera" );
+            CCamera @buildingsCamera = CameraMgr.get( "buildingsCamera" );
+            CCamera @buildingsbackCamera = CameraMgr.get( "buildingsbackCamera" );
+            CCamera @buildingsfrontCamera = CameraMgr.get( "buildingsfrontCamera" );
+            CCamera @forgroundCamera = CameraMgr.get( "forgroundCamera" );
+            CCamera @wrapAroundCamera = CameraMgr.get( "wrapAroundCamera" );
+
+            runCamera.incPos( easingVal );
+            forgroundCamera.incPos( easingVal );
+            buildingsCamera.incPos( easingVal );
+            buildingsbackCamera.incPos( easingVal * 0.25 );
+            buildingsfrontCamera.incPos( easingVal * 0.5 );
+
+            // Loop the static backgrounds
+            wrapCameraIfPast( buildingsbackCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
+            wrapCameraIfPast( buildingsfrontCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
+            wrapCameraIfPast( forgroundCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
+
+            // Reset the buildings camera once the wrap-around camera fills the gap
+            if( buildingsCamera.getPos().x < -6200 )
+                buildingsCamera.incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
+            else if( buildingsCamera.getPos().x > 6300 )
+                buildingsCamera.incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+
+            // Near the wrap point, put the wrap-around camera on the other side's view
+            if( buildingsCamera.getPos().x < -4500 )
+                wrapAroundCamera.setPos( -(buildingsCamera.getPos().x + (NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2)) );
+            else if( buildingsCamera.getPos().x > 4500 )
+                wrapAroundCamera.setPos( -(buildingsCamera.getPos().x - (NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2)) );
+
+            // Stop the up/down movement at the screen's edges. The rendered
+            // (transformed) position is used, as the JavaScript game does.
+            const CSize halfSize = Settings.getDeviceSizeHalf();
+            const CPoint shipPos = mShipSprite.getTransPos();
+            if( ((mMoveDirY == MOVE_UP) && (shipPos.y > (halfSize.h * 0.73))) ||
+                ((mMoveDirY == MOVE_DOWN) && (shipPos.y < -(halfSize.h * 0.92))) )
+            {
+                mMoveDirY = MOVE_NULL;
+                mEasingY.init( 0, 0, 0, NEasing::linear, 0, 0, true );
+            }
+
+            // Move the ship
+            const float timeScale = HighResTimer.getTimeScale();
+            mShipSprite.incPos( mEasingX.getValue() * timeScale, mEasingY.getValue() * timeScale );
+
+            // Keep the ship on the screen, in X. Tighter while the boss screen is
+            // locked, so the fight keeps the ship in view
+            {
+                const float shipScreenX = mShipSprite.getPos().x + runCamera.getPos().x;
+                const float shipLimitX = halfSize.w - (mBossScreenLock ? float(NGameDefs::BOSS00_SCREEN_LOCK_EDGE) : PLAYER_SCREEN_EDGE);
+
+                if( shipScreenX > shipLimitX )
+                    mShipSprite.incPos( shipLimitX - shipScreenX );
+                else if( shipScreenX < -shipLimitX )
+                    mShipSprite.incPos( -shipLimitX - shipScreenX );
+            }
+
+            // Loop the player strategy and the run camera
+            if( mShipSprite.getPos().x < -NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
+            {
+                for( uint i = 0; i < mPlayerStrategy.getActiveCount(); ++i )
+                    mPlayerStrategy.getActiveNode( i ).getObject().incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+
+                runCamera.incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+            }
+            else if( mShipSprite.getPos().x > NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
+            {
+                for( uint i = 0; i < mPlayerStrategy.getActiveCount(); ++i )
+                    mPlayerStrategy.getActiveNode( i ).getObject().incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
+
+                runCamera.incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
+            }
+
+            // The fire tail cycles while the ship thrusts (until the JS script
+            // is ported)
+            if( !mFireTailPaused )
+            {
+                mFireTailTime -= elapsed;
+                if( mFireTailTime < 0 )
+                {
+                    mFireTailTime = 1000.0 / 24;
+                    mFireTailFrame = (mFireTailFrame + 1) % int(mFireTailSprite.getFrameCount());
+                    mFireTailSprite.setFrame( uint(mFireTailFrame) );
+                }
+            }
+
+            // Update the strategies
+            StrategyMgr.update();
+            mUpperHudStrategy.update();
+            mLowerHudStrategy.update();
+            mEnemyStrategy.update();
+            mEnemyShotStrategy.update();
+            mPlayerStrategy.update();
         }
-
-        // Boss battle: lock the screen while the boss is in view (only the
-        // player ship moves)
-        if( handleBossScreenLock() )
-            easingVal = 0;
-
-        // Move the cameras with the ship
-        CCamera @runCamera = CameraMgr.get( "runCamera" );
-        CCamera @buildingsCamera = CameraMgr.get( "buildingsCamera" );
-        CCamera @buildingsbackCamera = CameraMgr.get( "buildingsbackCamera" );
-        CCamera @buildingsfrontCamera = CameraMgr.get( "buildingsfrontCamera" );
-        CCamera @forgroundCamera = CameraMgr.get( "forgroundCamera" );
-        CCamera @wrapAroundCamera = CameraMgr.get( "wrapAroundCamera" );
-
-        runCamera.incPos( easingVal );
-        forgroundCamera.incPos( easingVal );
-        buildingsCamera.incPos( easingVal );
-        buildingsbackCamera.incPos( easingVal * 0.25 );
-        buildingsfrontCamera.incPos( easingVal * 0.5 );
-
-        // Loop the static backgrounds
-        wrapCameraIfPast( buildingsbackCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
-        wrapCameraIfPast( buildingsfrontCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
-        wrapCameraIfPast( forgroundCamera, NGameDefs::LOOPING_BKG_WRAP_DIST );
-
-        // Reset the buildings camera once the wrap-around camera fills the gap
-        if( buildingsCamera.getPos().x < -6200 )
-            buildingsCamera.incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
-        else if( buildingsCamera.getPos().x > 6300 )
-            buildingsCamera.incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
-
-        // Near the wrap point, put the wrap-around camera on the other side's view
-        if( buildingsCamera.getPos().x < -4500 )
-            wrapAroundCamera.setPos( -(buildingsCamera.getPos().x + (NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2)) );
-        else if( buildingsCamera.getPos().x > 4500 )
-            wrapAroundCamera.setPos( -(buildingsCamera.getPos().x - (NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2)) );
-
-        // Stop the up/down movement at the screen's edges. The rendered
-        // (transformed) position is used, as the JavaScript game does.
-        const CSize halfSize = Settings.getDeviceSizeHalf();
-        const CPoint shipPos = mShipSprite.getTransPos();
-        if( ((mMoveDirY == MOVE_UP) && (shipPos.y > (halfSize.h * 0.73))) ||
-            ((mMoveDirY == MOVE_DOWN) && (shipPos.y < -(halfSize.h * 0.92))) )
-        {
-            mMoveDirY = MOVE_NULL;
-            mEasingY.init( 0, 0, 0, NEasing::linear, 0, 0, true );
-        }
-
-        // Move the ship
-        const float timeScale = HighResTimer.getTimeScale();
-        mShipSprite.incPos( mEasingX.getValue() * timeScale, mEasingY.getValue() * timeScale );
-
-        // Keep the ship on the screen, in X. Tighter while the boss screen is
-        // locked, so the fight keeps the ship in view
-        {
-            const float shipScreenX = mShipSprite.getPos().x + runCamera.getPos().x;
-            const float shipLimitX = halfSize.w - (mBossScreenLock ? float(NGameDefs::BOSS00_SCREEN_LOCK_EDGE) : PLAYER_SCREEN_EDGE);
-
-            if( shipScreenX > shipLimitX )
-                mShipSprite.incPos( shipLimitX - shipScreenX );
-            else if( shipScreenX < -shipLimitX )
-                mShipSprite.incPos( -shipLimitX - shipScreenX );
-        }
-
-        // Loop the player strategy and the run camera
-        if( mShipSprite.getPos().x < -NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
-        {
-            for( uint i = 0; i < mPlayerStrategy.getActiveCount(); ++i )
-                mPlayerStrategy.getActiveNode( i ).getObject().incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
-
-            runCamera.incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
-        }
-        else if( mShipSprite.getPos().x > NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
-        {
-            for( uint i = 0; i < mPlayerStrategy.getActiveCount(); ++i )
-                mPlayerStrategy.getActiveNode( i ).getObject().incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
-
-            runCamera.incPos( -(NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2) );
-        }
-
-        // The radar strip follows the run camera, at RADAR_SCALE
-        handleRadarMovement( easingVal );
-
-        return easingVal;
     }
 
     //

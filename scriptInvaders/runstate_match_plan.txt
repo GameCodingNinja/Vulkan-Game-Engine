@@ -2,11 +2,11 @@ Plan summary: bring scriptInvaders/data/scripts/runstate.as in line with
 the JavaScript reference javajcript-webgl-game-engine/invaders/source/state/
 runstate.js.
 
-Status: Phases 1 and 2 are committed. Phase 3 is implemented and awaiting
-review/commit. All seven open questions are resolved; Phases 4-14 remain (14
-phases total). Phase 3 uses the engine script timer (scripttimer/CTimer) and
-removes all manual timer bookkeeping; the old timer-only phases (health
-spawn interval, level-up wreck reset, pause timer semantics) are folded
+Status: Phases 1-3 are committed. Phase 4 is implemented and awaiting
+review/commit. All seven open questions are resolved; Phases 5-14 remain (14
+phases total). Phase 3 used the engine script timer (scripttimer/CTimer) and
+removed all manual timer bookkeeping; the old timer-only phases (health
+spawn interval, level-up wreck reset, pause timer semantics) were folded
 into it.
 
 First, the two functions mentioned as missing ARE in the current
@@ -96,8 +96,9 @@ play/debug verification, and Howard's review/commit:
    timing: extend CTimer to JS Timer semantics, replace all manual runstate
    timers, add pauseGameTimers/resumeGameTimers and wall-clock slow-heal/ram
    handling, and remove CGameTimer plus manual fields/flags/accumulators.
-   (implemented, awaiting review/commit)
+   (committed)
 4. Update loop order and handleEnemySpawn/handleMusicChange alignment.
+   (implemented, awaiting review/commit)
 5. Boost/shield bar state machine.
 6. Pest kill/timer event semantics (event/score/double-reset logic; timers
    use the Timer objects from Phase 3).

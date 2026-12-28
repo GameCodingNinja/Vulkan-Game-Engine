@@ -85,26 +85,25 @@ same repository. Data and script groups for the level are named `(run)`.
     player ship, the HUD, the radar cameras, and the collision signal, and
     spawns `Run_RegisterAndLoadAI` (the `(run)` group registers the AI
     scripts and loads the enemy trees on the main thread). Each frame it
-    updates the menus, and while no menu is active it calls
-    `handleEnemySpawn()` before the player and cameras move, as the
-    JavaScript game's `handleEnemySpawn()` does: the swarm-gone Pest timer
-    reset and Pest spawn timer, then one of wreck00, mini-boss, or health
-    character. Health character and pest01 swarm creation call the `(run)`
-    helpers synchronously through `ScriptMgr.callBool`/`ScriptMgr.call`, so
-    they start in the same frame. It also
-    updates the strategies (the manager's, then the player, enemy, enemy
-    shot, and HUD ones), the player's easing, cameras, boost, shield, and
-    fire tail, the clouds, the train, the boss screen lock, and the ram and
-    boss ram timers. It uses `CTimer` (the library script timer matching JS
-    `Timer`) for the music, wreck spawn/max, mini-boss, train, health, pest,
-    slow-heal, and shared mini-boss/boss collision timers; menus pause the
-    seven JS-paused timers through `pauseGameTimers()`/`resumeGameTimers()`,
-    while slow-heal and collision/ram timing stay wall-clock; per-enemy ram
-    times use `HighResTimer.getTime()`. It transforms strategies then menus,
-    and draws the world, the
-    wrap-around passes (enemies included in a wider band), the player, the
-    radar strip (design-space top of the screen), the upper HUD, then the
-    menus. It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`, opens
+    updates the menus, and while no menu is active it runs the JS update
+    order: easings and camera brake, `handleBossScreenLock()`,
+    `handleEnemySpawn()`, Rapid Fire, train, clouds, radar, music,
+    slow-heal, boost/shield bars, camera/ship moves and wraps, then the
+    strategy updates (manager, upper/lower HUD, enemy, enemy shot, player).
+    `handleEnemySpawn()` does the swarm-gone Pest timer reset and Pest spawn
+    timer, then one of wreck00, mini-boss, or health character. Health
+    character and pest01 swarm creation call the `(run)` helpers
+    synchronously through `ScriptMgr.callBool`/`ScriptMgr.call`, so they
+    start in the same frame. It uses `CTimer` (the library script timer
+    matching JS `Timer`) for the music, wreck spawn/max, mini-boss, train,
+    health, pest, slow-heal, and shared mini-boss/boss collision timers;
+    menus pause the seven JS-paused timers through
+    `pauseGameTimers()`/`resumeGameTimers()`, while slow-heal and
+    collision/ram timing stay wall-clock; per-enemy ram times use
+    `HighResTimer.getTime()`. It transforms strategies then menus, and draws
+    the world, the wrap-around passes (enemies included in a wider band),
+    the player, the radar strip (design-space top of the screen), the upper
+    HUD, then the menus. It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`, opens
     the game over menu when the player dies or the last building falls,
     and restarts from it through `runRestartFade`: fade out, the `(run)`
     AI cleanup through `scriptCleanupCallback`, the five level strategies

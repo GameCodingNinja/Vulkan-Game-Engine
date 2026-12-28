@@ -3,10 +3,10 @@
 ## Status
 Plan reviewed; all seven open questions resolved (including keeping the
 port's current no-`gameReady` implementation and updating JS in Phase 14,
-dropping rewarded-ad blocking via the ad/menu flow). Phases 1 and 2 are
-committed; Phase 3 is implemented and awaiting review/commit; Phases 4-14
-remain. Phase 3 consolidates timer handling on the engine script timer; old
-timer-only phases (health interval, level-up wreck reset, pause timing) are
+dropping rewarded-ad blocking via the ad/menu flow). Phases 1-3 are
+committed; Phase 4 is implemented and awaiting review/commit; Phases 5-14
+remain. Phase 3 consolidated timer handling on the engine script timer; old
+timer-only phases (health interval, level-up wreck reset, pause timing) were
 folded into it.
 
 ## Standalone context (read first)
