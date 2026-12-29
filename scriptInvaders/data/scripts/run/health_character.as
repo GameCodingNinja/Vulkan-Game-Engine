@@ -71,7 +71,7 @@ bool IsBuildingFree( CNode @building )
 bool Run_TrySpawnHealthCharacter()
 {
     if( gAIData.buildingsStrategy is null )
-        InitAIData();
+        initAIData();
 
     // Count the free buildings
     int freeCount = 0;
@@ -82,7 +82,7 @@ bool Run_TrySpawnHealthCharacter()
     if( freeCount > 0 )
     {
         // Pick one of them
-        int index = RandomInt( 0, freeCount - 1 );
+        int index = randomInt( 0, freeCount - 1 );
         uint targetIndex = 0;
 
         for( uint i = 0; i < gAIData.buildings.length(); ++i )

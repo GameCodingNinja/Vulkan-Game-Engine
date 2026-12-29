@@ -16,8 +16,8 @@ class CPest01Node
     AI_Pest01_Group @group;
 
     // This frame's wanted acceleration
-    float wantX = 0;
-    float wantY = 0;
+    float _wantX = 0;
+    float _wantY = 0;
 
     void setup( AINodeData @inNodeData, AIHead @inHead, CSprite @inSprite )
     {
@@ -28,12 +28,12 @@ class CPest01Node
         @group = cast<AI_Pest01_Group>( head.getGroup() );
     }
 
-    float ShipDeltaX()
+    float shipDeltaX()
     {
         return WrapDelta( gAIData.playerShipSprite.getPos().x - sprite.getPos().x, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
     }
 
-    bool InView()
+    bool inView()
     {
         return gAIData.camera.inViewWrapped( sprite.getTransPos(), sprite.getNode().getRadius(), NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
     }
@@ -41,10 +41,10 @@ class CPest01Node
     //
     //  DESC: Turn the nose toward the way it's flying (it may fly upside down)
     //
-    void Face()
+    void face()
     {
         if( ((data.vx * data.vx) + (data.vy * data.vy)) > 400 )
-            FaceToward( atan2( data.vy, data.vx ) );
+            faceToward( atan2( data.vy, data.vx ) );
         else
             sprite.setRot( 0, 0, data.faceAngle, false );
     }
@@ -52,7 +52,7 @@ class CPest01Node
     //
     //  DESC: Turn the nose toward an angle, limited by the pest turn rate
     //
-    void FaceToward( float angle )
+    void faceToward( float angle )
     {
         float turn = angle - data.faceAngle;
         if( turn > MATH_PI )
@@ -74,16 +74,16 @@ class CPest01Node
     //
     //  DESC: Move by its velocity and wrap at the map boundary
     //
-    void MoveByVelocity()
+    void moveByVelocity()
     {
         sprite.incPos( data.vx * HighResTimer.getElapsedTime() / 1000, data.vy * HighResTimer.getElapsedTime() / 1000 );
-        WrapX();
+        wrapX();
     }
 
     //
     //  DESC: Pull back into the cruise band when out of it
     //
-    void TurnIntoBand()
+    void turnIntoBand()
     {
         const float elapsed = HighResTimer.getElapsedTime() / 1000;
 
@@ -95,7 +95,7 @@ class CPest01Node
                 (MaxF( 0, -data.vy ) * NGameDefs::PEST01_BAND_DAMP)) * elapsed;
     }
 
-    void WrapX()
+    void wrapX()
     {
         if( sprite.getPos().x < -NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
             sprite.incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
@@ -106,7 +106,7 @@ class CPest01Node
     //
     //  DESC: Push away from the other members inside a distance
     //
-    void Separate( float dist, float speed )
+    void separate( float dist, float speed )
     {
         for( uint i = 0; i < group.members.length(); ++i )
         {
@@ -125,8 +125,8 @@ class CPest01Node
             if( (d < dist) && (d > 0.5) )
             {
                 const float push = (1 - (d / dist)) * speed / d;
-                wantX += ox * push;
-                wantY += oy * push;
+                _wantX += ox * push;
+                _wantY += oy * push;
             }
         }
     }
@@ -134,27 +134,27 @@ class CPest01Node
     //
     //  DESC: Push away from the player ship inside a distance
     //
-    void AvoidShip( float dist, float amount )
+    void avoidShip( float dist, float amount )
     {
-        const float ox = -ShipDeltaX();
+        const float ox = -shipDeltaX();
         const float oy = sprite.getPos().y - gAIData.playerShipSprite.getPos().y;
         const float d = sqrt( (ox * ox) + (oy * oy) );
 
         if( (d < dist) && (d > 0.5) )
         {
             const float push = (1 - (d / dist)) * amount / d;
-            wantX += ox * push;
-            wantY += oy * push;
+            _wantX += ox * push;
+            _wantY += oy * push;
         }
     }
 
     //
     //  DESC: Change the velocity toward the wanted one, limited by an acceleration
     //
-    void SteerVelocity( float accel )
+    void steerVelocity( float accel )
     {
-        float dvx = wantX - data.vx;
-        float dvy = wantY - data.vy;
+        float dvx = _wantX - data.vx;
+        float dvy = _wantY - data.vy;
         const float dv = sqrt( (dvx * dvx) + (dvy * dvy) );
         const float maxDv = accel * HighResTimer.getElapsedTime() / 1000;
 
@@ -171,37 +171,37 @@ class CPest01Node
     //
     //  DESC: Set the wanted velocity toward a point, slowing down near it
     //
-    void ArriveAt( float dx, float dy, float speed, float arriveRate )
+    void arriveAt( float dx, float dy, float speed, float arriveRate )
     {
         const float dist = sqrt( (dx * dx) + (dy * dy) );
-        wantX = 0;
-        wantY = 0;
+        _wantX = 0;
+        _wantY = 0;
 
         if( dist > 1 )
         {
             const float wantedSpeed = MinF( speed, dist * arriveRate );
-            wantX = dx / dist * wantedSpeed;
-            wantY = dy / dist * wantedSpeed;
+            _wantX = dx / dist * wantedSpeed;
+            _wantY = dy / dist * wantedSpeed;
         }
     }
 
     //
     //  DESC: Shoot at the player every so often while in view
     //
-    void Shoot()
+    void shoot()
     {
         data.fireTime -= HighResTimer.getElapsedTime();
         if( data.fireTime > 0 )
             return;
 
-        if( !gAIData.playerShipSprite.isCollisionEnabled() || !InView() )
+        if( !gAIData.playerShipSprite.isCollisionEnabled() || !inView() )
         {
             // Not in view: shoot soon after it comes into view (staggered)
-            data.fireTime = RandomInt( 200, 800 );
+            data.fireTime = randomInt( 200, 800 );
             return;
         }
 
-        const float angle = atan2( gAIData.playerShipSprite.getPos().y - sprite.getPos().y, ShipDeltaX() );
+        const float angle = atan2( gAIData.playerShipSprite.getPos().y - sprite.getPos().y, shipDeltaX() );
 
         CNode @shotNode = gAIData.enemyShotStrategy.create( "pest01_shot" );
         if( shotNode !is null )
@@ -209,13 +209,13 @@ class CPest01Node
 
         SoundMgr.play( "(run)", "pest01_shot" );
 
-        data.fireTime = RandomInt( int(NGameDefs::PEST01_FIRE_INTERVAL_MIN), int(NGameDefs::PEST01_FIRE_INTERVAL_MAX) );
+        data.fireTime = randomInt( int(NGameDefs::PEST01_FIRE_INTERVAL_MIN), int(NGameDefs::PEST01_FIRE_INTERVAL_MAX) );
     }
 
     //
     //  DESC: Fly with the flock (boids) around the swarm center
     //
-    void Flock()
+    void flock()
     {
         const float wrapSpan = NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2;
 
@@ -240,43 +240,43 @@ class CPest01Node
             avy += other.vy;
         }
 
-        wantX = 0;
-        wantY = 0;
+        _wantX = 0;
+        _wantY = 0;
 
         if( n > 0 )
         {
-            wantX += (cx / n) * NGameDefs::PEST01_FLOCK_COHESION;
-            wantY += (cy / n) * NGameDefs::PEST01_FLOCK_COHESION;
-            wantX += ((avx / n) - data.vx) * NGameDefs::PEST01_FLOCK_ALIGNMENT;
-            wantY += ((avy / n) - data.vy) * NGameDefs::PEST01_FLOCK_ALIGNMENT;
+            _wantX += (cx / n) * NGameDefs::PEST01_FLOCK_COHESION;
+            _wantY += (cy / n) * NGameDefs::PEST01_FLOCK_COHESION;
+            _wantX += ((avx / n) - data.vx) * NGameDefs::PEST01_FLOCK_ALIGNMENT;
+            _wantY += ((avy / n) - data.vy) * NGameDefs::PEST01_FLOCK_ALIGNMENT;
         }
 
         // Follow the swarm center
-        wantX += (WrapDelta( group.x - sprite.getPos().x, wrapSpan ) * NGameDefs::PEST01_FLOCK_LEADER) +
+        _wantX += (WrapDelta( group.x - sprite.getPos().x, wrapSpan ) * NGameDefs::PEST01_FLOCK_LEADER) +
             ((group.vx - data.vx) * NGameDefs::PEST01_FLOCK_LEADER_ALIGN);
-        wantY += ((group.y - sprite.getPos().y) * NGameDefs::PEST01_FLOCK_LEADER) +
+        _wantY += ((group.y - sprite.getPos().y) * NGameDefs::PEST01_FLOCK_LEADER) +
             ((group.vy - data.vy) * NGameDefs::PEST01_FLOCK_LEADER_ALIGN);
 
-        Separate( NGameDefs::PEST01_FLOCK_SEPARATION_DIST, NGameDefs::PEST01_FLOCK_SEPARATION );
+        separate( NGameDefs::PEST01_FLOCK_SEPARATION_DIST, NGameDefs::PEST01_FLOCK_SEPARATION );
 
         // Part around the player ship
-        AvoidShip( NGameDefs::PEST01_FLOCK_SHIP_CLEAR_DIST, NGameDefs::PEST01_FLOCK_SHIP_CLEAR );
+        avoidShip( NGameDefs::PEST01_FLOCK_SHIP_CLEAR_DIST, NGameDefs::PEST01_FLOCK_SHIP_CLEAR );
 
         // Wiggle
         data.wiggleAngle += data.wiggleRate * HighResTimer.getElapsedTime();
-        wantX += cos( data.wiggleAngle ) * NGameDefs::PEST01_FLOCK_WIGGLE;
-        wantY += sin( data.wiggleAngle ) * NGameDefs::PEST01_FLOCK_WIGGLE;
+        _wantX += cos( data.wiggleAngle ) * NGameDefs::PEST01_FLOCK_WIGGLE;
+        _wantY += sin( data.wiggleAngle ) * NGameDefs::PEST01_FLOCK_WIGGLE;
 
         // Limit the acceleration, apply it, and keep the speed in range
-        const float accel = sqrt( (wantX * wantX) + (wantY * wantY) );
+        const float accel = sqrt( (_wantX * _wantX) + (_wantY * _wantY) );
         if( accel > NGameDefs::PEST01_FLOCK_ACCEL )
         {
-            wantX *= NGameDefs::PEST01_FLOCK_ACCEL / accel;
-            wantY *= NGameDefs::PEST01_FLOCK_ACCEL / accel;
+            _wantX *= NGameDefs::PEST01_FLOCK_ACCEL / accel;
+            _wantY *= NGameDefs::PEST01_FLOCK_ACCEL / accel;
         }
 
-        data.vx += wantX * HighResTimer.getElapsedTime() / 1000;
-        data.vy += wantY * HighResTimer.getElapsedTime() / 1000;
+        data.vx += _wantX * HighResTimer.getElapsedTime() / 1000;
+        data.vy += _wantY * HighResTimer.getElapsedTime() / 1000;
 
         float speed = sqrt( (data.vx * data.vx) + (data.vy * data.vy) );
         const float maxSpeed = (group.speed > NGameDefs::PEST01_WANDER_SPEED) ? NGameDefs::PEST01_FAST_FLOCK_MAX_SPEED : NGameDefs::PEST01_FLOCK_MAX_SPEED;
@@ -294,10 +294,10 @@ class CPest01Node
 
         // Once the swarm has descended, turn back into the cruise band
         if( !group.descending )
-            TurnIntoBand();
+            turnIntoBand();
 
         sprite.incPos( data.vx * HighResTimer.getElapsedTime() / 1000, data.vy * HighResTimer.getElapsedTime() / 1000 );
-        WrapX();
+        wrapX();
     }
 }
 
@@ -344,8 +344,8 @@ class AI_Pest01_Flock
 
     int evaluate()
     {
-        mNode.Flock();
-        mNode.Face();
+        mNode.flock();
+        mNode.face();
 
         mState = EAIS_ACTIVE;
         return mState;
@@ -377,7 +377,7 @@ class AI_Pest01_Scatter
             data.regrouped = false;
 
             // The first shot, staggered
-            data.fireTime = RandomInt( int(NGameDefs::PEST01_FIRST_SHOT_MIN), int(NGameDefs::PEST01_FIRST_SHOT_MAX) );
+            data.fireTime = randomInt( int(NGameDefs::PEST01_FIRST_SHOT_MIN), int(NGameDefs::PEST01_FIRST_SHOT_MAX) );
 
             // The docile time ran out: no scatter, it stays with the flock
             if( group.skipScatter )
@@ -401,9 +401,9 @@ class AI_Pest01_Scatter
 
         if( mState == EAIS_ACTIVE )
         {
-            mNode.TurnIntoBand();
-            mNode.MoveByVelocity();
-            mNode.Face();
+            mNode.turnIntoBand();
+            mNode.moveByVelocity();
+            mNode.face();
         }
 
         return mState;
@@ -457,13 +457,13 @@ class AI_Pest01_Regroup
                 return mState;
             }
 
-            mNode.ArriveAt( ddx, ddy, NGameDefs::PEST01_REGROUP_SPEED, NGameDefs::PEST01_ARRIVE_RATE );
-            mNode.Separate( NGameDefs::PEST01_SEPARATION_DIST, NGameDefs::PEST01_SEPARATION_SPEED );
-            mNode.AvoidShip( NGameDefs::PEST01_SHIP_CLEAR_DIST, NGameDefs::PEST01_SHIP_CLEAR_SPEED );
-            mNode.SteerVelocity( NGameDefs::PEST01_REGROUP_ACCEL );
-            mNode.TurnIntoBand();
-            mNode.MoveByVelocity();
-            mNode.Face();
+            mNode.arriveAt( ddx, ddy, NGameDefs::PEST01_REGROUP_SPEED, NGameDefs::PEST01_ARRIVE_RATE );
+            mNode.separate( NGameDefs::PEST01_SEPARATION_DIST, NGameDefs::PEST01_SEPARATION_SPEED );
+            mNode.avoidShip( NGameDefs::PEST01_SHIP_CLEAR_DIST, NGameDefs::PEST01_SHIP_CLEAR_SPEED );
+            mNode.steerVelocity( NGameDefs::PEST01_REGROUP_ACCEL );
+            mNode.turnIntoBand();
+            mNode.moveByVelocity();
+            mNode.face();
         }
 
         return mState;
@@ -485,7 +485,7 @@ class AI_Pest01_Shoot
 
     int evaluate()
     {
-        mNode.Shoot();
+        mNode.shoot();
 
         mState = EAIS_ACTIVE;
         return mState;

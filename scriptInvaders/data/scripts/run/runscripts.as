@@ -226,7 +226,7 @@ void Building_Die( CSprite &sprite )
 {
     // Out of the AI's list at once, so no enemy or health character picks
     // it while it falls (the JavaScript game's destroyed flag)
-    RemoveBuildingData( sprite.getNode() );
+    removeBuildingData( sprite.getNode() );
     ++gBuildingsFallingCount;
 
     float rotDir = (RandomArbitrary( 0, 2 ) < 1 ) ? -0.005 : 0.005;

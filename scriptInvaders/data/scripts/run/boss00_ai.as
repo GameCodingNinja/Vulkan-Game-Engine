@@ -122,7 +122,7 @@ class CBoss00Node
     CBossData @data;
 
     // Building selection scratch
-    array<CNode @> candAry;
+    array<CNode @> _candAry;
     int freeCount = 0;
     bool onlyNearTargets = false;
 
@@ -137,7 +137,7 @@ class CBoss00Node
     //
     //  DESC: Show/hide the boss health and hit bars (only while it can take damage)
     //
-    void SetBarsVisible( bool visible )
+    void setBarsVisible( bool visible )
     {
         if( data.healthBarCtrl !is null )
             data.healthBarCtrl.setVisible( visible );
@@ -149,7 +149,7 @@ class CBoss00Node
     //
     //  DESC: Fire a missile at the player about once a second while in view
     //
-    void ShootPlayer()
+    void shootPlayer()
     {
         if( gAIData.playerShipSprite.isCollisionEnabled() )
         {
@@ -174,7 +174,7 @@ class CBoss00Node
     //
     //  DESC: Restore the target building to its resting position
     //
-    void RestoreBuilding()
+    void restoreBuilding()
     {
         if( data.targetBuilding !is null )
             data.targetBuilding.getObject().setPos( data.buildingBaseX, data.buildingBaseY );
@@ -183,7 +183,7 @@ class CBoss00Node
     //
     //  DESC: Wrap-aware distance between two world X positions
     //
-    float WrapDistX( float x1, float x2 )
+    float wrapDistX( float x1, float x2 )
     {
         return abs( WrapDelta( x1 - x2, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 ) );
     }
@@ -191,7 +191,7 @@ class CBoss00Node
     //
     //  DESC: Wrap-aware shortest delta from the boss to a world X
     //
-    float WrapDeltaX( float targetX )
+    float wrapDeltaX( float targetX )
     {
         return WrapDelta( targetX - sprite.getPos().x, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
     }
@@ -199,55 +199,55 @@ class CBoss00Node
     //
     //  DESC: Gather the buildings the boss can target. Returns the count.
     //
-    int GatherTargets()
+    int gatherTargets()
     {
-        candAry.resize( 0 );
+        _candAry.resize( 0 );
 
         for( uint i = 0; i < gAIData.buildings.length(); ++i )
         {
             CNode @building = gAIData.buildings[i];
 
             if( !IsBuildingTargeted( building ) )
-                candAry.insertLast( building );
+                _candAry.insertLast( building );
         }
 
-        return int(candAry.length());
+        return int(_candAry.length());
     }
 
     //
     //  DESC: Select the building for the first descent: far from the player
     //
-    CNode @SelectDescendBuilding()
+    CNode @selectDescendBuilding()
     {
-        if( GatherTargets() == 0 )
+        if( gatherTargets() == 0 )
             return null;
 
         const float playerX = gAIData.playerShipSprite.getPos().x;
 
         float maxDist = 0;
-        for( uint i = 0; i < candAry.length(); ++i )
-            maxDist = MaxF( maxDist, WrapDistX( candAry[i].getObject().getPos().x, playerX ) );
+        for( uint i = 0; i < _candAry.length(); ++i )
+            maxDist = MaxF( maxDist, wrapDistX( _candAry[i].getObject().getPos().x, playerX ) );
 
         // Collect the far half by compacting in place
         int farCount = 0;
-        for( uint i = 0; i < candAry.length(); ++i )
+        for( uint i = 0; i < _candAry.length(); ++i )
         {
-            if( WrapDistX( candAry[i].getObject().getPos().x, playerX ) >= maxDist * 0.5 )
+            if( wrapDistX( _candAry[i].getObject().getPos().x, playerX ) >= maxDist * 0.5 )
             {
-                @candAry[farCount] = candAry[i];
+                @_candAry[farCount] = _candAry[i];
                 ++farCount;
             }
         }
 
-        return candAry[ RandomInt( 0, farCount - 1 ) ];
+        return _candAry[ randomInt( 0, farCount - 1 ) ];
     }
 
     //
     //  DESC: Select the next building to move to, a good distance from the boss
     //
-    CNode @SelectNextBuilding()
+    CNode @selectNextBuilding()
     {
-        freeCount = GatherTargets();
+        freeCount = gatherTargets();
         onlyNearTargets = false;
 
         if( freeCount == 0 )
@@ -255,11 +255,11 @@ class CBoss00Node
 
         // Keep only buildings a good distance from the boss
         int farCount = 0;
-        for( uint i = 0; i < candAry.length(); ++i )
+        for( uint i = 0; i < _candAry.length(); ++i )
         {
-            if( WrapDistX( candAry[i].getObject().getPos().x, sprite.getPos().x ) >= NGameDefs::BOSS00_MIN_TARGET_DIST )
+            if( wrapDistX( _candAry[i].getObject().getPos().x, sprite.getPos().x ) >= NGameDefs::BOSS00_MIN_TARGET_DIST )
             {
-                @candAry[farCount] = candAry[i];
+                @_candAry[farCount] = _candAry[i];
                 ++farCount;
             }
         }
@@ -267,15 +267,15 @@ class CBoss00Node
         // Only nearby buildings left - pick from all of them
         onlyNearTargets = (farCount == 0);
         if( onlyNearTargets )
-            farCount = int(candAry.length());
+            farCount = int(_candAry.length());
 
-        return candAry[ RandomInt( 0, farCount - 1 ) ];
+        return _candAry[ randomInt( 0, farCount - 1 ) ];
     }
 
     //
     //  DESC: Pick an empty spot on the map, far from fromX and clear of buildings
     //
-    float PickSpotX( float fromX )
+    float pickSpotX( float fromX )
     {
         float spotX = 0;
         bool hasFarX = false;
@@ -286,12 +286,12 @@ class CBoss00Node
             const float x = RandomArbitrary( -NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST );
             spotX = x;
 
-            if( WrapDistX( x, fromX ) >= NGameDefs::BOSS00_MIN_TARGET_DIST )
+            if( wrapDistX( x, fromX ) >= NGameDefs::BOSS00_MIN_TARGET_DIST )
             {
                 farX = x;
                 hasFarX = true;
 
-                if( IsSpotClear( x ) )
+                if( isSpotClear( x ) )
                     return x;
             }
         }
@@ -302,11 +302,11 @@ class CBoss00Node
     //
     //  DESC: Is no standing building within BOSS00_SPOT_CLEAR_DIST of this X?
     //
-    bool IsSpotClear( float x )
+    bool isSpotClear( float x )
     {
         for( uint i = 0; i < gAIData.buildings.length(); ++i )
         {
-            if( WrapDistX( gAIData.buildings[i].getObject().getPos().x, x ) < NGameDefs::BOSS00_SPOT_CLEAR_DIST )
+            if( wrapDistX( gAIData.buildings[i].getObject().getPos().x, x ) < NGameDefs::BOSS00_SPOT_CLEAR_DIST )
                 return false;
         }
 
@@ -362,14 +362,14 @@ class AI_Boss00_Descend
 
         // Not hittable while descending - hide the bars
         sprite.setCollisionEnable( false );
-        mNode.SetBarsVisible( false );
+        mNode.setBarsVisible( false );
 
         // Select a far building and descend onto it, or onto an empty spot
-        @data.targetBuilding = mNode.SelectDescendBuilding();
+        @data.targetBuilding = mNode.selectDescendBuilding();
         if( data.targetBuilding !is null )
             sprite.setPos( data.targetBuilding.getObject().getPos().x, sprite.getPos().y );
         else
-            sprite.setPos( mNode.PickSpotX( gAIData.playerShipSprite.getPos().x ), sprite.getPos().y );
+            sprite.setPos( mNode.pickSpotX( gAIData.playerShipSprite.getPos().x ), sprite.getPos().y );
 
         // Ease down to the attack height over the building
         const float time = abs( sprite.getPos().y - NGameDefs::BOSS00_RESTING_Y ) / NGameDefs::BOSS00_DESCEND_PIXELS_PER_SEC;
@@ -403,7 +403,7 @@ class AI_Boss00_Descend
                 if( mNode.data.targetBuilding !is null )
                 {
                     SetBossVulnerable( mNode.data, true );
-                    mNode.SetBarsVisible( true );
+                    mNode.setBarsVisible( true );
                 }
 
                 mState = EAIS_SUCCESS;
@@ -445,7 +445,7 @@ class AI_Boss00_PickAndMoveToBuilding
         {
             if( !mSelected )
             {
-                @data.targetBuilding = mNode.SelectNextBuilding();
+                @data.targetBuilding = mNode.selectNextBuilding();
 
                 float destX;
                 if( (data.targetBuilding is null) ||
@@ -454,7 +454,7 @@ class AI_Boss00_PickAndMoveToBuilding
                 {
                     @data.targetBuilding = null;
                     mNode.onlyNearTargets = false;
-                    destX = mNode.PickSpotX( sprite.getPos().x );
+                    destX = mNode.pickSpotX( sprite.getPos().x );
                 }
                 else
                 {
@@ -464,10 +464,10 @@ class AI_Boss00_PickAndMoveToBuilding
                 // Traveling - not vulnerable, hide the bars
                 SetBossVulnerable( data, false );
                 data.interrupted = false;
-                mNode.SetBarsVisible( false );
+                mNode.setBarsVisible( false );
 
                 // Fast move to the target (wrap-aware shortest path)
-                float moveX = mNode.WrapDeltaX( destX );
+                float moveX = mNode.wrapDeltaX( destX );
 
                 // Only nearby buildings left - always go the long way around
                 if( mNode.onlyNearTargets )
@@ -479,7 +479,7 @@ class AI_Boss00_PickAndMoveToBuilding
                     (RandomArbitrary( 0, 1 ) < NGameDefs::BOSS00_CHARGE_CHANCE) &&
                     gAIData.camera.inViewWrapped( sprite.getTransPos(), sprite.getNode().getRadius(), NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 ) )
                 {
-                    const int playerDir = (mNode.WrapDeltaX( gAIData.playerShipSprite.getPos().x ) < 0) ? -1 : 1;
+                    const int playerDir = (mNode.wrapDeltaX( gAIData.playerShipSprite.getPos().x ) < 0) ? -1 : 1;
                     if( ((moveX < 0) ? -1 : 1) != playerDir )
                         moveX += playerDir * NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2;
                 }
@@ -511,7 +511,7 @@ class AI_Boss00_PickAndMoveToBuilding
                             data.hitBarCtrl.setProgressBarValue( NGameDefs::BOSS00_HIT_BAR_MAX );
 
                         SetBossVulnerable( data, true );
-                        mNode.SetBarsVisible( true );
+                        mNode.setBarsVisible( true );
                     }
 
                     mState = EAIS_SUCCESS;
@@ -652,8 +652,8 @@ class AI_Boss00_Destroy
 
             // Only jitter downward
             mNode.data.targetBuilding.getObject().setPos(
-                mNode.data.buildingBaseX + RandomInt( -amp, amp ),
-                mNode.data.buildingBaseY + RandomInt( -amp, 0 ) );
+                mNode.data.buildingBaseX + randomInt( -amp, amp ),
+                mNode.data.buildingBaseY + randomInt( -amp, 0 ) );
         }
     }
 
@@ -676,7 +676,7 @@ class AI_Boss00_Destroy
             if( mDestroyTime <= 0 )
             {
                 // Destroy the building (reuses the building death animation)
-                mNode.RestoreBuilding();
+                mNode.restoreBuilding();
 
                 if( data.targetBuilding !is null )
                     data.targetBuilding.getSprite().prepare( "die" );
@@ -711,7 +711,7 @@ class AI_Boss00_Shoot
 
     int evaluate()
     {
-        mNode.ShootPlayer();
+        mNode.shootPlayer();
 
         return mState;
     }
@@ -781,7 +781,7 @@ class AI_Boss00_SaveBuilding
 
     int evaluate()
     {
-        mNode.RestoreBuilding();
+        mNode.restoreBuilding();
 
         return EAIS_SUCCESS;
     }

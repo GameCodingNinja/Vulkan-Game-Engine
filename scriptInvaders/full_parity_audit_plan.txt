@@ -1,0 +1,282 @@
+Full parity audit summary: scriptInvaders/data/scripts vs
+javajcript-webgl-game-engine/invaders/source
+
+Status: Audit complete. All open questions OQ1-OQ8 are resolved. Phase 1
+(naming, constants, state-field alignment) is implemented in the working tree
+and awaiting Howard's review/commit (no commits made).
+
+The AngelScript port is already close in many gameplay areas:
+- runstate update order, boost/shield, camera brake, boss screen lock,
+  collision scoring/rules, rewards, clouds, radar, wrap rendering, fire-tail
+  script, and most enemy formulas match the current JS implementation.
+- All six .ai XML files match, all JS gamedefs numeric values are present,
+  sound IDs match, and the building order matches the health-offset table.
+
+Main remaining differences found (full details and line refs in
+full_parity_audit_plan.md):
+1. Game loop misses JS highResTimer.restart()/restartTimer after load and state
+   changes; AS also runs a frame of the new state in the same gameLoop instead
+   of returning immediately like JS.
+2. Startup/state fades differ: AS has an extra 250 ms black hold (kept per
+   OQ8), no fade start/complete event types like JS ScreenFade, and different
+   state event IDs/named events (ESE_THREAD_LOAD_COMPLETE vs
+   ESE_ASSET_LOAD_COMPLETE, etc.). Startup loading/sound/menu/progress flow
+   also differs due to engine threading; startup state renders menus too (JS
+   startup renders only strategies).
+3. Initial run never primes player_thrust (JS plays then pauses it in the
+   constructor); only restart primes it, so first-run thrust sound is missing.
+4. Run event handling differs: AS uses mPlayerDead instead of JS ship collision
+   enabled gating, skips shoot/shield releases while dead, and orders
+   movement/shoot/boost/shield processing differently.
+5. Health character lacks targetBuilding state, so other enemies are not
+   prevented from targeting its building; health pickup/shot destroys all
+   health/help nodes instead of the specific pair; explosion has an extra
+   health recenter branch.
+6. prepare()-queued AS die/building scripts run side effects one update later
+   than JS constructors/recycles (AI removal, building destroyed/removal,
+   swarm/alive flags, restore building, event dispatch); some helpers compensate
+   only part of this.
+7. Spin direction is reversed in Wreck00/Pest00/Pest01 death scripts (distY
+   sign opposite JS).
+8. Extra Hold(500) in MiniBoss00Ship_Die and Boss00Ship_Die keeps nodes/AIs
+   active 500 ms longer than JS.
+9. Wrong random helper (float degree) in several places where JS uses
+   randomInt: Building_Die rotation, MiniBoss00 burst interval, mine scatter/
+   interval, train direction; all should be audited.
+10. Wreck00 shot checks collision with hardcoded true/shield and 1280px width
+    instead of settings.deviceRes.w (Pest01 already uses device width); shot
+    hit scripts hide vs JS immediate recycle (engine pool adaptation).
+11. Building-destroyed detection uses RemoveBuildingData/gBuildingsFallingCount
+    and an event payload, while JS keeps destroyed/toBeDeleted flags and scans
+    all buildings; affected random/free-building behavior and event timing.
+12. Per-enemy state moved into AS data maps; several fields renamed/missing
+    (e.g., wreck targetBuilding/shakingBuilding/shoot_player_time/hitCount;
+    pest00 ramTime; pest01 and mini-boss data never removed; runstate hit/ram
+    maps grow until restart). Keep data records where AS needs them, but mirror
+    JS field names/ownership/cleanup.
+13. updateHudProgress truncates with int(value) and checks run thresholds in a
+    different order than JS. Health Y offsets use a fixed 14-entry order table
+    vs JS building-name derivation; kept per OQ7 because buildings are fixed.
+14. Restart/fade order differs: AS closes game-over menu before cleanup,
+    cleanup callback runs outside restartGame, camera reset/active-list/
+    pre-update sequence differs; menu pause/resume/pre-update use polling
+    instead of JS menu/fade events.
+15. AI scripts map JS classes to wrappers/data maps: many helper methods remain
+    PascalCase (PickPathShape/Hover/CountLocks/ShipDeltaX/FaceAngle/etc.) and
+    class/state fields differ from JS; logic mostly matches, but must be
+    aligned to JS naming/order. Wreck00/Pest00/Pest01/Boss/MiniBoss-specific
+    mismatches are listed in the Markdown audit.
+16. Menu scripts differ structurally (AS coroutines vs JS script classes):
+    missing Control_Fast_Face_Selected_Exe_Act, wrong fast-selected HSV
+    (1.5/1.3 vs JS 1.7), Menu_TransOut alpha/visibility behavior differs,
+    ConfirmBtn action types/names differ, KeyBindBtn accepts Enter (JS ignores
+    Enter and Escape), doesn't disable parent when all nonconfigurable, misses
+    label changed script/highlight, reset flow differs.
+17. Settings menu has port-only Resolution/FullScreen/Apply controls and
+    scripts not in JS; deadzone uses Apply and different storage formula;
+    controllerMapping/scroll box missing fullscreen_toggle row. Extra
+    pause/game-over exit button and confirmation handling also added in AS.
+    All port-added desktop controls are kept per OQ3; LeftHanded mobile
+    checkbox is out of scope per OQ2.
+18. Mobile/touch code from JS (touch callbacks/fields, TOUCH_* constants,
+    mobile startup menus/load count, LeftHandedCheckBox) is absent; engine has
+    no documented touch API. Kept out of scope per OQ2 and documented.
+19. Dead/port-only items: PlaceholderEnemy_CheckForCollideWithPlayer,
+    ClampValue, MakeNodeStateKey, NSpriteUtils::Play, Meter_On*,
+    duplicate NActionPress, extra Vulkan menu control files, unused physics
+    examples. Keep all per OQ5; no deletions.
+
+Phases (each phase ends with build, Xvfb smoke test, focused verification/play
+test, update of touched AGENTS notes/comments, and Howard's review/commit before
+the next phase starts):
+
+Phase 1 - Naming, constants, and state-field alignment
+- Scope: findings A1, A3-A9 naming/field parts, R11 naming/ownership, R14
+  constants, M5 defs/event naming.
+- Changes: align AI helper method names/fields to exact JS names (Wreck00
+  pickPathShape/pathOffset/hover/countLocks; Pest00/CPest00Node camelCase
+  helpers; Pest01 setRoamMode/leaf helpers; Boss00 base helpers; MiniBoss
+  helpers); align data fields (targetBuilding, shakingBuilding, hitCount,
+  ramTime, shoot_time etc.); align constants to JS names (pixel_per_sec_100,
+  PLAYER_SHIP_TOP_SPEED, DEFAULT_SHIP_*, RADAR_SCALE, REWARD_FEATURE_* etc.);
+  rename InitAIData/ClearAIData/InitBuildingList to initAIData/clearAIData/
+  initBuildingList; add PORT comments for engine adaptations. Keep C* class
+  names/file grouping (OQ1), keep all dead code/assets (OQ5).
+- Tests: build; smoke; grep Naming; load all levels/menus/AI; short run.
+
+Phase 2 - Game loop, state events, fades, startup/load parity
+- Scope: F1-F6, state/event definitions for startup/run transitions.
+- Changes: add restartTimer/HighResTimer.restart() in main.as/game.as; match
+  JS state-change frame skip; expand state_defs.as with JS event names/values
+  and map/retire ESE_THREAD_LOAD_COMPLETE; align state.as fades with
+  ScreenFade start/complete events/fade type while keeping the 250 ms startup
+  hold and LOAD_FILE_COUNT=184 (OQ8); align startupstate.as load/event/menu/
+  sound timing and CStartUpState.render() (strategies only); document engine
+  host/load-thread adaptations.
+- Tests: build; smoke; startup logo/fade timing, state switch, first-frame
+  elapsed time, restart fade timing, no script/load errors; startup log count.
+
+Phase 3 - Run initialization, input/audio, HUD/rewards, restart flow
+- Scope: R1, R2, R12, R14, R15, R16, R18 (R17 touch stays excluded per OQ2).
+- Changes: prime player_thrust in initial run init; match JS handleEvent
+  order/gating (always process shoot/shield releases, collision-enabled gate,
+  menu-active branch, boost/shield else-if order); fix updateHudProgress
+  numeric addition and threshold check order; replace hardcoded radar/train
+  values (RADAR_SCALE, device half width); align setupRewards feature
+  constants/names and slow-heal timer; keep mutable mGodMode documented
+  (OQ6); align restartGame/runRestartFade order and cleanup points (sounds,
+  music, AI cleanup, strategy reload/order, buildings/player active list,
+  cameras, rewards, menu close/start, fade); align menu pause/resume/
+  pre-update timing or document polling equivalence.
+- Tests: build; smoke; first-run thrust; input order through menus/death;
+  scoring/thresholds; Rapid Fire/train; restart/rewards/battle time; boss
+  music/music rotation; timer pause/resume; sounds/errors.
+
+Phase 4 - Collision, death/spawn timing, health/building state, random helpers
+- Scope: R3-R11, R13, A2/A3/A4/A6/A7/A8 behavior items (R17 excluded OQ2).
+- Changes: fix spin sign in Wreck00/Pest00/Pest01 die scripts; remove extra
+  Hold(500) from MiniBoss00/Boss die; fix random-helper sites (Building_Die
+  rotation, MiniBoss00 burst/mine scatter/mine interval, train direction) and
+  audit all RandomArbitrary vs RandomInt; fix Wreck00 shot width/shield
+  check and standardize shot shield checks; add/clear health targetBuilding
+  state and include health targets in IsBuildingTargeted/isBuildingFree;
+  make health spawn/pickup/shot operate on specific health/help nodes; align
+  HealthCharacter_Hit execution and remove health-only explosion branch
+  behavior (keep dead functions per OQ5); add synchronous prepare-time state
+  helpers for die/building side effects matching JS constructors/recycles;
+  align building destroyed/falling checks and game-over detection; clean up
+  per-enemy data/map ownership and spawn resets; keep fixed health-offset
+  order table per OQ7 and verify all eight building Y offsets.
+- Tests: build; smoke; per-enemy hit/death/spin; mini-boss/boss lifetime;
+  health spawn/pickup/shot and target exclusion; multi-building game over;
+  score/timer resets; random audit; wrap/shield; restart cleanup; full run.
+
+Phase 5 - Sprite/AI script structure and remaining behavior parity
+- Scope: A1-A8 structure/logic, F5 utility scripts, A9/A10 wiring notes.
+- Changes: keep C* class names/file grouping (OQ1), align functions/order
+  with JS classes; align PlayAnim signature/fields; Explode_animation follow/
+  position/order and remove health branch; Building_Die/
+  EnemyShip_CheckForCollideWithPlayer JS logic/order; HealthCharacter_Hit
+  timing; PlayerShip_ShootLazer/Hit/Die/FireTailAnim naming/behavior (decide
+  pause-flag analogue vs visibility); Wreck00/MiniBoss00/MiniBoss01/Pest00/
+  Pest01/Boss00 ships & AI logic-order/state/helper nesting matching JS; shot
+  hide/recycle lifetime documented; keep all dead/utility code in place per
+  OQ5; update AGENTS notes.
+- Tests: build; smoke; full enemy-by-enemy playthrough (AI paths/hits/deaths/
+  scores/sounds); explosion follow & health hit; fire tail 24 fps; utility
+  fade/menu animations; name grep against JS.
+
+Phase 6 - Menu/settings/keybinding scripts, menu data, and library/gui actions
+- Scope: M1-M5, menu data wiring, OQ4 library/gui work; keep port-added
+  desktop controls (OQ3), keep old workaround functions unused (OQ5), no
+  touch/mobile (OQ2).
+- Library changes (OQ4): add action_event/ECAT_ACTION_EVENT and
+  ECAT_SCRIPT_EXECUTE to CUIControl/uidefs; accept XML action_event and
+  script-set script_execute or JS-matching enum binding; onSelectExecute
+  dispatches the menu action event with executionAction (CRC convention) for
+  RunState restart_game, or prepares/runs the named script key (keybindReset)
+  from executionAction with arbitrary control script keys; update
+  library/AGENTS.md and menu/script tests; keep existing menu behavior.
+- Script/data changes: menu.as add Control_Fast_Face_Selected_Exe_Act; fix
+  fast-selected HSV 1.5/1.3 -> 1.7; align Menu_TransOut alpha/visibility/
+  events and Menu_Show/Hide/TransIn/Control_* behavior; switch game_over menu
+  Ok to action_event/restart_game and handle in CRunState; confirmbtn.as
+  restore JS ConfirmBtn_execute ECAT_SCRIPT_EXECUTE + keybindReset/
+  Control_OnKeybindReset flow; keep old GameOver_Ok_execute/ConfirmYesBtn
+  execute in place unused (OQ5); keybindbtn.as align Enter/Escape filter,
+  label changed script/prepare, parent disable, reset flow; fix menu data
+  script wiring (key label changed, reset button, confirmation yes, kept
+  desktop controls); menusettings.as/deadzoneslider/fullscreencheckbox/
+  resolutionbtn/applybtn align sound/deadzone/JS behavior/names while keeping
+  desktop controls (OQ3); defs/uidefs/state_defs event/state alignment (keep
+  NActionPress in place OQ5).
+- Tests: build; smoke; exercise all menus (pause/settings/keybindings/
+  confirmation/game start/game over), navigation/sounds/animations/crossfades,
+  keybind capture Enter/Escape/mouse/gamepad, unbound action, reset
+  confirmation, deadzone/fullscreen/resolution, action_event restart,
+  Menu_TransOut visuals/no stuck alpha.
+
+Phase 7 - Final wiring, documentation, and verification
+- Scope: A10 wiring alignment, final docs, verification; all OQ1-OQ8 resolved
+  (OQ5 keep all dead assets; no deletions).
+- Changes: do not delete dead helpers/control files/menu scripts; align
+  loader group naming/order where safe (-reloadrun- vs -reload-, run.loader
+  order vs JS -run-, AI load order before strategies where engine permits)
+  and document engine-required ai="true"/forceUpdate differences; keep fixed
+  health-offset table documented (OQ7); document retained decisions:
+  touch/mobile out of scope (OQ2), kept desktop controls (OQ3), mutable
+  mGodMode (OQ6), startup count 184 + 250 ms hold (OQ8); update
+  scriptInvaders/AGENTS.md and library notes during code changes (no doc-only
+  phase).
+- Tests: full build; Xvfb smoke; complete playthrough (startup, gameplay, all
+  enemy types, rewards, restart, menus/settings/keybindings, quit); script
+  error/validation check; grep for stale names/dead references (kept dead
+  items may remain by design).
+
+Excluded: touch/mobile parity (OQ2 out of scope; documented as engine
+limitation/exclusion).
+
+Howard's answers recorded:
+- OQ1: align function/method names, constants, and data-field names to JS; keep
+  C-prefixed class names/current file grouping.
+- OQ2: keep touch/mobile out of scope (document exclusion).
+- OQ3: keep port-added desktop settings/pause/game-over extra controls/scripts.
+- OQ4: extend library/gui menu action support (Phase 6).
+- OQ5: keep all listed dead assets; no deletions.
+- OQ6: keep mutable mGodMode developer switch.
+- OQ7: keep existing fixed building-order health-offset table (buildings will
+  never be reordered/edited); no data/engine change, add invariant comment.
+- OQ8: keep LOAD_FILE_COUNT=184 and keep existing 250 ms startup hold/fade.
+
+OQ4 resolution (Phase 6, extend library/gui):
+- Add action types for JS action_event/ECAT_ACTION_EVENT and
+  ECAT_SCRIPT_EXECUTE in CUIControl/uidefs; accept XML action_event and
+  script-set script_execute (or JS-matching enum binding).
+- onSelectExecute: action_event dispatches the engine menu action event with
+  executionAction (CRC/event convention) for RunState to handle restart_game;
+  script_execute prepares/runs the named script key (e.g. keybindReset) from
+  executionAction, allowing extra non-state script keys loaded on controls.
+- Switch game_over.menu ok button to action_event/restart_game and
+  confirmbtn.as/confirmation.menu to ConfirmBtn_execute ECAT_SCRIPT_EXECUTE +
+  keybindReset/Control_OnKeybindReset; keep the old AS workaround functions
+  (GameOver_Ok_execute, ConfirmYesBtn_execute/keybind_reset) in place unused
+  per OQ5.
+- Update library/AGENTS.md and scriptInvaders/AGENTS.md; test all menus.
+
+OQ5 dead assets - decision: keep all (no deletions):
+- Unused script functions:
+  - data/scripts/run/runscripts.as: PlaceholderEnemy_CheckForCollideWithPlayer
+  - data/scripts/shared_utilities.as: ClampValue, MakeNodeStateKey
+  - data/scripts/shared_sprite_utilities.as: NSpriteUtils::Play
+  - data/scripts/menu.as: Meter_OnStart, Meter_OnStop, Meter_OnClear
+  - data/scripts/defs.as: M_PI..M_SQRT1_2 constants, NObjectParams,
+    NActionPress, unused KEYCODE_UNKNOWN/KEYCODE_RETURN
+  - Unused runstate.as fields mBuildingsbackStrategy/mBuildingsfrontStrategy
+  - destroyHealthCharacter becomes unused if health pickup/shot is changed to
+    JS per-node behavior (keep in place per OQ5).
+  - GameOver_Ok_execute and ConfirmYesBtn_execute/keybind_reset workarounds
+    become unused after OQ4 engine action support (keep in place per OQ5).
+  (Control_Fast_Face_Selected is defined in JS too and unreferenced in both;
+  keep for parity.)
+- Unreferenced AS-only menu control files (kept):
+  - data/objects/2d/menu/control/button_capture_label.ctrl
+  - data/objects/2d/menu/control/button_interface_275x55.ctrl
+  - data/objects/2d/menu/control/button_spin_275x55.ctrl
+  - data/objects/2d/menu/control/meter_label.ctrl
+  (button_145x55, button_list_275x55, button_list_400x55, check_box_200x55 are
+  used by kept OQ3 desktop controls; not dead.)
+- Unused template physics examples (kept):
+  data/objects/2d/physics/gamePhysics.cfg, physicsListTable.json.
+
+OQ7 resolution (health Y offsets):
+Keep the existing fixed gBuildingTypeOrder/parallel gBuildingYOffset table in
+run/ai_data.as; buildings will never be reordered or edited. No data/engine
+change and no assertion required; add a short comment/AGENTS note that the
+table depends on the fixed buildings.loader order (JS derives the same values
+from building node names). Verify spawn offsets during Phase 4 testing.
+
+Remaining open items: none. OQ1-OQ8 are resolved. OQ5 keeps all listed dead
+assets (no deletions).
+
+See full_parity_audit_plan.md for detailed findings, line references, phase
+changes, tests, and review/commit points.

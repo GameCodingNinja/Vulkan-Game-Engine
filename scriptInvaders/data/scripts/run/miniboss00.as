@@ -40,7 +40,7 @@ void MiniBoss00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
 //  DESC: Area of the fan triangle (p0, pj, pj+1) of one of a sprite's
 //        collision polygons
 //
-float MiniBossTriangleArea( CSprite &sprite, uint polygon, uint j )
+float triangleArea( CSprite &sprite, uint polygon, uint j )
 {
     const CPoint p0 = sprite.getCollisionPolygonPoint( polygon, 0 );
     const CPoint p1 = sprite.getCollisionPolygonPoint( polygon, j );
@@ -54,7 +54,7 @@ float MiniBossTriangleArea( CSprite &sprite, uint polygon, uint j )
 //        weighted over the polygons' fan triangles), in world space with
 //        the ship's current transform
 //
-CPoint MiniBossRandomPointOnShip( CSprite &sprite )
+CPoint randomPointOnShip( CSprite &sprite )
 {
     const uint polygonCount = sprite.getCollisionPolygonCount();
 
@@ -64,7 +64,7 @@ CPoint MiniBossRandomPointOnShip( CSprite &sprite )
     {
         const uint pointCount = sprite.getCollisionPolygonPointCount( i );
         for( uint j = 1; j + 1 < pointCount; ++j )
-            totalArea += MiniBossTriangleArea( sprite, i, j );
+            totalArea += triangleArea( sprite, i, j );
     }
 
     // Pick a triangle by area
@@ -77,7 +77,7 @@ CPoint MiniBossRandomPointOnShip( CSprite &sprite )
         const uint pointCount = sprite.getCollisionPolygonPointCount( i );
         for( uint j = 1; j + 1 < pointCount; ++j )
         {
-            pick -= MiniBossTriangleArea( sprite, i, j );
+            pick -= triangleArea( sprite, i, j );
             if( pick <= 0 )
             {
                 pickedPoly = i;
@@ -150,7 +150,7 @@ void MiniBoss00Ship_Die( CSprite &sprite )
             burstTime = RandomArbitrary( NGameDefs::MINI_BOSS_00_DEATH_BURST_INTERVAL_MIN,
                 NGameDefs::MINI_BOSS_00_DEATH_BURST_INTERVAL_MAX );
 
-            const CPoint worldPoint = MiniBossRandomPointOnShip( sprite );
+            const CPoint worldPoint = randomPointOnShip( sprite );
 
             CNode @explodeNode = enemyStrategy.create( "explode" );
             if( explodeNode !is null )
@@ -209,7 +209,7 @@ void MiniBoss00Mine_Drop( CSprite &sprite, CSprite &bossSprite, float velocityX,
 
     // Tumbles with its leading end tipping down, in radians/sec
     const int tumbleDir = (velocityX < 0) ? 1 : -1;
-    float spinRate = tumbleDir * RandomInt( int(NGameDefs::MINI_BOSS_00_MINE_SPIN_MIN), int(NGameDefs::MINI_BOSS_00_MINE_SPIN_MAX) ) * MINI_BOSS_DEG_TO_RAD;
+    float spinRate = tumbleDir * randomInt( int(NGameDefs::MINI_BOSS_00_MINE_SPIN_MIN), int(NGameDefs::MINI_BOSS_00_MINE_SPIN_MAX) ) * MINI_BOSS_DEG_TO_RAD;
     float angle = 0;
 
     sprite.setRot();

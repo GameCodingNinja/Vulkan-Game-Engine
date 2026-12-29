@@ -36,7 +36,7 @@ class AI_MiniBoss00_Descend
     {
         float yDestination;
 
-        switch( RandomInt( 0, 2 ) )
+        switch( randomInt( 0, 2 ) )
         {
             case 0:  yDestination = 0;   break;
             case 1:  yDestination = -33; break;
@@ -45,7 +45,7 @@ class AI_MiniBoss00_Descend
 
         // Time for the distance to its destination at 200 pixels per second
         mEasingY.init( mNode.sprite.getPos().y, yDestination,
-            abs( mNode.sprite.getPos().y - yDestination ) / NGameDefs::PIXEL_PER_SEC_200, NEasing::outSine );
+            abs( mNode.sprite.getPos().y - yDestination ) / NGameDefs::pixel_per_sec_200, NEasing::outSine );
     }
 
     void reset()

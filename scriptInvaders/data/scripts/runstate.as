@@ -9,6 +9,7 @@
 const int MOVE_NULL = -1;
 const int MOVE_LEFT = 0;
 const int MOVE_RIGHT = 1;
+const int MOVE_LEFT_RIGHT = 2;
 const int MOVE_UP = 2;
 const int MOVE_DOWN = 3;
 
@@ -265,7 +266,7 @@ final class CRunState : iGameState
     //
     void resetLevelState()
     {
-        mTrainTimer.reset( RandInt( 10000, 25000 ) );
+        mTrainTimer.reset( randomInt( 10000, 25000 ) );
         mTrainTimer.resume();
         mTrainDir = 0;
         @mTrainStrategy = null;
@@ -281,7 +282,7 @@ final class CRunState : iGameState
         mRamIds.resize( 0 );
         mRamTimes.resize( 0 );
 
-        mMiniBossSpawnTimer.reset( RandInt( 30000, 130000 ) );
+        mMiniBossSpawnTimer.reset( randomInt( 30000, 130000 ) );
         mMiniBossSpawnTimer.resume();
         mMiniBossSpawnTimer.disable();
         mAllowMiniBoss = false;
@@ -296,7 +297,7 @@ final class CRunState : iGameState
         mWreckHitIds.resize( 0 );
         mWreckHitCounts.resize( 0 );
 
-        mPestSpawnTimer.reset( RandInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
+        mPestSpawnTimer.reset( randomInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
         mPestSpawnTimer.resume();
         mPestSpawnTimer.disable();
         mLastPestType = "";
@@ -310,7 +311,7 @@ final class CRunState : iGameState
         mBossBrakeDone = false;
         mWreck00BossSpawnTick = 0;
 
-        mHealthSpawnTimer.reset( RandInt( 20000, 60000 ) );
+        mHealthSpawnTimer.reset( randomInt( 20000, 60000 ) );
         mHealthSpawnTimer.resume();
         mHealthSpawnTimer.disable();
 
@@ -425,10 +426,10 @@ final class CRunState : iGameState
 
             mClouds.insertLast( sprite );
             mCloudSpeed.insertLast( RandomArbitrary( 0.001, 0.02 ) );
-            sprite.setPos( float(RandInt( -640, 640 )),
-                float(RandInt( NGameDefs::CLOUD_MIN_Y, NGameDefs::CLOUD_MAX_Y )) );
-            sprite.setScale( float(RandInt( 2, 4 )), float(RandInt( 2, 4 )) );
-            if( RandInt( 0, 1 ) != 0 )
+            sprite.setPos( float(randomInt( -640, 640 )),
+                float(randomInt( NGameDefs::CLOUD_MIN_Y, NGameDefs::CLOUD_MAX_Y )) );
+            sprite.setScale( float(randomInt( 2, 4 )), float(randomInt( 2, 4 )) );
+            if( randomInt( 0, 1 ) != 0 )
                 sprite.setRot( 0, 180 );
         }
     }
@@ -448,14 +449,14 @@ final class CRunState : iGameState
         @mBoostBar = shipNode.findChild( "UIBoostBar" ).getControl();
         @mShieldBar = shipNode.findChild( "UIShieldBar" ).getControl();
 
-        mHealthBar.setProgressBarMaxValue( NGameDefs::PLAYER_HEALTH_MAX );
-        mHealthBar.setProgressBarValue( NGameDefs::PLAYER_HEALTH_MAX );
+        mHealthBar.setProgressBarMaxValue( NGameDefs::DEFAULT_SHIP_PROGRESS_BAR_VALUE );
+        mHealthBar.setProgressBarValue( NGameDefs::DEFAULT_SHIP_PROGRESS_BAR_VALUE );
 
-        mBoostBar.setProgressBarMaxValue( NGameDefs::PLAYER_BOOST_MAX );
-        mBoostBar.setProgressBarValue( NGameDefs::PLAYER_BOOST_MAX );
+        mBoostBar.setProgressBarMaxValue( NGameDefs::DEFAULT_SHIP_BOOST_BAR_VALUE );
+        mBoostBar.setProgressBarValue( NGameDefs::DEFAULT_SHIP_BOOST_BAR_VALUE );
 
-        mShieldBar.setProgressBarMaxValue( NGameDefs::PLAYER_SHIELD_MAX );
-        mShieldBar.setProgressBarValue( NGameDefs::PLAYER_SHIELD_MAX );
+        mShieldBar.setProgressBarMaxValue( NGameDefs::DEFAULT_SHIP_SHIELD_BAR_VALUE );
+        mShieldBar.setProgressBarValue( NGameDefs::DEFAULT_SHIP_SHIELD_BAR_VALUE );
 
         mShipObject.setRot();
         mShipSprite.setPos();
@@ -786,7 +787,7 @@ final class CRunState : iGameState
     void easeToCruiseSpeed()
     {
         mEasingX.init( mEasingX.getValue(),
-            ((mLastMoveDirX == MOVE_LEFT) ? -1 : 1) * (NGameDefs::PLAYER_SHIP_SPEED + mBoostSpeed),
+            ((mLastMoveDirX == MOVE_LEFT) ? -1 : 1) * (NGameDefs::PLAYER_SHIP_TOP_SPEED + mBoostSpeed),
             2, NEasing::linear );
     }
 
@@ -838,7 +839,7 @@ final class CRunState : iGameState
             if( mUnlimitedBoost || !mWaitForFullBoost || isBarMax( mBoostBar ) )
             {
                 mWaitForFullBoost = false;
-                mBoostSpeed = NGameDefs::PLAYER_SHIP_BOOST_SPEED;
+                mBoostSpeed = NGameDefs::PLAYER_SHIP_BOOST_TOP_SPEED;
 
                 // Shown with unlimited boost too, but then it stays full
                 mBoostBar.setVisible( true );
@@ -990,7 +991,7 @@ final class CRunState : iGameState
             // Boost bar: drain while boosting, recharge while the button is up.
             if( !mUnlimitedBoost )
             {
-                if( (mBoostSpeed == NGameDefs::PLAYER_SHIP_BOOST_SPEED) && !isBarMin( mBoostBar ) )
+                if( (mBoostSpeed == NGameDefs::PLAYER_SHIP_BOOST_TOP_SPEED) && !isBarMin( mBoostBar ) )
                 {
                     mBoostBar.incProgressBarValue( -elapsed );
 
@@ -1131,13 +1132,13 @@ final class CRunState : iGameState
         if( mSwarmActive && (countPest01() == 0) )
         {
             mSwarmActive = false;
-            mPestSpawnTimer.reset( RandInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
+            mPestSpawnTimer.reset( randomInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
         }
 
         // Pests, one at a time (enabled from run 2)
         if( mPestSpawnTimer.expired(true) )
         {
-            mPestSpawnTimer.reset( RandInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
+            mPestSpawnTimer.reset( randomInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
 
                 // None while a mini-boss or the boss is out, until the run
                 // reaches the battle spawn run
@@ -1340,9 +1341,9 @@ final class CRunState : iGameState
     //
     void handleRadarMovement( float easingVal )
     {
-        const float radarSpan = NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 * 0.1;
+        const float radarSpan = NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 * NGameDefs::RADAR_SCALE;
 
-        mRadarCamAry[0].incPos( easingVal * 0.1 );
+        mRadarCamAry[0].incPos( easingVal * NGameDefs::RADAR_SCALE );
 
         if( mRadarCamAry[0].getPos().x > -68 )
             mRadarCamAry[1].setPos( -(mRadarCamAry[0].getPos().x - radarSpan) );
@@ -1374,13 +1375,13 @@ final class CRunState : iGameState
             const float halfW = cloud.getSize().w / 2;
             if( cloud.getPos().x - halfW > screenHalfW )
             {
-                cloud.setScale( float(RandInt( 2, 4 )), float(RandInt( 2, 4 )) );
+                cloud.setScale( float(randomInt( 2, 4 )), float(randomInt( 2, 4 )) );
                 mCloudSpeed[i] = RandomArbitrary( 0.001, 0.02 );
                 cloud.setPos( -((cloud.getSize().w / 2) + screenHalfW),
-                    float(RandInt( NGameDefs::CLOUD_MIN_Y, NGameDefs::CLOUD_MAX_Y )) );
+                    float(randomInt( NGameDefs::CLOUD_MIN_Y, NGameDefs::CLOUD_MAX_Y )) );
 
                 cloud.setRot( 0, 0 );
-                if( RandInt( 0, 1 ) != 0 )
+                if( randomInt( 0, 1 ) != 0 )
                     cloud.setRot( 0, 180 );
             }
         }
@@ -1402,7 +1403,7 @@ final class CRunState : iGameState
                 @mTrainStrategy = null;
                 @mTrainSprite = null;
                 @mTrainNode = null;
-                mTrainTimer.reset( RandInt( 10000, 25000 ) );
+                mTrainTimer.reset( randomInt( 10000, 25000 ) );
             }
         }
         else if( mTrainTimer.expired(false, true) )
@@ -1600,7 +1601,7 @@ final class CRunState : iGameState
         string miniBossType = "mini_boss_00_ship";
         if( mPlayerRun >= NGameDefs::MINI_BOSS_00_RUN_THRESHOLD )
         {
-            miniBossType = (RandInt( 0, 9 ) < 6) ? "mini_boss_01_ship" : "mini_boss_00_ship";
+            miniBossType = (randomInt( 0, 9 ) < 6) ? "mini_boss_01_ship" : "mini_boss_00_ship";
 
             if( (miniBossType == mLastMiniBossType) && (mMiniBossStreakCount >= NGameDefs::MAX_MINI_BOSS_STREAK) )
                 miniBossType = (miniBossType == "mini_boss_01_ship") ? "mini_boss_00_ship" : "mini_boss_01_ship";
@@ -1630,7 +1631,7 @@ final class CRunState : iGameState
             node.getSprite().setPos( spawnX, Settings.getDeviceSize().h + (node.getRadius() / 2) );
             node.getSprite().setRot();
 
-            if( RandInt( 0, 1 ) == 0 )
+            if( randomInt( 0, 1 ) == 0 )
                 node.getSprite().setRot( 0, 180 );
         }
     }
@@ -1968,7 +1969,7 @@ final class CRunState : iGameState
                 updateHudProgress( NGameDefs::PEST00_SHIP_HIT_VALUE );
 
                 // The spawn timer for the next pest00 starts when this one dies
-                mPestSpawnTimer.reset( RandInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
+                mPestSpawnTimer.reset( randomInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
             }
 
             SoundMgr.play( "(run)", "enemy_explosion" );
@@ -2149,8 +2150,8 @@ final class CRunState : iGameState
         uiControl @boldFontMsg = MenuMgr.getMenu( "game_start_menu" ).getControl( "bold_font_msg" );
         uiControl @regFontMsg = MenuMgr.getMenu( "game_start_menu" ).getControl( "reg_font_msg" );
 
-        boldFontMsg.createFontString( 0 );
-        regFontMsg.createFontString( 0 );
+        boldFontMsg.createFontString( NGameDefs::GAME_START_MENU_DEFAULT_MSG );
+        regFontMsg.createFontString( NGameDefs::GAME_START_MENU_DEFAULT_MSG );
 
         MenuMgr.transitionMenu( "game_start_tree" );
     }
@@ -2167,29 +2168,29 @@ final class CRunState : iGameState
         mRapidFire = false;
         mShieldOverdrive = false;
 
-        if( featureIndex == 1 )
+        if( featureIndex == NGameDefs::REWARD_FEATURE_UNLIMITED_BOOST )
         {
             mUnlimitedBoost = true;
         }
-        else if( featureIndex == 2 )
+        else if( featureIndex == NGameDefs::REWARD_FEATURE_DOUBLE_HEALTH )
         {
-            mHealthBar.setProgressBarMaxValue( NGameDefs::PLAYER_HEALTH_MAX * 2 );
-            mHealthBar.setProgressBarValue( NGameDefs::PLAYER_HEALTH_MAX * 2 );
+            mHealthBar.setProgressBarMaxValue( NGameDefs::DEFAULT_SHIP_PROGRESS_BAR_VALUE * 2 );
+            mHealthBar.setProgressBarValue( NGameDefs::DEFAULT_SHIP_PROGRESS_BAR_VALUE * 2 );
             mHealthBar.setScale( 0.6, 0.5 );
         }
-        else if( featureIndex == 3 )
+        else if( featureIndex == NGameDefs::REWARD_FEATURE_HEAL_OVER_TIME )
         {
             mSlowHealTimer.reset( 2000 );
         }
-        else if( featureIndex == 4 )
+        else if( featureIndex == NGameDefs::REWARD_FEATURE_RAPID_FIRE )
         {
             mRapidFire = true;
         }
-        else if( featureIndex == 5 )
+        else if( featureIndex == NGameDefs::REWARD_FEATURE_SHIELD_OVERDRIVE )
         {
             mShieldOverdrive = true;
-            mShieldBar.setProgressBarMaxValue( NGameDefs::PLAYER_SHIELD_MAX * NGameDefs::SHIELD_OVERDRIVE_SCALE );
-            mShieldBar.setProgressBarValue( NGameDefs::PLAYER_SHIELD_MAX * NGameDefs::SHIELD_OVERDRIVE_SCALE );
+            mShieldBar.setProgressBarMaxValue( NGameDefs::DEFAULT_SHIP_SHIELD_BAR_VALUE * NGameDefs::SHIELD_OVERDRIVE_SCALE );
+            mShieldBar.setProgressBarValue( NGameDefs::DEFAULT_SHIP_SHIELD_BAR_VALUE * NGameDefs::SHIELD_OVERDRIVE_SCALE );
         }
 
         setBattleTime( battleTimeIndex );

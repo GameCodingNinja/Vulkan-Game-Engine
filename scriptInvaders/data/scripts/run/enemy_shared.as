@@ -52,7 +52,7 @@ bool IsBuildingTargeted( CNode @building )
                 continue;
 
             CWreck00Data @wreckData = WreckData( sprite );
-            if( (wreckData !is null) && (wreckData.building is building) )
+            if( (wreckData !is null) && (wreckData.targetBuilding is building) )
                 return true;
         }
     }

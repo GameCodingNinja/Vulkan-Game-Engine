@@ -20,11 +20,11 @@ void Run_SpawnPest01Swarm()
 {
     // The AI data may not be filled yet (no enemy AI has run)
     if( gAIData.playerShipSprite is null )
-        InitAIData();
+        initAIData();
 
     // Away from the player, either side, off the screen
     const float x = WrapDelta( gAIData.playerShipSprite.getPos().x +
-        (((RandomArbitrary( 0, 1 ) < 0.5) ? -1 : 1) * RandomInt( int(NGameDefs::PEST01_SPAWN_DIST_MIN), int(NGameDefs::PEST01_SPAWN_DIST_MAX) )),
+        (((RandomArbitrary( 0, 1 ) < 0.5) ? -1 : 1) * randomInt( int(NGameDefs::PEST01_SPAWN_DIST_MIN), int(NGameDefs::PEST01_SPAWN_DIST_MAX) )),
         NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
     AI_Pest01_Group @swarm = cast<AI_Pest01_Group>( AIMgr.getGroup( "AI_Pest01" ) );

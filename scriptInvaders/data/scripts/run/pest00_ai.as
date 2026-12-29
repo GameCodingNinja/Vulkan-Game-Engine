@@ -98,7 +98,7 @@ class CPest00Node
     CPest00Data @data;
 
     // Where the charge is told to go
-    float distToStop = 0;
+    float _dist = 0;
 
     void setup( AINodeData @inNodeData, AIHead @inHead, CSprite @inSprite )
     {
@@ -111,7 +111,7 @@ class CPest00Node
     //
     //  DESC: Wrap-aware X delta from this enemy to the player
     //
-    float ShipDeltaX()
+    float shipDeltaX()
     {
         return WrapDelta( gAIData.playerShipSprite.getPos().x - sprite.getPos().x, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
     }
@@ -119,7 +119,7 @@ class CPest00Node
     //
     //  DESC: Turn the heading toward an angle, limited by a turn rate (radians/ms)
     //
-    void FaceAngle( float angle, float turnRate )
+    void faceAngle( float angle, float turnRate )
     {
         float turn = NormalizeAngle( angle - data.heading );
         const float maxTurn = turnRate * HighResTimer.getElapsedTime();
@@ -135,7 +135,7 @@ class CPest00Node
     //
     //  DESC: Change the speed toward a target by up to accel (px/s/s)
     //
-    void ApproachSpeed( float target, float accel )
+    void approachSpeed( float target, float accel )
     {
         const float dv = accel * HighResTimer.getElapsedTime() / 1000;
 
@@ -149,7 +149,7 @@ class CPest00Node
     //  DESC: Fly forward along the heading, wrap at the map boundary, and
     //        stay above the ground and below the HUD strip
     //
-    void MoveForward()
+    void moveForward()
     {
         const float step = data.speed * HighResTimer.getElapsedTime() / 1000;
         sprite.incPos( cos( data.heading ) * step, sin( data.heading ) * step );
@@ -173,10 +173,10 @@ class CPest00Node
     //  DESC: Limit the climb or dive so the cruise band is kept a lookahead
     //        ahead, and stay clear of the player ship
     //
-    float BandAngle( float angle )
+    float bandAngle( float angle )
     {
         // Every wanted heading comes through here: keep clear of the ship first
-        angle = AvoidShip( angle );
+        angle = avoidShip( angle );
 
         const float reach = MaxF( data.speed * NGameDefs::PEST00_BAND_LOOKAHEAD, 1 );
         float maxSin = (NGameDefs::PEST00_MAX_Y - sprite.getPos().y) / reach;
@@ -199,9 +199,9 @@ class CPest00Node
     //  DESC: Bend a wanted heading away from the player ship when it's close,
     //        harder the closer it is
     //
-    float AvoidShip( float angle )
+    float avoidShip( float angle )
     {
-        const float shipDX = ShipDeltaX();
+        const float shipDX = shipDeltaX();
         const float shipDY = gAIData.playerShipSprite.getPos().y - sprite.getPos().y;
         const float shipDist = sqrt( (shipDX * shipDX) + (shipDY * shipDY) );
 
@@ -216,7 +216,7 @@ class CPest00Node
     //
     //  DESC: Add a wave to a wanted heading so it weaves. Once a frame.
     //
-    float Weave( float angle, float amp )
+    float weave( float angle, float amp )
     {
         data.wavePhase += HighResTimer.getElapsedTime() * (MATH_TWO_PI / NGameDefs::PEST00_WAVE_PERIOD);
         if( data.wavePhase > MATH_TWO_PI )
@@ -228,7 +228,7 @@ class CPest00Node
     //
     //  DESC: Point the nose (the art points right) along the heading plus the spin
     //
-    void ApplyRot()
+    void applyRot()
     {
         sprite.setRot( 0, 0, data.heading + data.spinAngle, false );
     }
@@ -236,7 +236,7 @@ class CPest00Node
     //
     //  DESC: The spin speed for its spin hit count, in radians/ms
     //
-    float SpinTargetRate()
+    float spinTargetRate()
     {
         const float spinRate = NGameDefs::PEST00_SPIN_RATE * MATH_TWO_PI / 1000;
         const float spinRateMin = NGameDefs::PEST00_SPIN_RATE_MIN * MATH_TWO_PI / 1000;
@@ -252,9 +252,9 @@ class CPest00Node
     //  DESC: Speed the spin up or down to the speed for its spin hit count,
     //        and advance it
     //
-    void SpinStep()
+    void spinStep()
     {
-        const float spinTarget = SpinTargetRate();
+        const float spinTarget = spinTargetRate();
         const float spinAccel = (NGameDefs::PEST00_SPIN_RATE * MATH_TWO_PI / 1000) / (NGameDefs::PEST00_SPIN_UP_SEC * 1000);
 
         if( data.spinRate < spinTarget )
@@ -271,9 +271,9 @@ class CPest00Node
     //  DESC: Fling a volley of missiles out at the same time, evenly spaced
     //        around the enemy, starting at its spin angle
     //
-    void FireMissiles()
+    void fireMissiles()
     {
-        if( gAIData.playerShipSprite.isCollisionEnabled() && InView() )
+        if( gAIData.playerShipSprite.isCollisionEnabled() && inView() )
         {
             int count;
             float angle;
@@ -286,7 +286,7 @@ class CPest00Node
             else
             {
                 count = 1;
-                angle = atan2( gAIData.playerShipSprite.getPos().y - sprite.getPos().y, ShipDeltaX() );
+                angle = atan2( gAIData.playerShipSprite.getPos().y - sprite.getPos().y, shipDeltaX() );
             }
 
             const float step = MATH_TWO_PI / count;
@@ -305,7 +305,7 @@ class CPest00Node
     //
     //  DESC: Fly to the attack stop point beside the ship and brake there
     //
-    void SteerToStopPoint()
+    void steerToStopPoint()
     {
         // Screen X (a camera stores its position negated) of the ship and this enemy
         const float camX = gAIData.camera.getPos().x;
@@ -330,20 +330,20 @@ class CPest00Node
 
         const float dx = WrapDelta( aimX - screenX, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
         const float dy = aimY - sprite.getPos().y;
-        distToStop = sqrt( (dx * dx) + (dy * dy) );
+        _dist = sqrt( (dx * dx) + (dy * dy) );
 
         // Full speed, then brake to stop at the stop point
-        const float targetSpeed = MinF( NGameDefs::PEST00_CHARGE_SPEED, sqrt( 2 * NGameDefs::PEST00_CHARGE_BRAKE * distToStop ) );
+        const float targetSpeed = MinF( NGameDefs::PEST00_CHARGE_SPEED, sqrt( 2 * NGameDefs::PEST00_CHARGE_BRAKE * _dist ) );
 
-        FaceAngle( BandAngle( atan2( dy, dx ) ), DegPerSecToRadPerMs( NGameDefs::PEST00_CHARGE_TURN_RATE ) );
-        ApproachSpeed( targetSpeed, (targetSpeed < data.speed) ? NGameDefs::PEST00_CHARGE_BRAKE * 2 : NGameDefs::PEST00_CHARGE_ACCEL );
-        MoveForward();
+        faceAngle( bandAngle( atan2( dy, dx ) ), DegPerSecToRadPerMs( NGameDefs::PEST00_CHARGE_TURN_RATE ) );
+        approachSpeed( targetSpeed, (targetSpeed < data.speed) ? NGameDefs::PEST00_CHARGE_BRAKE * 2 : NGameDefs::PEST00_CHARGE_ACCEL );
+        moveForward();
     }
 
     //
     //  DESC: Is this enemy in view?
     //
-    bool InView()
+    bool inView()
     {
         return gAIData.camera.inViewWrapped( sprite.getTransPos(), sprite.getNode().getRadius(), NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
     }
@@ -383,20 +383,20 @@ class AI_Pest00_Descend
         data.attackSide = 0;
         data.wavePhase = RandomArbitrary( 0, MATH_TWO_PI );
         data.heading = -(MATH_PI / 2);
-        mNode.ApplyRot();
+        mNode.applyRot();
 
         // Away from the player, either side, off the screen
         float x = gAIData.playerShipSprite.getPos().x +
-            (((RandomArbitrary( 0, 1 ) < 0.5) ? -1 : 1) * RandomInt( int(NGameDefs::PEST00_SPAWN_DIST_MIN), int(NGameDefs::PEST00_SPAWN_DIST_MAX) ));
+            (((RandomArbitrary( 0, 1 ) < 0.5) ? -1 : 1) * randomInt( int(NGameDefs::PEST00_SPAWN_DIST_MIN), int(NGameDefs::PEST00_SPAWN_DIST_MAX) ));
 
         if( x < -NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
             x += NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2;
         else if( x > NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
             x -= NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2;
 
-        sprite.setPos( x, Settings.getDeviceSizeHalf().h + sprite.getNode().getRadius() + RandomInt( 0, 200 ) );
+        sprite.setPos( x, Settings.getDeviceSizeHalf().h + sprite.getNode().getRadius() + randomInt( 0, 200 ) );
 
-        const float offsetY = RandomInt( int(-Settings.getDeviceSizeHalf().h * 0.15), int(Settings.getDeviceSizeHalf().h * 0.5) );
+        const float offsetY = randomInt( int(-Settings.getDeviceSizeHalf().h * 0.15), int(Settings.getDeviceSizeHalf().h * 0.5) );
         mEasingY.init( sprite.getPos().y, offsetY, abs( sprite.getPos().y - offsetY ) / NGameDefs::PEST00_DESCEND_PIXELS_PER_SEC, NEasing::outSine );
     }
 
@@ -424,7 +424,7 @@ class AI_Pest00_Descend
 
             // The player came over while it drops in: once below the HUD strip,
             // spin attack right away
-            else if( (mNode.sprite.getPos().y < (NGameDefs::PEST00_VIEW_TOP - mNode.sprite.getNode().getRadius())) && mNode.InView() )
+            else if( (mNode.sprite.getPos().y < (NGameDefs::PEST00_VIEW_TOP - mNode.sprite.getNode().getRadius())) && mNode.inView() )
             {
                 mNode.data.caughtUp = true;
                 mState = EAIS_SUCCESS;
@@ -465,13 +465,13 @@ class AI_Pest00_Roam
     //
     //  DESC: Pick a waypoint on this enemy's side of the player, away from it
     //
-    void PickWaypoint()
+    void pickWaypoint()
     {
-        const float dx = -mNode.ShipDeltaX();
+        const float dx = -mNode.shipDeltaX();
         mSide = (dx < 0) ? -1 : 1;
 
-        mWaypointX = gAIData.playerShipSprite.getPos().x + (mSide * RandomInt( int(NGameDefs::PEST00_ROAM_DIST_MIN), int(NGameDefs::PEST00_ROAM_DIST_MAX) ));
-        mWaypointY = RandomInt( int(NGameDefs::PEST00_MIN_Y + 60), int(NGameDefs::PEST00_MAX_Y - 40) );
+        mWaypointX = gAIData.playerShipSprite.getPos().x + (mSide * randomInt( int(NGameDefs::PEST00_ROAM_DIST_MIN), int(NGameDefs::PEST00_ROAM_DIST_MAX) ));
+        mWaypointY = randomInt( int(NGameDefs::PEST00_MIN_Y + 60), int(NGameDefs::PEST00_MAX_Y - 40) );
     }
 
     int evaluate()
@@ -480,9 +480,9 @@ class AI_Pest00_Roam
 
         if( mState == EAIS_INIT )
         {
-            PickWaypoint();
+            pickWaypoint();
             mAvoiding = false;
-            mLoopTime = RandomInt( int(NGameDefs::PEST00_LOOP_TIME_MIN), int(NGameDefs::PEST00_LOOP_TIME_MAX) );
+            mLoopTime = randomInt( int(NGameDefs::PEST00_LOOP_TIME_MIN), int(NGameDefs::PEST00_LOOP_TIME_MAX) );
             mLoopLeft = 0;
             mRoamAge = 0;
             mState = EAIS_ACTIVE;
@@ -493,11 +493,11 @@ class AI_Pest00_Roam
         if( mState == EAIS_ACTIVE )
         {
             mRoamAge += HighResTimer.getElapsedTime();
-            if( (mRoamAge > NGameDefs::PEST00_CATCH_GRACE) && mNode.InView() )
+            if( (mRoamAge > NGameDefs::PEST00_CATCH_GRACE) && mNode.inView() )
                 mNode.data.caughtUp = true;
         }
 
-        if( (mState == EAIS_ACTIVE) && AvoidPlayer() )
+        if( (mState == EAIS_ACTIVE) && avoidPlayer() )
         {
             mAvoiding = true;
             mLoopLeft = 0;
@@ -508,7 +508,7 @@ class AI_Pest00_Roam
             const float turn = DegPerSecToRadPerMs( NGameDefs::PEST00_LOOP_TURN_RATE ) * HighResTimer.getElapsedTime();
             mNode.data.heading = NormalizeAngle( mNode.data.heading + (mLoopDir * turn) );
             mLoopLeft -= turn;
-            mNode.ApproachSpeed( NGameDefs::PEST00_ROAM_SPEED, NGameDefs::PEST00_ROAM_ACCEL );
+            mNode.approachSpeed( NGameDefs::PEST00_ROAM_SPEED, NGameDefs::PEST00_ROAM_ACCEL );
         }
         else if( mState == EAIS_ACTIVE )
         {
@@ -516,7 +516,7 @@ class AI_Pest00_Roam
             if( mAvoiding )
             {
                 mAvoiding = false;
-                PickWaypoint();
+                pickWaypoint();
             }
 
             float wpDX = WrapDelta( mWaypointX - sprite.getPos().x, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
@@ -526,20 +526,20 @@ class AI_Pest00_Roam
             if( ((abs( wpDX ) + abs( wpDY )) < 150) ||
                 (abs( WrapDelta( mWaypointX - gAIData.playerShipSprite.getPos().x, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 ) ) < NGameDefs::PEST00_ROAM_KEEP_AWAY) )
             {
-                PickWaypoint();
+                pickWaypoint();
                 wpDX = WrapDelta( mWaypointX - sprite.getPos().x, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
                 wpDY = mWaypointY - sprite.getPos().y;
             }
 
-            mNode.FaceAngle( mNode.BandAngle( mNode.Weave( atan2( wpDY, wpDX ), NGameDefs::PEST00_WAVE_AMP * MATH_DEG_TO_RAD ) ),
+            mNode.faceAngle( mNode.bandAngle( mNode.weave( atan2( wpDY, wpDX ), NGameDefs::PEST00_WAVE_AMP * MATH_DEG_TO_RAD ) ),
                 DegPerSecToRadPerMs( NGameDefs::PEST00_ROAM_TURN_RATE ) );
-            mNode.ApproachSpeed( NGameDefs::PEST00_ROAM_SPEED, NGameDefs::PEST00_ROAM_ACCEL );
+            mNode.approachSpeed( NGameDefs::PEST00_ROAM_SPEED, NGameDefs::PEST00_ROAM_ACCEL );
 
             // Time for a loop
             mLoopTime -= HighResTimer.getElapsedTime();
             if( mLoopTime <= 0 )
             {
-                mLoopTime = RandomInt( int(NGameDefs::PEST00_LOOP_TIME_MIN), int(NGameDefs::PEST00_LOOP_TIME_MAX) );
+                mLoopTime = randomInt( int(NGameDefs::PEST00_LOOP_TIME_MIN), int(NGameDefs::PEST00_LOOP_TIME_MAX) );
                 mLoopLeft = MATH_TWO_PI;
                 mLoopDir = ((cos( mNode.data.heading ) >= 0) ? 1 : -1) *
                     ((sprite.getPos().y < ((NGameDefs::PEST00_MIN_Y + NGameDefs::PEST00_MAX_Y) / 2)) ? 1 : -1);
@@ -548,8 +548,8 @@ class AI_Pest00_Roam
 
         if( mState == EAIS_ACTIVE )
         {
-            mNode.MoveForward();
-            mNode.ApplyRot();
+            mNode.moveForward();
+            mNode.applyRot();
         }
 
         return mState;
@@ -559,9 +559,9 @@ class AI_Pest00_Roam
     //  DESC: Run from the player when it gets close. Returns false when the
     //        player isn't close.
     //
-    bool AvoidPlayer()
+    bool avoidPlayer()
     {
-        const float awayX = -mNode.ShipDeltaX();
+        const float awayX = -mNode.shipDeltaX();
         if( abs( awayX ) >= NGameDefs::PEST00_AVOID_DIST )
             return false;
 
@@ -573,9 +573,9 @@ class AI_Pest00_Roam
             ((vy > 0) && (mNode.sprite.getPos().y > (NGameDefs::PEST00_MAX_Y - 60))) )
             vy = 0;
 
-        mNode.FaceAngle( mNode.BandAngle( mNode.Weave( atan2( vy, (awayX < 0) ? -1 : 1 ), NGameDefs::PEST00_AVOID_WAVE_AMP * MATH_DEG_TO_RAD ) ),
+        mNode.faceAngle( mNode.bandAngle( mNode.weave( atan2( vy, (awayX < 0) ? -1 : 1 ), NGameDefs::PEST00_AVOID_WAVE_AMP * MATH_DEG_TO_RAD ) ),
             DegPerSecToRadPerMs( NGameDefs::PEST00_AVOID_TURN_RATE ) );
-        mNode.ApproachSpeed( NGameDefs::PEST00_AVOID_SPEED, NGameDefs::PEST00_AVOID_ACCEL );
+        mNode.approachSpeed( NGameDefs::PEST00_AVOID_SPEED, NGameDefs::PEST00_AVOID_ACCEL );
 
         return true;
     }
@@ -605,19 +605,19 @@ class AI_Pest00_Charge
         if( mState == EAIS_INIT )
         {
             mChargeViewTime = 0;
-            mNode.data.attackSide = (mNode.ShipDeltaX() > 0) ? -1 : 1;
+            mNode.data.attackSide = (mNode.shipDeltaX() > 0) ? -1 : 1;
             mState = EAIS_ACTIVE;
         }
 
         if( mState == EAIS_ACTIVE )
         {
-            mNode.SteerToStopPoint();
-            mNode.ApplyRot();
+            mNode.steerToStopPoint();
+            mNode.applyRot();
 
-            if( mNode.InView() )
+            if( mNode.inView() )
                 mChargeViewTime += HighResTimer.getElapsedTime();
 
-            if( (mNode.distToStop < NGameDefs::PEST00_CHARGE_ARRIVE_DIST) ||
+            if( (mNode._dist < NGameDefs::PEST00_CHARGE_ARRIVE_DIST) ||
                 (mChargeViewTime > NGameDefs::PEST00_CHARGE_VIEW_TIME) )
                 mState = EAIS_SUCCESS;
         }
@@ -671,25 +671,25 @@ class AI_Pest00_Spin
             // Caught up: coast to a stop where it is, unless the ship comes within
             // the stop distance: then back off to the stop point on its side
             if( (data.attackSide == 0) &&
-                (abs( mNode.ShipDeltaX() ) < NGameDefs::PEST00_CHARGE_STOP_DIST) &&
+                (abs( mNode.shipDeltaX() ) < NGameDefs::PEST00_CHARGE_STOP_DIST) &&
                 (abs( gAIData.playerShipSprite.getPos().y - sprite.getPos().y ) < NGameDefs::PEST00_CHARGE_STOP_DIST) )
-                data.attackSide = (mNode.ShipDeltaX() > 0) ? -1 : 1;
+                data.attackSide = (mNode.shipDeltaX() > 0) ? -1 : 1;
 
             if( data.attackSide != 0 )
-                mNode.SteerToStopPoint();
+                mNode.steerToStopPoint();
             else
             {
-                mNode.ApproachSpeed( 0, NGameDefs::PEST00_CHARGE_BRAKE );
-                mNode.MoveForward();
+                mNode.approachSpeed( 0, NGameDefs::PEST00_CHARGE_BRAKE );
+                mNode.moveForward();
             }
 
-            const float spinTarget = mNode.SpinTargetRate();
+            const float spinTarget = mNode.spinTargetRate();
             if( data.spinRate >= spinTarget )
                 mWaitTime += HighResTimer.getElapsedTime();
 
-            if( (data.spinRate >= spinTarget) && (mNode.InView() || (mWaitTime > NGameDefs::PEST00_SPIN_WAIT_MAX)) )
+            if( (data.spinRate >= spinTarget) && (mNode.inView() || (mWaitTime > NGameDefs::PEST00_SPIN_WAIT_MAX)) )
             {
-                mNode.FireMissiles();
+                mNode.fireMissiles();
                 data.volleyTime = NGameDefs::PEST00_VOLLEY_INTERVAL - NGameDefs::PEST00_FLEE_VOLLEY_DELAY;
                 mState = EAIS_SUCCESS;
             }
@@ -728,7 +728,7 @@ class AI_Pest00_Flee
     //
     //  DESC: Start a new swoop: up or down, at a random angle for a random time
     //
-    void NewSwoop()
+    void newSwoop()
     {
         if( mNode.sprite.getPos().y > (NGameDefs::PEST00_MAX_Y - 60) )
             mSwoopUp = false;
@@ -737,18 +737,18 @@ class AI_Pest00_Flee
         else if( RandomArbitrary( 0, 1 ) < NGameDefs::PEST00_SWOOP_FLIP_CHANCE )
             mSwoopUp = !mSwoopUp;
 
-        mSwoopAngle = (mSwoopUp ? 1 : -1) * RandomInt( int(NGameDefs::PEST00_SWOOP_ANGLE_MIN), int(NGameDefs::PEST00_SWOOP_ANGLE_MAX) ) * MATH_DEG_TO_RAD;
+        mSwoopAngle = (mSwoopUp ? 1 : -1) * randomInt( int(NGameDefs::PEST00_SWOOP_ANGLE_MIN), int(NGameDefs::PEST00_SWOOP_ANGLE_MAX) ) * MATH_DEG_TO_RAD;
 
         if( RandomArbitrary( 0, 1 ) < NGameDefs::PEST00_SWOOP_LONG_CHANCE )
-        mSwoopTime = RandomInt( int(NGameDefs::PEST00_SWOOP_LONG_MIN), int(NGameDefs::PEST00_SWOOP_LONG_MAX) );
+        mSwoopTime = randomInt( int(NGameDefs::PEST00_SWOOP_LONG_MIN), int(NGameDefs::PEST00_SWOOP_LONG_MAX) );
         else
-            mSwoopTime = RandomInt( int(NGameDefs::PEST00_SWOOP_SHORT_MIN), int(NGameDefs::PEST00_SWOOP_SHORT_MAX) );
+            mSwoopTime = randomInt( int(NGameDefs::PEST00_SWOOP_SHORT_MIN), int(NGameDefs::PEST00_SWOOP_SHORT_MAX) );
     }
 
     //
     //  DESC: Find a player shot heading at this enemy, close and lined up
     //
-    CSprite @FindShot()
+    CSprite @findShot()
     {
         CStrategy @playerStrategy = gAIData.playerShipStrategy;
 
@@ -777,7 +777,7 @@ class AI_Pest00_Flee
     //
     //  DESC: The wanted heading for a climb (+) or dive (-) angle, flying in the flee direction
     //
-    float FleeHeading( float angle )
+    float fleeHeading( float angle )
     {
         return (mFleeDir > 0) ? angle : (MATH_PI - angle);
     }
@@ -789,9 +789,9 @@ class AI_Pest00_Flee
 
         if( mState == EAIS_INIT )
         {
-            mFleeDir = (mNode.ShipDeltaX() > 0) ? -1 : 1;
+            mFleeDir = (mNode.shipDeltaX() > 0) ? -1 : 1;
             mSwoopUp = (sprite.getPos().y < gAIData.playerShipSprite.getPos().y);
-            NewSwoop();
+            newSwoop();
             mDodgeTime = 0;
             mDodgeCooldown = 0;
             mState = EAIS_ACTIVE;
@@ -805,14 +805,14 @@ class AI_Pest00_Flee
             {
                 // Dodging: a quick jink up or down
                 mDodgeTime -= HighResTimer.getElapsedTime();
-                mNode.FaceAngle( mNode.BandAngle( FleeHeading( mDodgeUp ? NGameDefs::PEST00_DODGE_ANGLE * MATH_DEG_TO_RAD : -NGameDefs::PEST00_DODGE_ANGLE * MATH_DEG_TO_RAD ) ),
+                mNode.faceAngle( mNode.bandAngle( fleeHeading( mDodgeUp ? NGameDefs::PEST00_DODGE_ANGLE * MATH_DEG_TO_RAD : -NGameDefs::PEST00_DODGE_ANGLE * MATH_DEG_TO_RAD ) ),
                     data.spinning ? DegPerSecToRadPerMs( NGameDefs::PEST00_DODGE_TURN_RATE ) : DegPerSecToRadPerMs( NGameDefs::PEST00_FLEE_TURN_RATE ) );
             }
             else
             {
                 @mShot = null;
                 if( mDodgeCooldown <= 0 )
-                    @mShot = FindShot();
+                    @mShot = findShot();
 
                 // A player shot heading at it: maybe dodge, away from the shot
                 if( (mDodgeCooldown <= 0) && (mShot !is null) )
@@ -835,23 +835,23 @@ class AI_Pest00_Flee
                 // Swooping up and down
                 mSwoopTime -= HighResTimer.getElapsedTime();
                 if( mSwoopTime <= 0 )
-                    NewSwoop();
+                    newSwoop();
 
-                mNode.FaceAngle( mNode.BandAngle( FleeHeading( mSwoopAngle ) ), DegPerSecToRadPerMs( NGameDefs::PEST00_FLEE_TURN_RATE ) );
+                mNode.faceAngle( mNode.bandAngle( fleeHeading( mSwoopAngle ) ), DegPerSecToRadPerMs( NGameDefs::PEST00_FLEE_TURN_RATE ) );
             }
 
-            mNode.ApproachSpeed( NGameDefs::PEST00_FLEE_SPEED, NGameDefs::PEST00_FLEE_ACCEL );
-            mNode.MoveForward();
+            mNode.approachSpeed( NGameDefs::PEST00_FLEE_SPEED, NGameDefs::PEST00_FLEE_ACCEL );
+            mNode.moveForward();
 
             // Far enough away: stop spinning, hit count starts over
-            if( abs( mNode.ShipDeltaX() ) > NGameDefs::PEST00_FLEE_DIST )
+            if( abs( mNode.shipDeltaX() ) > NGameDefs::PEST00_FLEE_DIST )
             {
                 data.hitCount = 0;
                 data.spinning = false;
                 data.knockedOut = false;
                 data.spinRate = 0;
                 data.spinAngle = 0;
-                mNode.ApplyRot();
+                mNode.applyRot();
                 mState = EAIS_SUCCESS;
             }
         }
@@ -911,9 +911,9 @@ class AI_Pest00_SpinControl
             }
         }
         else
-            mNode.SpinStep();
+            mNode.spinStep();
 
-        mNode.ApplyRot();
+        mNode.applyRot();
 
         return mState;
     }
@@ -942,7 +942,7 @@ class AI_Pest00_Volley
         mNode.data.volleyTime += HighResTimer.getElapsedTime();
         if( mNode.data.volleyTime >= NGameDefs::PEST00_VOLLEY_INTERVAL )
         {
-            mNode.FireMissiles();
+            mNode.fireMissiles();
             mNode.data.volleyTime = 0;
         }
 

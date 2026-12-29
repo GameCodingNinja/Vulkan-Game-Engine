@@ -43,6 +43,17 @@ shared float RandomArbitrary( float minValue, float maxValue )
 }
 
 //
+//  DESC: Random int in [minValue, maxValue] (JS genFunc.randomInt)
+//
+shared int randomInt( int minValue, int maxValue )
+{
+    if( maxValue <= minValue )
+        return minValue;
+
+    return minValue + int( RandomArbitrary( 0, float( maxValue - minValue + 1 ) ) );
+}
+
+//
 //  DESC: Clamp a value between minValue and maxValue
 //
 shared float ClampValue( float value, float minValue, float maxValue )
@@ -69,7 +80,7 @@ shared void ShuffleIntArray( array<int> @values, bool noRepeat = false )
 
     for( uint i = len - 1; i > 0; --i )
     {
-        const uint j = uint( RandInt( 0, int(i) ) );
+        const uint j = uint( randomInt( 0, int(i) ) );
         const int temp = values[i];
         values[i] = values[j];
         values[j] = temp;
@@ -77,7 +88,7 @@ shared void ShuffleIntArray( array<int> @values, bool noRepeat = false )
 
     if( noRepeat && (values[0] == oldLast) )
     {
-        const uint j = 1 + uint( RandInt( 0, int(len - 2) ) );
+        const uint j = 1 + uint( randomInt( 0, int(len - 2) ) );
         values[0] = values[j];
         values[j] = oldLast;
     }

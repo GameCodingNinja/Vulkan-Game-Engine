@@ -26,16 +26,27 @@ namespace NGameDefs
     const int CLOUD_MIN_Y = -150;
     const int CLOUD_MAX_Y = 300;
 
+    // Radar strip scale
+    const float RADAR_SCALE = 0.1;
+
     // The player ship
-    const float PLAYER_SHIP_SPEED = 12;
-    const float PLAYER_SHIP_BOOST_SPEED = 16;
-    const float PLAYER_HEALTH_MAX = 100;
-    const float PLAYER_BOOST_MAX = 3000;
-    const float PLAYER_SHIELD_MAX = 1000;
+    const float PLAYER_SHIP_TOP_SPEED = 12;
+    const float PLAYER_SHIP_BOOST_TOP_SPEED = 16;
+    const float DEFAULT_SHIP_PROGRESS_BAR_VALUE = 100;
+    const float DEFAULT_SHIP_BOOST_BAR_VALUE = 3000;
+    const float DEFAULT_SHIP_SHIELD_BAR_VALUE = 1000;
     const float SHIELD_RECHARGE_SPEED = 0.05;
     const float SHIELD_OVERDRIVE_SCALE = 1.5;
     const float CAMERA_EASING_OFFSET = 350;
     const int RAPID_FIRE_INTERVAL = 150;
+
+    // Game over reward choices and default start menu message
+    const int GAME_START_MENU_DEFAULT_MSG = 0;
+    const int REWARD_FEATURE_UNLIMITED_BOOST = 1;
+    const int REWARD_FEATURE_DOUBLE_HEALTH = 2;
+    const int REWARD_FEATURE_HEAL_OVER_TIME = 3;
+    const int REWARD_FEATURE_RAPID_FIRE = 4;
+    const int REWARD_FEATURE_SHIELD_OVERDRIVE = 5;
 
     // Heals and scores
     const float HEALTH_CHARACTER_HEAL = 30;
@@ -53,17 +64,17 @@ namespace NGameDefs
     const int EGE_BOSS_DEFEATED = 0x9106;
 
     // Speeds are in pixels per this unit per second
-    const float PIXEL_PER_SEC_100 = 100;
-    const float PIXEL_PER_SEC_200 = 200;
-    const float PIXEL_PER_SEC_300 = 300;
+    const float pixel_per_sec_100 = 100;
+    const float pixel_per_sec_200 = 200;
+    const float pixel_per_sec_300 = 300;
 
     // Easing speed of the mini-bosses' crossing move
     const float X_EASING_SPEED = 30;
 
     // Enemy shooting times (ms)
-    const float PASSIVE_SHOOTER_TIME = 2000;
-    const float AGGRESSIVE_SHOOTER_TIME = 1000;
-    const float DESTROY_BUILDING_SHOOTER_TIME = 500;
+    const float passive_shooter_time = 2000;
+    const float aggressive_shooter_time = 1000;
+    const float destroy_building_shooter_time = 500;
 
     // Damage a wreck00 and its shot do to the player ship
     const float WRECK00_SHOT_DAMAGE = 10;

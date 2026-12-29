@@ -198,12 +198,12 @@ void Boss00Shot_Fire( CSprite &sprite, CSprite &bossSprite )
     CCamera @camera = playerStrategy.getCamera();
 
     // Launch from the center area of the boss, randomly from either side
-    const int sideSign = (RandomInt( 0, 1 ) == 0) ? -1 : 1;
+    const int sideSign = (randomInt( 0, 1 ) == 0) ? -1 : 1;
     sprite.setPos( bossSprite.getPos() );
     sprite.incPos( sideSign * NGameDefs::BOSS00_MISSILE_SPAWN_OFFSET_X );
 
     // Shoot straight up or down at random, then curve to the player
-    const bool up = (RandomInt( 0, 1 ) == 0);
+    const bool up = (randomInt( 0, 1 ) == 0);
     float heading = up ? (MATH_PI / 2) : -(MATH_PI / 2);
 
     // Launched from the side away from the player: force the turn outward so

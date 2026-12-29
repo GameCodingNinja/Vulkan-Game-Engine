@@ -59,7 +59,7 @@ void Wreck00Ship_Shoot( CSprite &sprite, CSprite &enemySprite )
             else if( sprite.getPos().x > NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
                 sprite.incPos( -wrapSpan );
 
-            SpriteCollisionCheck( sprite, playerStrategy );
+            spriteCollisionCheck( sprite, playerStrategy );
 
             distTraveled += moveInc;
             if( distTraveled < 1280 )
@@ -78,7 +78,7 @@ void Wreck00Ship_Shoot( CSprite &sprite, CSprite &enemySprite )
 //
 //  DESC: Check a shot against a strategy's nodes
 //
-void SpriteCollisionCheck( CSprite &sprite, CStrategy &strategy )
+void spriteCollisionCheck( CSprite &sprite, CStrategy &strategy )
 {
     sprite.checkForCollision( strategy, true );
 }
@@ -127,7 +127,7 @@ bool Wreck00_IsShaking( int nodeId )
     for( uint i = 0; i < gWreckIds.length(); ++i )
     {
         if( gWreckIds[i] == id )
-            return gWreckData[i].shaking && (gWreckData[i].building !is null);
+            return gWreckData[i].shakingBuilding && (gWreckData[i].targetBuilding !is null);
     }
 
     return false;
@@ -147,13 +147,13 @@ void Wreck00Ship_Die( CSprite &sprite, CSprite &projectileSprite )
 
     if( data !is null )
     {
-        if( data.shaking && (data.building !is null) )
+        if( data.shakingBuilding && (data.targetBuilding !is null) )
         {
-            data.building.getObject().setPos( data.buildingBaseX, data.buildingBaseY );
-            data.shaking = false;
+            data.targetBuilding.getObject().setPos( data.buildingBaseX, data.buildingBaseY );
+            data.shakingBuilding = false;
         }
 
-        @data.building = null;
+        @data.targetBuilding = null;
     }
 
     CNode @shipNode = sprite.getNode();

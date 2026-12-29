@@ -36,7 +36,7 @@ class AI_MiniBoss01_Descend
 
         // Calculated to move in pixels per second
         mEasingY.init( sprite.getPos().y, gAIData.playerShipSprite.getPos().y,
-            abs( sprite.getPos().y - gAIData.playerShipSprite.getPos().y ) / NGameDefs::PIXEL_PER_SEC_200, NEasing::outSine );
+            abs( sprite.getPos().y - gAIData.playerShipSprite.getPos().y ) / NGameDefs::pixel_per_sec_200, NEasing::outSine );
 
         mNode.data.alive = true;
     }
@@ -101,7 +101,7 @@ class AI_MiniBoss01_Seek_and_Destroy
             mEasingX.init( mEasingX.getValue(), NGameDefs::X_EASING_SPEED, 2, NEasing::linear );
 
         mEasingY.init( sprite.getPos().y, gAIData.playerShipSprite.getPos().y,
-            abs( sprite.getPos().y - gAIData.playerShipSprite.getPos().y ) / NGameDefs::PIXEL_PER_SEC_100, NEasing::linear );
+            abs( sprite.getPos().y - gAIData.playerShipSprite.getPos().y ) / NGameDefs::pixel_per_sec_100, NEasing::linear );
     }
 
     void reset()
@@ -139,11 +139,11 @@ class AI_MiniBoss01_Seek_and_Destroy
 
             if( mNode.data.alive )
             {
-                float yPixelPerSec = NGameDefs::PIXEL_PER_SEC_200;
+                float yPixelPerSec = NGameDefs::pixel_per_sec_200;
 
                 if( !gAIData.camera.inViewX( sprite.getTransPos(), sprite.getNode().getRadius() ) )
                 {
-                    yPixelPerSec = NGameDefs::PIXEL_PER_SEC_300;
+                    yPixelPerSec = NGameDefs::pixel_per_sec_300;
 
                     const float wrapDist = NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2;
                     const float directDiff = playerShipSprite.getPos().x - sprite.getPos().x;

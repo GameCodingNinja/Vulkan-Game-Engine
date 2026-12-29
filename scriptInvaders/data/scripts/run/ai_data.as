@@ -31,8 +31,9 @@ bool gAIHeadFilled = false;
 // building08), from the JavaScript game's level state
 array<float> gBuildingTypeYOffset = { 80, 102, 45, 86, 110, 68, 66, 98 };
 
-// The building type of each head in run.loader, in order (the block of 14
-// repeats twice)
+// The building type of each head in buildings.loader, in order (the block of
+// 14 repeats twice). JS derives this per building from its node name suffix;
+// this table is fixed to the loader order (OQ7: buildings are never reordered).
 array<int> gBuildingTypeOrder = { 1, 4, 7, 2, 3, 8, 1, 5, 3, 2, 7, 4, 6, 5 };
 
 // The Y offset of each living building, parallel to gAIData.buildings
@@ -48,7 +49,7 @@ bool gBuildingListFilled = false;
 //
 //  DESC: Fill the living building list from the buildings strategy, once
 //
-void InitBuildingList()
+void initBuildingList()
 {
     if( gBuildingListFilled )
         return;
@@ -70,7 +71,7 @@ void InitBuildingList()
 //
 //  DESC: Fill the AI data if it hasn't been yet
 //
-void InitAIData()
+void initAIData()
 {
     if( gAIData.playerShipStrategy !is null )
         return;
@@ -82,7 +83,7 @@ void InitAIData()
     @gAIData.enemyShotStrategy = StrategyMgr.getStrategy( "_enemy_shot_" );
     @gAIData.buildingsStrategy = StrategyMgr.getStrategy( "_buildings_" );
 
-    InitBuildingList();
+    initBuildingList();
 
     if( gAIData.buildings.length() > 0 )
     {
@@ -96,7 +97,7 @@ void InitAIData()
 //
 //  DESC: Clear the AI data so the next level load fills it again
 //
-void ClearAIData()
+void clearAIData()
 {
     @gAIData.playerShipStrategy = null;
     @gAIData.playerShipSprite = null;
@@ -118,12 +119,12 @@ void ClearAIData()
 //  DESC: Take a building out of the AI's list, before its node is freed
 //  PARAM: CNode @node - the building node
 //
-void RemoveBuildingData( CNode @node )
+void removeBuildingData( CNode @node )
 {
     if( node is null )
         return;
 
-    InitBuildingList();
+    initBuildingList();
 
     const uint id = node.getUniqueId();
 
@@ -136,17 +137,6 @@ void RemoveBuildingData( CNode @node )
             break;
         }
     }
-}
-
-//
-//  DESC: Random int in [minValue, maxValue]
-//
-int RandomInt( int minValue, int maxValue )
-{
-    if( maxValue <= minValue )
-        return minValue;
-
-    return minValue + int( RandomArbitrary( 0, float( maxValue - minValue + 1 ) ) );
 }
 
 //
@@ -235,7 +225,7 @@ void Run_ClearRunAI()
     ClearPest01Data();
     ClearBossData();
     AIMgr.clearGroups();
-    ClearAIData();
+    clearAIData();
 }
 
 //
@@ -268,6 +258,6 @@ class AI_Enemy_Head
 
     void init()
     {
-        InitAIData();
+        initAIData();
     }
 }
