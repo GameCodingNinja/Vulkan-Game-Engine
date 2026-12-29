@@ -165,7 +165,8 @@ final class CRunState : iGameState
     bool mRestartPicked = false;
 
     // The game over menu's picks: rewards and battle time
-    // Developer switch: the player takes no damage and has unlimited boost
+    // PORT: mutable developer switch (OQ6); JS uses the GOD_MODE = false
+    // constant. When true, the player takes no damage and has unlimited boost.
     bool mGodMode = false;
     bool mUnlimitedBoost = mGodMode;
     bool mRapidFire = false;
@@ -181,43 +182,108 @@ final class CRunState : iGameState
     {
         @gRunState = this;
 
-        initClouds();
-        initLevel();
-        initMusic();
-        resetLevelState();
-
-        // Register the AI scripts and load the enemy AI trees (on the main
-        // thread, in the (run) script group where the AI classes live)
-        Spawn( "Run_RegisterAndLoadAI", "(run)" );
-
-        // The collision signal routes hits to the state
+        // Set the collision callback signal
         SetCollisionSignal( @runCollisionCallback );
+
+        // Start the fade script. Its start event pre-updates the strategies
+        // for the game start menu.
+        Spawn( "State_FadeIn" );
+
+        // Clear the event queue. PollEvents() clears its own queue each frame;
+        // this mirrors the JavaScript constructor's initial clear.
+        ActionMgr.clearQueue();
 
         // Clear the last device used so that the button on the start game menu
         // is active by default
         ActionMgr.resetLastUsedDevice();
 
-        // The modal trees are ready; the run starts behind the game start menu
+        // Unblock the menu messaging and activate needed trees
         MenuMgr.activateTree( "pause_tree" );
         MenuMgr.activateTree( "game_start_tree" );
         MenuMgr.activateTree( "game_over_tree" );
         MenuMgr.transitionMenu( "game_start_tree" );
         MenuMgr.allow();
 
-        // Fade in from the startup screen's black. Its start event
-        // pre-updates the strategies for the game start menu.
-        Spawn( "State_FadeIn" );
+        // Register the AI scripts and load the enemy AI trees (on the main
+        // thread, in the (run) script group where the AI classes live)
+        Spawn( "Run_RegisterAndLoadAI", "(run)" );
+
+        // Prepare the strategies to run
+        initLevel();
+
+        // Randomly distribute the clouds
+        initClouds();
+
+        // Init the cameras
+        initCameras();
+
+        // Move the buildings into the active list so the AI and health
+        // character see them. PORT: the engine's strategy.update() runs the
+        // queued activation that JavaScript's addToActiveList() does.
+        mBuildingsStrategy.update();
+
+        // Init the player ship
+        initPlayerShip();
+
+        // Init the misc objects and transient state
+        resetLevelState();
+
+        // Set up the HUD
+        initHud();
+
+        // Initial reward flags and movement easings
+        mUnlimitedBoost = mGodMode;
+        mRapidFire = false;
+        mShieldOverdrive = false;
+
+        mEasingX.clear();
+        mEasingY.clear();
+        mCameraEasingX.clear();
+
+        // Prime the thrust loop paused; ship movement resumes/pauses it
+        SoundMgr.play( "(run)", "player_thrust", true );
+        SoundMgr.pause( "(run)", "player_thrust" );
+
+        // A restart was picked on the game over menu
+        mRestartPicked = false;
+
+        // Shuffle the music rotation and make its first track the channel's
+        initMusic();
     }
 
     //
-    //  DESC: Set up the run's cameras, strategies, player, HUD, and
-    //        clouds from the loaded (run) group
+    //  DESC: Activate and acquire the run's strategies
     //  PARAM: bool reload - the world strategies are still active (a restart),
     //         so only the reloaded buildings need activating
     //
     void initLevel( bool reload = false )
     {
-        // The cameras go back to their XML positions for a fresh start
+        if( reload )
+            StrategyMgr.activateStrategy( "_buildings_" );
+        else
+            StrategyMgr.activateStrategyLst( {"_background_", "_buildingsback_", "_buildingsfront_", "_buildings_", "_forground_"} );
+
+        @mBackgroundStrategy = StrategyMgr.getStrategy( "_background_" );
+        @mPlayerStrategy = StrategyMgr.getStrategy( "_player_ship_" );
+        @mEnemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
+        @mEnemyShotStrategy = StrategyMgr.getStrategy( "_enemy_shot_" );
+        @mUpperHudStrategy = StrategyMgr.getStrategy( "_upper_hud_" );
+        @mLowerHudStrategy = StrategyMgr.getStrategy( "_lower_hud_" );
+        @mBuildingsStrategy = StrategyMgr.getStrategy( "_buildings_" );
+        @mBuildingsbackStrategy = StrategyMgr.getStrategy( "_buildingsback_" );
+        @mBuildingsfrontStrategy = StrategyMgr.getStrategy( "_buildingsfront_" );
+        @mForgroundStrategy = StrategyMgr.getStrategy( "_forground_" );
+    }
+
+    //
+    //  DESC: Restore the cameras from their XML data and rebuild the radar
+    //        swap list
+    //
+    void initCameras()
+    {
+        // PORT: The engine's camera reset restores every camera from
+        // camera.lst, including the forground and train cameras that the
+        // JavaScript restart callback doesn't reinitialize from XML.
         CameraMgr.reset();
         CameraMgr.clearTransList();
         CameraMgr.addToTransList( "runCamera" );
@@ -230,28 +296,10 @@ final class CRunState : iGameState
         CameraMgr.addToTransList( "radarCamera2" );
         CameraMgr.addToTransList( "trainCamera" );
 
-        if( reload )
-            StrategyMgr.activateStrategy( "_buildings_" );
-        else
-            StrategyMgr.activateStrategyLst( {"_background_", "_buildingsback_", "_buildingsfront_", "_buildings_", "_forground_"} );
-
-        @mPlayerStrategy = StrategyMgr.getStrategy( "_player_ship_" );
-        @mEnemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
-        @mEnemyShotStrategy = StrategyMgr.getStrategy( "_enemy_shot_" );
-        @mUpperHudStrategy = StrategyMgr.getStrategy( "_upper_hud_" );
-        @mLowerHudStrategy = StrategyMgr.getStrategy( "_lower_hud_" );
-        @mBuildingsStrategy = StrategyMgr.getStrategy( "_buildings_" );
-        @mBuildingsbackStrategy = StrategyMgr.getStrategy( "_buildingsback_" );
-        @mBuildingsfrontStrategy = StrategyMgr.getStrategy( "_buildingsfront_" );
-        @mForgroundStrategy = StrategyMgr.getStrategy( "_forground_" );
-
         // Restore the radar swap list (a restart cleared it)
         mRadarCamAry.resize( 0 );
         mRadarCamAry.insertLast( mRadarCamera1 );
         mRadarCamAry.insertLast( mRadarCamera2 );
-
-        initPlayerShip();
-        initHud();
     }
 
     //
@@ -330,6 +378,8 @@ final class CRunState : iGameState
         mWaitForFullShield = false;
 
         // The game start menu is up, so the first update doesn't crossfade
+        // (the polling equivalent of JS's gameStartStopToggle = false and
+        // pauseGameTimers() in the constructor/initMiscObjects)
         mMenuWasActive = true;
         pauseGameTimers();
     }
@@ -466,10 +516,6 @@ final class CRunState : iGameState
         mWaitForFullBoost = false;
         mShieldButtonPress = EAP_UP;
         mWaitForFullShield = false;
-
-        mEasingX.init( 0, 0, 0.25, NEasing::linear );
-        mEasingY.init( 0, 0, 0.25, NEasing::linear );
-        mCameraEasingX.init( 0, 0, 0.25, NEasing::linear );
 
         // Shared mini-boss/boss ram cooldown, starting expired
         mCollisionTimer.reset( NGameDefs::MINI_BOSS_RAM_COOLDOWN );
@@ -650,50 +696,76 @@ final class CRunState : iGameState
             // its fade-out coroutine returns. The event still carries the
             // fade type (ESE_GAME_RELOAD) as in the JavaScript game.
         }
-        // Gameplay input. Releases are checked even while a menu is up so
-        // the ship doesn't keep moving after it closes. User events are
-        // state/menu events, not input (JS checks event instanceof GenericEvent).
-        else if( (event.type < EVENT_USER) && !mPlayerDead )
+        // Gameplay input. User events are state/menu events, not input
+        // (JS checks event instanceof GenericEvent).
+        else if( event.type < EVENT_USER )
         {
+            // Fire button released (checked even when a menu is up, so it
+            // can't get stuck held)
             if( ActionMgr.wasAction( event, mShootId, EAP_UP ) )
                 mShootHeld = false;
 
-            if( ActionMgr.wasAction( event, mShootId, EAP_DOWN ) && !MenuMgr.isActive() )
-            {
-                firePlayerShot();
-
-                // Rapid fire keeps firing while the button is held (see update())
-                mShootHeld = true;
-                mRapidFireTime = NGameDefs::RAPID_FIRE_INTERVAL;
-            }
-
-            if( ActionMgr.wasAction( event, mBoostId, EAP_UP ) )
-                handleBoostRelease();
-
+            // Shield button released (checked even when a menu is up, so it
+            // can't get stuck on)
             if( ActionMgr.wasAction( event, mShieldId, EAP_UP ) )
             {
                 mShieldButtonPress = EAP_UP;
                 setShield( false );
             }
 
-            handleShipMovement( event );
-
-            if( ActionMgr.wasAction( event, mBoostId, EAP_DOWN ) && !MenuMgr.isActive() && !mBossBrake )
+            if( !MenuMgr.isActive() && mShipSprite.isCollisionEnabled() )
             {
-                mBoostButtonPress = EAP_DOWN;
-                handleBoostActivation();
-            }
+                // Handle the ship movement
+                handleShipMovement( event );
 
-            if( ActionMgr.wasAction( event, mShieldId, EAP_DOWN ) && !MenuMgr.isActive() )
-            {
-                mShieldButtonPress = EAP_DOWN;
-
-                // Needs some charge, so an empty bar doesn't flash the shield
-                if( !isBarMin( mShieldBar ) && (!mWaitForFullShield || isBarMax( mShieldBar )) )
+                if( ActionMgr.wasAction( event, mShootId, EAP_DOWN ) )
                 {
-                    mWaitForFullShield = false;
-                    setShield( true );
+                    firePlayerShot();
+
+                    // With Rapid Fire, keep firing while the button is held
+                    // (see update())
+                    mShootHeld = true;
+                    mRapidFireTime = NGameDefs::RAPID_FIRE_INTERVAL;
                 }
+                // Boost is ignored during the boss slow-down (a release
+                // still lets the boost bar recharge)
+                else if( ActionMgr.wasAction( event, mBoostId, EAP_DOWN ) && !mBossBrake )
+                {
+                    mBoostButtonPress = EAP_DOWN;
+                    handleBoostActivation();
+                }
+                else if( ActionMgr.wasAction( event, mBoostId, EAP_UP ) )
+                {
+                    handleBoostRelease();
+                }
+
+                // Shield. After a full drain, it can't come back up until the
+                // bar is full again (except with Shield Overdrive). The bar
+                // only recharges while the button is up, so holding it stalls
+                // the recharge.
+                if( ActionMgr.wasAction( event, mShieldId, EAP_DOWN ) )
+                {
+                    mShieldButtonPress = EAP_DOWN;
+
+                    // Needs some charge, so an empty bar doesn't flash the
+                    // shield up for a frame
+                    if( !isBarMin( mShieldBar ) &&
+                        (!mWaitForFullShield || isBarMax( mShieldBar )) )
+                    {
+                        mWaitForFullShield = false;
+                        setShield( true );
+                    }
+                }
+            }
+            // Movement and boost releases are checked even when a menu is up,
+            // so the ship doesn't keep flying after the menu closes. Presses
+            // wait for the menu to close (see handleShipMovement()).
+            else if( MenuMgr.isActive() && mShipSprite.isCollisionEnabled() )
+            {
+                handleShipMovement( event );
+
+                if( ActionMgr.wasAction( event, mBoostId, EAP_UP ) )
+                    handleBoostRelease();
             }
         }
     }
@@ -881,10 +953,14 @@ final class CRunState : iGameState
     {
         MenuMgr.update();
 
-        // Pause the run's looping sounds behind a menu, as the JavaScript game does
+        // Pause the run's looping sounds behind a menu, as the JavaScript game does.
+        // PORT: the engine has no script-facing menu transition event carrying the
+        // menu pointer, so edge-detecting MenuMgr.isActive() here drives the same
+        // pause/resume and crossfade work as JS's EME_MENU_TRANS_IN/OUT handlers.
         const bool menuActive = MenuMgr.isActive();
 
-        // Keep the showing menu's name for the close crossfade check
+        // Keep the showing menu's name for the close crossfade check, the
+        // equivalent of JS event.arg[1].name on TRANS_OUT
         if( menuActive )
             mActiveMenuName = MenuMgr.getActiveMenu().getName();
 
@@ -1405,12 +1481,14 @@ final class CRunState : iGameState
     //
     void handleTrainSpawn( float easingVal )
     {
+        const float halfWidth = Settings.getDeviceSizeHalf().w;
+
         if( mTrainSprite !is null )
         {
             mTrainSprite.incPos( (mTrainDir * HighResTimer.getElapsedTime()) + -easingVal );
 
-            if( ((mTrainDir == 1) && ((mTrainSprite.getTransPos().x - mTrainNode.getRadius()) > 640)) ||
-                ((mTrainDir == -1) && ((mTrainSprite.getTransPos().x + mTrainNode.getRadius()) < -640)) )
+            if( ((mTrainDir == 1) && ((mTrainSprite.getTransPos().x - mTrainNode.getRadius()) > halfWidth)) ||
+                ((mTrainDir == -1) && ((mTrainSprite.getTransPos().x + mTrainNode.getRadius()) < -halfWidth)) )
             {
                 StrategyMgr.deactivateStrategy( "_train_" );
                 @mTrainStrategy = null;
@@ -1429,47 +1507,48 @@ final class CRunState : iGameState
             if( RandomArbitrary( 0, 2 ) < 1 )
             {
                 mTrainDir = -1;
-                mTrainSprite.setPos( 640 + mTrainNode.getRadius(), -298 );
+                mTrainSprite.setPos( halfWidth + mTrainNode.getRadius(), -298 );
             }
             else
             {
                 mTrainDir = 1;
-                mTrainSprite.setPos( -(640 + mTrainNode.getRadius()), -298 );
+                mTrainSprite.setPos( -(halfWidth + mTrainNode.getRadius()), -298 );
             }
         }
     }
 
     //
-    //  DESC: Update the run progress and text
+    //  DESC: Update the run progress and text. The score value is integral,
+    //        as all the scoring constants are ints.
     //
-    void updateHudProgress( float value )
+    void updateHudProgress( int value )
     {
         if( isBarMax( mHudProgressBar ) )
         {
             mHudProgressBar.setProgressBarValue( 0 );
             mHudProgressBar.setProgressBarMaxValue( mHudProgressBar.getProgressBarMaxValue() + 1 );
 
-            mPlayerRun += int(value);
+            mPlayerRun += value;
             mHudRunFont.createFontString( "Run " + formatInt( mPlayerRun ) );
             SoundMgr.play( "(run)", "run_up" );
 
-            // Enable the health character at run 3, as the JavaScript game does
-            if( (mPlayerRun == NGameDefs::HEALTH_CHAR_THRESHOLD) && mHealthSpawnTimer.isDisabled() )
+            // Enable mini-boss spawns when the earliest run threshold is reached
+            if( (mPlayerRun >= NGameDefs::MINI_BOSS_01_RUN_THRESHOLD) && !mAllowMiniBoss )
             {
-                mHealthSpawnTimer.reset();
+                mMiniBossSpawnTimer.reset();
+                mAllowMiniBoss = true;
             }
 
-            // Enable the Pest spawns at their threshold
+            // Enable Pest spawns at their threshold
             if( (mPlayerRun >= NGameDefs::PEST_RUN_THRESHOLD) && mPestSpawnTimer.isDisabled() )
             {
                 mPestSpawnTimer.reset();
             }
 
-            // Enable mini-boss spawns at the first threshold
-            if( (mPlayerRun >= NGameDefs::MINI_BOSS_01_RUN_THRESHOLD) && !mAllowMiniBoss )
+            // Enable the health character at run 3
+            if( (mPlayerRun == NGameDefs::HEALTH_CHAR_THRESHOLD) && mHealthSpawnTimer.isDisabled() )
             {
-                mMiniBossSpawnTimer.reset();
-                mAllowMiniBoss = true;
+                mHealthSpawnTimer.reset();
             }
 
             // Spawn the wrecks faster as the run rises
@@ -2114,40 +2193,71 @@ final class CRunState : iGameState
 
     //
     //  DESC: Restart the run after the game over menu's Ok: reload the
-    //        run's strategies, init them again, apply the menu's picks,
-    //        and open the game start menu for the new run
+    //        run's strategies, init them again, apply the menu's picks.
+    //        runRestartFade() closes the game over menu, opens the game
+    //        start menu, and fades back in after this returns.
     //
     void restartGame()
     {
-        // The run's sounds stop so the pause menu can't resume them.
+        // Stop all the run sounds so the pause menu doesn't resume them.
         // Re-prime the thrust loop (the ship movement resumes/pauses it).
         SoundMgr.stopGroup( "(run)" );
         SoundMgr.play( "(run)", "player_thrust", true );
         SoundMgr.pause( "(run)", "player_thrust" );
 
+        // Back to the rotation's track (a game over in a boss battle leaves
+        // the boss music current)
         resetMusicChannel();
 
-        // Let go of the strategies, then reload the run's five, as the
-        // JavaScript game's -reloadrun- does
+        // Clear the (run) group's AI state and groups at the JS cleanup point
+        scriptCleanupCallback.call();
+
+        // Let go of the handles, then reload the run's five strategies in
+        // the JavaScript game's -reloadrun- order
         releaseLevelHandles();
         StrategyMgr.deleteStrategyLst( {"_buildings_", "_enemy_", "_enemy_shot_", "_player_ship_", "_train_"} );
 
         StrategyLoader.loadGroup( "-reload-" );
 
-        // A fresh run: cameras, strategies, player, HUD, clouds, timers
+        // Reactivate strategies and acquire their handles
         initLevel( true );
-        StrategyMgr.sort();
+
+        // Move the buildings into the active list so the AI script tree has
+        // access to the sprites. PORT: strategy.update() runs the queued
+        // activation that JavaScript's addToActiveList() does.
+        mBuildingsStrategy.update();
+
+        // Init the player ship
+        initPlayerShip();
+
+        // Activate the new ship node now: the game start menu is up during
+        // the reload fade, so RunState.update() won't update the player ship
+        // strategy until the menu closes (PORT equivalent of addToActiveList)
+        mPlayerStrategy.update();
+
+        // Init misc objects and transient state
         resetLevelState();
 
-        // One update moves the new nodes into the active lists, so they show
-        // behind the game start menu while the strategy updates are paused
-        StrategyMgr.update();
-        mPlayerStrategy.update();
-        mUpperHudStrategy.update();
-        mLowerHudStrategy.update();
-        mEnemyStrategy.update();
+        StrategyMgr.sort();
 
-        // The game over menu's picks apply to the new run
+        // The cameras go back to their XML positions for the fresh run
+        initCameras();
+
+        // Reset movement and easings (resetLevelState() also resets the
+        // movement and boost fields; these mirror the JS restart callback)
+        mMoveDirX = MOVE_NULL;
+        mMoveDirY = MOVE_NULL;
+        mLastMoveDirX = MOVE_NULL;
+        mLastMoveAction = EAP_IDLE;
+
+        mEasingX.clear();
+        mEasingY.clear();
+        mCameraEasingX.clear();
+
+        // Reset the HUD text and progress
+        initHud();
+
+        // Apply the game over menu's picks to the new run
         setupRewards();
 
         // Clear the last device used so that the button on the start game menu
@@ -2181,6 +2291,10 @@ final class CRunState : iGameState
         mRapidFire = false;
         mShieldOverdrive = false;
 
+        // JS sets slowHealTimer = null in initMiscObjects and creates a new
+        // Timer only when Heal Over Time is picked; keep it disabled otherwise
+        mSlowHealTimer.disable();
+
         if( featureIndex == NGameDefs::REWARD_FEATURE_UNLIMITED_BOOST )
         {
             mUnlimitedBoost = true;
@@ -2194,6 +2308,7 @@ final class CRunState : iGameState
         else if( featureIndex == NGameDefs::REWARD_FEATURE_HEAL_OVER_TIME )
         {
             mSlowHealTimer.reset( 2000 );
+            mSlowHealTimer.resume();
         }
         else if( featureIndex == NGameDefs::REWARD_FEATURE_RAPID_FIRE )
         {
@@ -2253,16 +2368,14 @@ final class CRunState : iGameState
     //
     void setStrategyFrame( CStrategy @strategy, int frame )
     {
+        // As in JS, set the variant on every active node unconditionally. All
+        // the world-strategy sprites have the three frame variants (day/night/
+        // dawn), so the engine's unchecked texture index is always in range.
         for( uint i = 0; i < strategy.getActiveCount(); ++i )
         {
-            CNode @node = strategy.getActiveNode( i );
-
-            if( node.getType() == ENodeType::SPRITE )
-            {
-                CSprite @sprite = node.getSprite();
-                if( frame < int(sprite.getFrameCount()) )
-                    sprite.setFrame( uint(frame) );
-            }
+            CSprite @sprite = strategy.getActiveNode( i ).getSprite();
+            if( sprite !is null )
+                sprite.setFrame( uint(frame) );
         }
     }
 
@@ -2316,6 +2429,9 @@ final class CRunState : iGameState
 
         // The radar strip: the top of the screen, in design space. It starts
         // 3 pixels above the top so the radar scene clears the strip's line.
+        // PORT: JS sets a backing-buffer pixel viewport of viewH*0.09 high
+        // by viewH*RADAR_SCALE; the Vulkan engine takes a design-space rect,
+        // matching the radar cameras' 1280x66 projection in camera.lst.
         Device.setViewport( 0, 0, 1280, 66 );
         mBuildingsStrategy.render( mRadarCamera1 );
         mEnemyStrategy.render( mRadarCamera1 );
@@ -2349,17 +2465,16 @@ void runRestartFade()
 {
     ScreenFade( 1, 0, 500, NStateDefs::ESE_GAME_RELOAD );
 
-    // Fade out complete: close the game over menu and restart the run
-    MenuMgr.transitionMenu( "game_over_tree" );
-
-    // Clear the (run) group's AI state before its strategies reload. The
-    // function is registered by that group with the C++ callback slot.
-    scriptCleanupCallback.call();
-
+    // Fade out complete. PORT: the coroutine runs the synchronous reload
+    // inline rather than waiting on the ESE_FADE_OUT_COMPLETE event handled
+    // by the JavaScript game; the event still carries ESE_GAME_RELOAD.
     if( gRunState !is null )
         gRunState.restartGame();
 
-    // Fade in start: display the game start menu and show it
+    // Close the game over menu (left up during the reload) and open the
+    // game start menu for the new run
+    MenuMgr.transitionMenu( "game_over_tree" );
+
     if( gRunState !is null )
         gRunState.displayGameStartMenu();
 

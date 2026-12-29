@@ -1,7 +1,8 @@
 <loader>
 
-    <!-- The player ship, also reloaded on restart (-reload-). Loaded before the
-         enemies, which refer to the player ship during the load. -->
+    <!-- The player ship, also reloaded on restart (-reload-). Loaded before
+         the enemies in the initial -run- group; the reload order follows the
+         JavaScript game (-reloadrun-). -->
     <strategy name="_player_ship_" defaultGroup="(run)">
         <node name="player_ship" instance="player_ship"/>
     </strategy>

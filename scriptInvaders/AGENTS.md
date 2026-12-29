@@ -92,23 +92,29 @@ same repository. Data and script groups for the level are named `(run)`.
     the lights, and the `-run-` strategies), then loads the menu actions
     and the `(menu)` menus. Add run assets to `loadRunAssets()` and their
     sprites to its strategies in XML.
-  - `CRunState` (`runstate.as`) is the level. It activates the world
-    strategies and the modal menu trees (`pause_tree`, `game_start_tree`,
-    `game_over_tree`), shows the game start menu, calls `MenuMgr.allow()`,
-    and spawns `State_FadeIn` (fade type `ESE_FADE_GAME_STATE_CHANGE`).
-    Its `ESE_FADE_IN_START` handler pre-updates `StrategyMgr`, the lower
-    and upper HUD, enemy, and player strategies for the game start menu,
-    as JS does. It sets up the
-    player ship, the HUD, the radar cameras, and the collision signal, and
-    spawns `Run_RegisterAndLoadAI` (the `(run)` group registers the AI
-    scripts and loads the enemy trees on the main thread). Each frame it
-    updates the menus, and while no menu is active it runs the JS update
-    order: easings and camera brake, `handleBossScreenLock()`,
-    `handleEnemySpawn()`, Rapid Fire, train, clouds, radar, music,
-    slow-heal, boost/shield bars, camera/ship moves and wraps, then the
-    strategy updates (manager, upper/lower HUD, enemy, enemy shot, player).
-    `handleEnemySpawn()` does the swarm-gone Pest timer reset and Pest spawn
-    timer, then one of wreck00, mini-boss, or health character. Enemy
+  - `CRunState` (`runstate.as`) is the level. Its `init()` sets the
+    collision signal, spawns `State_FadeIn` (fade type
+    `ESE_FADE_GAME_STATE_CHANGE`), clears the event queue and last device,
+    activates the menu trees (`pause_tree`, `game_start_tree`,
+    `game_over_tree`) with `MenuMgr.allow()`, spawns
+    `Run_RegisterAndLoadAI` (the `(run)` group registers the AI scripts and
+    loads the enemy trees on the main thread), activates the world
+    strategies, places the clouds (once, on the initial load), resets the
+    cameras, moves the buildings into the active list, initializes the
+    player ship and timers/state, sets up the HUD, initializes the reward
+    flags and easings, primes `player_thrust` paused, and shuffles/selects
+    the music rotation. Its `ESE_FADE_IN_START` handler pre-updates
+    `StrategyMgr`, the lower and upper HUD, enemy, and player strategies for
+    the game start menu, as JS does. Each frame it updates the menus, and
+    while no menu is active it runs the JS update order: easings and camera
+    brake, `handleBossScreenLock()`, `handleEnemySpawn()`, Rapid Fire,
+    train, clouds, radar, music, slow-heal, boost/shield bars, camera/ship
+    moves and wraps, then the strategy updates (manager, upper/lower HUD,
+    enemy, enemy shot, player). Gameplay input matches JS: shoot and shield
+    releases are always processed, the menu-active/alive branches preserve
+    the JS movement/shoot/boost/shield ordering, and user events are not
+    input. `handleEnemySpawn()` does the swarm-gone Pest timer reset and Pest
+    spawn timer, then one of wreck00, mini-boss, or health character. Enemy
     collision hit/death scoring is in the run state's `collisionCallBack()`,
     as in the JavaScript game: `wreck00Hit()` handles passive/aggressive
     kills, `buildingSaveBonus()` (heal/bonus with the shaking state queried
@@ -134,12 +140,15 @@ same repository. Data and script groups for the level are named `(run)`.
     menus pause the seven JS-paused timers through
     `pauseGameTimers()`/`resumeGameTimers()`, while slow-heal and
     collision/ram timing stay wall-clock; per-enemy ram times use
-    `HighResTimer.getTime()`. Its member initializers acquire the strategy
-    (including the background strategy), camera (including radar and
-    train), player/HUD references, radar list, and cached action ids like
-    the JS constructor; `init()` calls `initClouds()` once to place the
-    clouds using the background strategy, then `initLevel()`, `initMusic()`,
-    and `resetLevelState()`, and does the state-change work. The player's
+    `HighResTimer.getTime()`. Menu pause/resume, crossfades, and the
+    shoot/shield reset are driven by edge-detecting `MenuMgr.isActive()` in
+    `update()` because the engine has no script-facing menu transition event
+    with the menu pointer; the state caches the active menu's name for the
+    close crossfade. `updateHudProgress()` adds integral score values and
+    checks thresholds in JS order (mini-boss, pest, health, wreck).
+    `init()` and restart keep the JS constructor/callback order where the
+    engine allows, and document the engine camera reset and strategy
+    activation adaptations. The player's
     fire tail runs its `PlayerShip_FireTailAnim` script on the
     `player_fire_tail` sprite, prepared in `initPlayerShip()`; it loops at
     24 fps with `PlayAnim` while the tail sprite is visible, matching the
@@ -155,18 +164,22 @@ same repository. Data and script groups for the level are named `(run)`.
     list at once, counts it in `gBuildingsFallingCount`, and dispatches
     `EGE_BUILDING_DESTROYED` with the standing + still-falling count; 0
     opens the menu), and restarts from it through `runRestartFade`: a
-    500 ms fade out with fade type `ESE_GAME_RELOAD`, close the game over
-    menu, `(run)` AI cleanup through
-    `scriptCleanupCallback`, the five level strategies deleted and reloaded
-    (`-reload-`), rewards and battle time applied (`setupRewards()` reads both
-    menu selections and calls `setBattleTime(battleTimeIndex)`, which sets the
-    train node's frame directly even while inactive, as in JS), then a
-    500 ms fade in with `ESE_GAME_RELOAD` starting
-    `displayGameStartMenu()` (default start menu text
-    and `game_start_tree` transition). The port runs that reset inline in
-    the fade coroutine rather than on the fade-out complete event (a `PORT`
-    note in the handler); the fade events still carry the JS fade type. Only
-    the first `EGE_RESTART` pick is
+    500 ms fade out with fade type `ESE_GAME_RELOAD`, `restartGame()` stops the
+    run sounds, re-primes `player_thrust` paused, resets the music channel,
+    clears the `(run)` AI state/groups through `scriptCleanupCallback`, and
+    deletes and reloads the five level strategies in JS `-reloadrun-` order
+    (`enemy`, `enemy_shot`, `buildings`, `player_ship`, `train`); it then
+    activates the buildings and player strategy nodes for the active lists,
+    initializes the player ship and misc state, sorts strategies, resets the
+    cameras, movement/easings, HUD, rewards, and last device; `runRestartFade`
+    then closes the game over menu and opens the game start menu, followed by
+    a 500 ms fade in with `ESE_GAME_RELOAD`. `setupRewards()` reads both menu selections
+    and calls `setBattleTime(battleTimeIndex)`, which sets the train node's
+    frame directly even while inactive, as in JS; the slow-heal timer is
+    enabled only when that reward is picked. The port runs that reset inline
+    in the fade coroutine rather than on the fade-out complete event (a
+    `PORT` note in the handler); the fade events still carry the JS fade
+    type. Only the first `EGE_RESTART` pick is
     accepted (`mRestartPicked`, reset when the game over menu opens). Opening
     a menu drops `mShootHeld`/shield state and pauses timers/looping sounds;
     music crossfades to ambient only if music is enabled and ambient is paused,
@@ -175,15 +188,17 @@ same repository. Data and script groups for the level are named `(run)`.
     over show. Clouds are initialized once with `initClouds()` on the initial load and
     kept across restarts (`releaseLevelHandles()` doesn't clear
     `mClouds`/`mCloudSpeed`; `destroy()` does), using JS's discrete `RandInt`
-    values and `Settings.getDeviceSizeHalf().w` for the wrap edge. The camera easing brakes as it nears 400 px
+    values; train off-screen positions use `Settings.getDeviceSizeHalf().w`.
+    The camera easing brakes as it nears 400 px
     from the screen center, like the JavaScript game, so the ship stops
     without overshoot, and the ship stays 90 px from the screen sides (60 px
     while the boss screen is locked). The vertical edge stop resets the Y
     easing at once. Boost and shield buttons use JS `EAP_UP`/`EAP_DOWN`/
     `EAP_IDLE` states; their bars recharge while the button is up, hide at
     full, and shield recharge waits for `EAP_UP`; unlimited boost stays full
-    and hides on release. The developer switch `CRunState::mGodMode` (false by
-    default) makes the player take no damage and have unlimited boost. The
+    and hides on release. The port-only developer switch `CRunState::mGodMode`
+    (false by default, OQ6) makes the player take no damage and have unlimited
+    boost. The
     developer-only `device.cursor` settings from
     `data/settings/settings.json` are applied by `MenuMgr.update()`: the engine
     hides the cursor during gameplay when `hideDuringGamePlay` is true, keeps
@@ -232,9 +247,9 @@ same repository. Data and script groups for the level are named `(run)`.
   level's strategies: the background and clouds, the buildings back and
   front, the buildings, the foreground, the train, the player ship, the
   upper and lower HUD, and the enemies and enemy shots. The `-reload-`
-  group lists the five level strategies (buildings, player ship, enemies,
-  enemy shots, train) that a restart deletes and reloads. A loader on the
-  load thread must not use `activate="true"`.
+  group lists the five level strategies that a restart deletes and reloads
+  in JavaScript `-reloadrun-` order (enemy, enemy shot, buildings, player
+  ship, train). A loader on the load thread must not use `activate="true"`.
 - The `(run)` script group holds the level's sprite and AI scripts. A
   sprite script that shouldn't act during the update that activates its
   node behind a menu `Suspend()`s once first.
