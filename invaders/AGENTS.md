@@ -30,7 +30,7 @@ engine's original software rasterizer.
   the JavaScript engine, the bar counts files: each frame the main thread
   sets it, through the control it finds once, to the library's file load
   count (`NGenFunc::GetLoadCount()`) since the end of `Init()`, out of
-  `LOAD_FILE_COUNT` (currently 176). The load logs the real count ("StartUp State load
+  `LOAD_FILE_COUNT` (currently 181). The load logs the real count ("StartUp State load
   complete!: N files"); update `LOAD_FILE_COUNT` when assets change. When the thread's `ESE_THREAD_LOAD_COMPLETE`
   (0x9003) event arrives, it loads the sounds and starts the minimum-logo
   wait: the finished bar holds for 500 ms and the logo stays up until
@@ -81,10 +81,12 @@ engine's original software rasterizer.
   maps `run.xml` glyphs through the run sprite sheet), the default light
   group, and the `-run-` loader group (`run`, `train`, `buildings`,
   `playership`, `enemy`, `enemyshot`). The loaders create `_enemy_` and
-  `_enemy_shot_` from their Phase 5 templates: `enemy.strategy` holds
-  `explode`, `wreck00_ship`, `health_character`, and `help`;
-  `enemyshot.strategy` holds `wreck00_shot`. The `wreck00.ai` tree is
-  loaded later in `Init()` (see below).
+  `_enemy_shot_` from their Phases 5-6 templates: `enemy.strategy` holds
+  `explode`, `wreck00_ship`, `mini_boss_00_ship`, `mini_boss_01_ship`,
+  `health_character`, and `help`; `enemyshot.strategy` holds
+  `wreck00_shot` and `mini_boss_00_mine`. The `wreck00.ai`,
+  `mini_boss_00.ai`, and `mini_boss_01.ai` trees are loaded later in
+  `Init()` (see below).
   `Init()` sets the collision signal to `CRunState::collisionCallBack`,
   prepares the state-change `ScreenFade`, clears the event queue, resets the
   last used device, allows menu actions and activates/transitions
@@ -105,9 +107,11 @@ engine's original software rasterizer.
   at the first; and sets the menu/pause defaults. It also schedules the
   main-thread script `Run_RegisterAndLoadAI` in the `(run)` group with
   `CScriptMgr::prepareSpawn()`: `AIMgr.registerHead("AI_Enemy_Head")`,
-  `Wreck00_RegisterAI()` (the wreck00 group/leaves), and `wreck00.ai`
-  loading have to run in the `(run)` module context, an engine-required
-  main-thread timing difference from the JavaScript game's `load()`. The
+  `Wreck00_RegisterAI()` (the wreck00 group/leaves and `wreck00.ai`), and
+  `MiniBoss00_RegisterAI()`/`MiniBoss01_RegisterAI()` (their leaves and
+  `mini_boss_00.ai`/`mini_boss_01.ai`) have to run in the `(run)` module
+  context, an engine-required main-thread timing difference from the
+  JavaScript game's `load()`. The
   player is the `SPlayerShip` struct (strategy, node, object, sprite,
   health/boost/shield bars, shield and fire-tail sprites, fire-tail paused
   flag, speed, boost and shield button/wait state, collision timer), the
@@ -145,8 +149,8 @@ engine's original software rasterizer.
   manager's current press/release mask to IDLE/DOWN/UP.
   `restartGame()` stops `(run)` audio, re-primes the paused thrust loop,
   resets the music channel, calls `CScriptMgr::Instance().call("(run)",
-  "Run_ClearRunAI")` to clear AI heads, wreck/health state, group state,
-  destroyed-building ids, and `gAIData` before its strategies reload, then
+  "Run_ClearRunAI")` to clear AI heads, wreck/health/mini-boss state, group
+  state, destroyed-building ids, and `gAIData` before its strategies reload, then
   releases level pointers, deletes `_buildings_`, `_enemy_`, `_enemy_shot_`,
   `_player_ship_`, and `_train_`, loads `-reload-` (buildings, player ship,
   enemy, enemy shot, train), activates and updates `_buildings_`, recomputes
@@ -168,11 +172,20 @@ engine's original software rasterizer.
   are present, with wreck00's helping handled now (`Wreck00_IsShaking`,
   `HealthCharacter_ClearTarget`) and the future script helper calls
   (`Pest00_ApplyShotHit`, `Pest01_Killed`, `Boss00_IsVulnerable`/
-  `Boss00_ApplyShotHit`) staged for later phases. Wreck00 kills call
+  `Boss00_ApplyShotHit`) staged for later phases. The mini-boss branches are
+  complete: ram uses the shared `playerShip.collisionTimer` (1 s), mines deal
+  5 damage and prepare `hit` (`Wreck00Shot_Hit`), and player shots use
+  per-node hit counts (`incMiniBossHit`) and kill at the scaled count
+  (`updateHudProgress` 5 for 00 and 3 for 01, `prepare("die")`, loop fade
+  stop, spawn timer reset, and +5 next hit count capped at 60). Wreck00
+  kills call
   `updateHudProgress(1)` in passive mode (frame 0) and
   `updateHudProgress(2 + buildingSaveBonus)` in aggressive mode (frame 1,
   three hits), where `buildingSaveBonus` heals 10 when `Wreck00_IsShaking`
   says it is attacking a building and returns 2 bonus points.
+  `updateHudProgress()` also enables mini-boss spawns when the run reaches
+  `MINI_BOSS_01_RUN_THRESHOLD` (3), resetting `m_miniBossSpawnTimer` and
+  setting `m_allowMiniBoss`.
   `GOD_MODE` is a false developer constant that grants damage immunity and
   unlimited boost when changed.
   `Update()` runs the fade script and `CMenuMgr::update()` (which also
@@ -193,7 +206,13 @@ engine's original software rasterizer.
   `BOSS00_WRECK00_SPAWN_SLOWDOWN`th tick during the boss battle), and
   increments `m_wreck00Max` on `m_wreck00MaxTimer` up to `MAX_WRECK00`; else
   if the mini-boss timer expires (`expired(false, true)`) disables it and
-  leaves the Phase 6 spawn hook; else if the health timer is expired
+  calls the Phase 8 `spawnBoss()` stub when both `m_foughtMiniBoss00` and
+  `m_foughtMiniBoss01` are set, otherwise chooses `mini_boss_00_ship`, or at
+  run ≥ 5 picks `mini_boss_01_ship` 60% / `mini_boss_00_ship` 40% and swaps
+  after a streak of 2, marks the fought flag, updates the streak, spawns the
+  ship at X = player X + wrap distance (wrapped into the map) and Y = design
+  height + radius/2, and sets rotation 0 or 180 at random; else if the
+  health timer is expired
   (`expired(false, false)`), counts free buildings with `isBuildingFree()`
   (calling `Run_IsBuildingFree` in `(run)`, which excludes destroyed and
   enemy-targeted buildings), picks one at random, plays
@@ -212,7 +231,8 @@ engine's original software rasterizer.
   enemy shots, player), `CDevice::clearViewport()`, upper HUD, and menus.
   The `(run)` script group holds `state_defs.as`, `shared_utilities.as`,
   `game_defs.as` (plain constants ported from `gamedefs.js` and the run
-  state's wreck00/shooter constants; game events match `gamedefs.h`),
+  state's wreck00/shooter/mini-boss/mine constants; game events match
+  `gamedefs.h`),
   `utilityscripts.as` (`PlayAnim`), `runscripts.as`
   (`Explode_animation`, `Building_Die`, `EnemyShip_CheckForCollideWithPlayer`,
   `Building_MarkDestroyed`/`Building_IsDestroyedById`), `health_character.as`
@@ -229,8 +249,32 @@ engine's original software rasterizer.
   `Roam`/`DescendToBuilding`/`DestroyBuilding` with the JS constants, easing,
   hover/path shape, building lock/save state and attack shake), `wreck00.as`
   (`AI_Wreck00`, `Wreck00Ship_Shoot`, `Wreck00Shot_Hit`, `Wreck00Ship_Hit`,
-  `Wreck00_IsShaking`, `Wreck00Ship_Die`), and the retained placeholder
-  `run.as`. `Explode_animation` derives its owner strategy from the hit ship
+  `Wreck00_IsShaking`, `Wreck00Ship_Die`), `miniboss_shared.as`
+  (`CMiniBossData` with `moveX`/`alive` keyed by node unique id, `MiniBossData`,
+  `RemoveMiniBossData`, `ClearMiniBossData`, `CMiniBossNode`),
+  `miniboss00_ai.as` (`MiniBoss00_RegisterAI`, `AI_MiniBoss00_Descend`/
+  `Go`/`DropMines`), `miniboss00.as` (`AI_MiniBoss00`, `MiniBoss00Ship_Hit`,
+  `MiniBossTriangleArea`, `MiniBossRandomPointOnShip`, `MiniBoss00Ship_Die`,
+  `MiniBoss00Mine_Drop`), `miniboss01_ai.as` (`MiniBoss01_RegisterAI`,
+  `AI_MiniBoss01_Descend`/`Seek_and_Destroy`), `miniboss01.as`
+  (`AI_MiniBoss01`, `MiniBoss01Ship_Hit`, `MiniBoss01Ship_Die`), and the
+  retained placeholder `run.as`. The mini-boss AI leaves follow JS easing:
+  descend (00 picks a random height 0/-33/-50 and fades its descend sound to
+  the loop; 01 descends to the player's height and starts its loop), 00 Go
+  (3 s linear X speed shared with DropMines through `CMiniBossData.moveX`,
+  map wrap), 00 DropMines (conditional behind/close/height/in-view and
+  camera `inViewWrapped` check, vertical speed lead, scatter clamp, drop
+  with ship velocity/target height), and 01 Seek_and_Destroy (chases player
+  height, off-screen speed-up to 300 and wrap-aware facing flip). The ship
+  scripts handle hit explosions/hiding player shots, 00's fall with
+  spinning and random death bursts inside its collision polygon (using
+  `Explode_animation`'s offset overload, no separate `DeathBurst_animation`;
+  bursts follow the falling ship), 01's fall/spin with `data.alive = false`,
+  and 00's mine (drag, gravity, tumble, map wrap, lifetime 6 s, player/shield
+  collision check). Both dies call `RemoveAIHead`, `RemoveMiniBossData`, and
+  destroy their node; `MiniBoss00Ship_Die` leaves the AI running while it
+  falls so 00's Go keeps moving X, while 01's `alive = false` stops its Y
+  seek but keeps X moving. `Explode_animation` derives its owner strategy from the hit ship
   (player vs enemy), computes its position from `projectileSprite` and
   `shipSprite`, follows the ship except the health character, and frees its
   node when the animation ends; because a wreck or health character can be
@@ -256,12 +300,17 @@ engine's original software rasterizer.
   `Run_RegisterAndLoadAI` and `Run_ClearRunAI`; `AIMgr.registerHead`,
   `registerGroup`, `registerLeaf`, and `loadFromXML` run on the main thread
   when the spawned script executes, while `clearGroups` and the script-side
-  data clears run on restart. The AI group owns the lock cap/cooldown and
-  the wreck00 AI classes own per-enemy fields keyed by node unique id in
-  `(run)`; C++ keeps per-node hit/ram counters and timers. Phase 5's
+  data clears (including `ClearMiniBossData` and `ClearAIHeads`) run on
+  restart. `Run_RegisterAndLoadAI` loads `wreck00.ai` through
+  `Wreck00_RegisterAI`, and `mini_boss_00.ai`/`mini_boss_01.ai` through
+  `MiniBoss00_RegisterAI`/`MiniBoss01_RegisterAI`. The AI group owns the lock
+  cap/cooldown and the wreck00 AI classes own per-enemy fields keyed by node
+  unique id in `(run)`; the mini-boss AI leaves and ship scripts share
+  `CMiniBossData` keyed by node unique id, and C++ keeps per-node hit/ram
+  counters and timers. Phases 5-6's
   `enemy.strategy`/`enemyshot.strategy` intentionally contain only the
-  nodes/scripts that exist now; later enemy phases add their nodes/scripts
-  there.
+  nodes/scripts that exist now; later enemy phases (pests, boss) add their
+  nodes/scripts there.
   Unused template files (`data/scripts/run.as`, `button_list.ctrl`, and
   other template leftovers) are kept during the port, not deleted.
 - **`data/`** — Runtime assets: `objects/`, `settings/`, `sound/`,
@@ -290,10 +339,12 @@ engine's original software rasterizer.
   `shared_utilities.as`, `run/game_defs.as`, `run/utilityscripts.as`,
   `run/runscripts.as`, `run/health_character.as`, `run/playership.as`,
   `run/ai_data.as`, `run/enemy_shared.as`, `run/wreck00_ai.as`,
-  `run/wreck00.as`, and the retained `run.as`). `enemy.strategy` and
+  `run/wreck00.as`, `run/miniboss_shared.as`, `run/miniboss00_ai.as`,
+  `run/miniboss00.as`, `run/miniboss01_ai.as`, `run/miniboss01.as`, and the
+  retained `run.as`). `enemy.strategy` and
   `enemyshot.strategy` are in `strategyListTable.json` as `_enemy_` and
-  `_enemy_shot_`; `data/objects/ai/wreck00.ai` is loaded when
-  `Run_RegisterAndLoadAI` runs. A sprite script that shouldn't act during
+  `_enemy_shot_`; `data/objects/ai/wreck00.ai`, `mini_boss_00.ai`, and
+  `mini_boss_01.ai` are loaded when `Run_RegisterAndLoadAI` runs. A sprite script that shouldn't act during
   the update that activates its node behind a menu `Suspend()`s once first.
 
 ## Build

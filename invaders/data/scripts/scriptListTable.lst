@@ -33,6 +33,11 @@
         "data/scripts/run/enemy_shared.as",
         "data/scripts/run/wreck00_ai.as",
         "data/scripts/run/wreck00.as",
+        "data/scripts/run/miniboss_shared.as",
+        "data/scripts/run/miniboss00_ai.as",
+        "data/scripts/run/miniboss00.as",
+        "data/scripts/run/miniboss01_ai.as",
+        "data/scripts/run/miniboss01.as",
         "data/scripts/run.as"
     ]
 }

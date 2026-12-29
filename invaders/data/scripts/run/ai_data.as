@@ -212,6 +212,8 @@ void Run_RegisterAndLoadAI()
     AIMgr.registerHead( "AI_Enemy_Head" );
 
     Wreck00_RegisterAI();
+    MiniBoss00_RegisterAI();
+    MiniBoss01_RegisterAI();
 }
 
 //
@@ -223,6 +225,7 @@ void Run_ClearRunAI()
 {
     ClearAIHeads();
     ClearWreckData();
+    ClearMiniBossData();
     AIMgr.clearGroups();
     ClearAIData();
     HealthCharacter_ClearTarget();

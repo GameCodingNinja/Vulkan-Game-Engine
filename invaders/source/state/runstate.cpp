@@ -1525,6 +1525,15 @@ const std::string & CRunState::getRotationMusic() const
 
 
 //
+//  DESC: Spawn the boss and start the boss battle (Phase 8)
+//
+void CRunState::spawnBoss()
+{
+    // Phase 8 creates boss00_ship and starts the boss battle
+}   // spawnBoss
+
+
+//
 //  DESC: Boss battle started: sound the alarm and crossfade to the boss music
 //
 void CRunState::startBossMusic()
@@ -1733,12 +1742,65 @@ void CRunState::handleEnemySpawn()
         if( (m_wreck00MaxTimer.Expired( true )) && (m_wreck00Max < MAX_WRECK00) )
             ++m_wreck00Max;
     }
-    // Create a mini-boss (Phase 6 adds the spawn and boss hook)
+    // Create a mini-boss and position it outside of the view
     else if( m_miniBossSpawnTimer.Expired( false, true ) )
     {
         m_miniBossSpawnTimer.Disable();
 
-        // Phase 6 spawns a mini-boss or the boss here
+        // Once the player has fought both mini-bosses, the boss battle takes
+        // this mini-boss's turn. The timer stays disabled during the battle
+        // until the boss is defeated.
+        if( m_foughtMiniBoss00 && m_foughtMiniBoss01 )
+        {
+            spawnBoss();
+            return;
+        }
+
+        // Determine which mini-boss to spawn based on run thresholds
+        std::string miniBossType = "mini_boss_00_ship";
+        if( m_playerRun >= MINI_BOSS_00_RUN_THRESHOLD )
+        {
+            miniBossType = (randomInt( 0, 9 ) < 6) ? "mini_boss_01_ship" : "mini_boss_00_ship";
+            if( (miniBossType == m_lastMiniBossType) && (m_miniBossStreakCount >= MAX_MINI_BOSS_STREAK) )
+            {
+                if( miniBossType == "mini_boss_01_ship" )
+                    miniBossType = "mini_boss_00_ship";
+                else
+                    miniBossType = "mini_boss_01_ship";
+            }
+        }
+
+        // Track which mini-bosses the player has fought since the last boss battle
+        if( miniBossType == "mini_boss_00_ship" )
+            m_foughtMiniBoss00 = true;
+        else
+            m_foughtMiniBoss01 = true;
+
+        if( miniBossType == m_lastMiniBossType )
+        {
+            ++m_miniBossStreakCount;
+        }
+        else
+        {
+            m_lastMiniBossType = miniBossType;
+            m_miniBossStreakCount = 1;
+        }
+
+        float spawnX = m_playerShip.sprite->getPos().x + GAMEPLAY_LOOPING_WRAP_DIST;
+        if( spawnX > GAMEPLAY_LOOPING_WRAP_DIST )
+            spawnX -= GAMEPLAY_LOOPING_WRAP_DIST * 2.f;
+
+        CCompositeNode * pNode = m_enemyStrategy->create( miniBossType );
+        if( (pNode != nullptr) && (pNode->getSprite() != nullptr) )
+        {
+            pNode->getSprite()->setPos(
+                spawnX,
+                CSettings::Instance().getDeviceSize().h + (pNode->getRadius() / 2.f) );
+            pNode->getSprite()->setRot();
+
+            if( randomInt( 0, 1 ) == 0 )
+                pNode->getSprite()->setRot( 0, 180 );
+        }
     }
     // Create a health character and position it on a building
     else if( m_healthSpawnTimer.Expired( false, false ) )

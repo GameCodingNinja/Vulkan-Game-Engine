@@ -172,7 +172,10 @@ private:
     void startBossMusic();
     void endBossMusic();
 
-    // Handle the enemy spawn (Pests and mini-bosses are added in their phases)
+    // Boss spawn hook (Phase 8)
+    void spawnBoss();
+
+    // Handle the enemy spawn (pests are added in their phase)
     void handleEnemySpawn();
 
     // Is a building free for the health character? Not destroyed and not
