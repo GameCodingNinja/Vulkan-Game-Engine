@@ -1,3 +1,34 @@
+## Packages needed to play
+
+Install the runtime packages the game is linked against and the Pi 4 Vulkan
+driver:
+
+```bash
+sudo apt update
+sudo apt install libx11-6 libwayland-client0 libwayland-cursor0 libasound2t64 libvulkan1 mesa-vulkan-drivers
+```
+
+| Package | Used for |
+|---------|----------|
+| `libx11-6` | Window system (X11) |
+| `libwayland-client0`, `libwayland-cursor0` | Shared libraries the game is linked against, required even when running on X11 |
+| `libasound2t64` | Sound (ALSA) |
+| `libvulkan1` | Vulkan loader |
+| `mesa-vulkan-drivers` | Vulkan GPU driver for the Pi 4 (V3DV) |
+
+A standard Raspberry Pi OS desktop install probably already has most of
+these. The command is safe to run again.
+
+If the game fails to start with a missing-library error, check which shared
+libraries are missing:
+
+```bash
+ldd release/source/invaders | grep "not found"
+```
+
+No output means all libraries were found. Otherwise install the package that
+provides the missing library.
+
 # Raspberry Pi 4 Model B X11: Disable xcompmgr / Desktop Compositing
 
 This note applies to running Invaders on a **Raspberry Pi 4 Model B** with the
