@@ -9,7 +9,6 @@
 
 // Game lib dependencies
 #include <objectdata/objectdatamanager.h>
-#include <managers/lightmanager.h>
 #include <managers/actionmanager.h>
 #include <managers/cameramanager.h>
 #include <strategy/strategymanager.h>
@@ -220,8 +219,6 @@ void CRunState::Load()
 {
     // Load all of the meshes and materials in these groups
     CObjectDataMgr::Instance().LoadGroupLst( {"(run)", "(menu)"} );
-
-    CLightMgr::Instance().LoadGroup( "(default)" );
 
     // Create the run strategies and their nodes (including the enemy and
     // enemy-shot strategies)

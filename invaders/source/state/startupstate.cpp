@@ -9,7 +9,6 @@
 
 // Game lib dependencies
 #include <objectdata/objectdatamanager.h>
-#include <managers/lightmanager.h>
 #include <managers/fontmanager.h>
 #include <managers/actionmanager.h>
 #include <gui/menumanager.h>
@@ -63,7 +62,7 @@
 // The number of files AssetLoad() loads, which fill the loading bar, as
 // the JavaScript engine's STARTUP_ASSET_COUNT does. The load logs the real
 // count when it's done; update this when it changes.
-constexpr int LOAD_FILE_COUNT = 188;
+constexpr int LOAD_FILE_COUNT = 185;
 
 // Minimum time the logo stays visible (ms), and the post-load progress hold
 constexpr double MIN_LOAD_TIME = 1500.0;
@@ -247,7 +246,6 @@ void CStartUpState::AssetLoad()
         RegisterScriptMath( CScriptMgr::Instance().getEnginePtr() );
 
         // Load the list tables
-        CLightMgr::Instance().LoadListTableFromJSON( "data/objects/lightDataList/dataListTable.json" );
         CMenuMgr::Instance().LoadListTableFromJSON( "data/objects/2d/menu/menuListTable.json" );
 
         // Build the scripts before the objects whose script lists name them

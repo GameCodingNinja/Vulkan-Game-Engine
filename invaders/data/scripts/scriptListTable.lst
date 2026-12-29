@@ -2,9 +2,7 @@
     "(state)": [
         "data/scripts/state_defs.as",
         "data/scripts/shared_utilities.as",
-        "data/scripts/shared_visual_utilities.as",
-        "data/scripts/utilityscripts.as",
-        "data/scripts/state.as"
+        "data/scripts/utilityscripts.as"
     ],
     "(menu)": [
         "data/scripts/defs.as",
@@ -44,7 +42,6 @@
         "data/scripts/run/pest01_leaves.as",
         "data/scripts/run/pest01.as",
         "data/scripts/run/boss00_ai.as",
-        "data/scripts/run/boss00.as",
-        "data/scripts/run.as"
+        "data/scripts/run/boss00.as"
     ]
 }

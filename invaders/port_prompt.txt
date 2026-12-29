@@ -9,3 +9,4 @@ load agents.md files from this workspace. Develop a plan to port the game code f
 - Desktop only: no mobile/touch code or mobile menus.
 - Reuse the already-converted data from ../scriptInvaders/data
 - C++ states and game code plus AngelScript scripts like SDL3-Vulkan-Game-Engine/gameTemplate.
+- The last phase will be a full parity audit, cleanup, and full playtests.

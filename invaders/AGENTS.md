@@ -19,18 +19,17 @@ engine's original software rasterizer.
   registers only the bindings the fades use (string, globals, color,
   `CVisual`, high resolution timer; the thread registers the rest,
   including the `scriptmath` add-on and `NScriptAI`), loads the `(state)`
-  script group, and prepares `State_StartUpFadeIn` (250 ms black, 500 ms
-  fade in); the thread starts when that script sends
-  `ESE_FADE_IN_COMPLETE`. `Init()` constructs `CAIMgr::Instance()` on the
-  main thread before the load thread registers the AI bindings, because the
-  singleton records its main thread when first constructed and
-  `NScriptAI::Register()` touches it on the load thread.
+  script group, and prepares `ScreenFade` (0→1 over 500 ms); the thread
+  starts when that script sends `ESE_FADE_IN_COMPLETE`. `Init()` constructs
+  `CAIMgr::Instance()` on the main thread before the load thread registers
+  the AI bindings, because the singleton records its main thread when first
+  constructed and `NScriptAI::Register()` touches it on the load thread.
   States set up members in the constructor and do their loading and manager
   calls in `Init()`, which `CGame` calls right after creating the state. As in
   the JavaScript engine, the bar counts files: each frame the main thread
   sets it, through the control it finds once, to the library's file load
   count (`NGenFunc::GetLoadCount()`) since the end of `Init()`, out of
-  `LOAD_FILE_COUNT` (currently 188). The load logs the real count ("StartUp State load
+  `LOAD_FILE_COUNT` (currently 185). The load logs the real count ("StartUp State load
   complete!: N files"); update `LOAD_FILE_COUNT` when assets change. When the thread's `ESE_THREAD_LOAD_COMPLETE`
   (0x9003) event arrives, it loads the sounds and starts the minimum-logo
   wait: the finished bar holds for 500 ms and the logo stays up until
@@ -44,14 +43,16 @@ engine's original software rasterizer.
   carry the fade type in `user.code` (`ESE_FADE_GAME_STATE_CHANGE`,
   `ESE_GAME_RELOAD`). State and game event IDs are in
   `source/state/statedefs.h`, `gamedefs.h`, `state_defs.as`, and
-  `run/game_defs.as`. The `(state)` group also has `PlayAnim`, `FadeTo`,
-  `ColorTo`, and the shared utilities. That is the
+  `run/game_defs.as`. The `(state)` group has `state_defs.as`,
+  `shared_utilities.as`, and `utilityscripts.as` (`FadeTo`, `ColorTo`,
+  `ScreenFade`); `PlayAnim` and the run utilities live in
+  `run/utilityscripts.as`. That is the
   only state change. `iGameState` is the base (`cleanUp`, `physics` included);
   there is no CommonState. Add
   run state assets to `CRunState::Load()` and its sprites to its strategies
   in XML, not to `CRunState`.
 - The load thread must only load what the main thread doesn't read while it
-  runs: object data, textures, and lights. Sound loads on the main thread
+  runs: object data, textures, scripts, and fonts. Sound loads on the main thread
   because `CSoundMgr::update()` walks the sound groups every frame. Errors on
   the thread are caught and rethrown from the main thread.
 - Menus load and init on the thread. Init prepares the controls' scripts,
@@ -74,14 +75,12 @@ engine's original software rasterizer.
   `KeyBindBtn_reset`). The key binding scroll box rows must match the
   `playerVisible` actions in `controllerMapping.json`. Player choices go in
   the save file `data/settings/usersettings.json`, never in `settings.json`.
-  `button_list.ctrl` in the menu control folder is an unused template file
-  kept during the port.
 - `CRunState` is the run world and player setup. `Load()` (load thread) loads
   the `(run)` and `(menu)` object data (`runSpriteSheetDataList.lst`, which
-  maps `run.xml` glyphs through the run sprite sheet), the default light
-  group, and the `-run-` loader group (`run`, `train`, `buildings`,
-  `playership`, `enemy`, `enemyshot`). The loaders create `_enemy_` and
-  `_enemy_shot_` from their Phases 5-8 templates: `enemy.strategy` holds
+  maps `run.xml` glyphs through the run sprite sheet) and the `-run-` loader
+  group (`run`, `train`, `buildings`, `playership`, `enemy`, `enemyshot`).
+  The loaders create `_enemy_` and `_enemy_shot_` from their templates:
+  `enemy.strategy` holds
   `explode`, `wreck00_ship`, `pest00_ship`, `pest01_ship`,
   `mini_boss_00_ship`, `mini_boss_01_ship`, `boss00_ship` (with its
   `boss00_beam`, `boss00_body`, `UIBossHealthBar`, and `UIBossHitBar`
@@ -104,7 +103,7 @@ engine's original software rasterizer.
   moves the buildings into the active list (their strategy `update()`) and
   computes per-building health-character Y offsets keyed by node unique id;
   calls `initPlayerShip()` and `initMiscObjects()`; resets the HUD run bar
-  (max 10, value 0, `Run 1`); clears easings; caches the movement, shoot,
+  (max 10, value 0, and the desktop `Level 1` text); clears easings; caches the movement, shoot,
   boost, and shield action ids; primes the paused `player_thrust` loop;
   shuffles the three gameplay music tracks and points the `music` channel
   at the first; and sets the menu/pause defaults. It also schedules the
@@ -166,7 +165,7 @@ engine's original software rasterizer.
   `initPlayerShip()` and updates the player strategy so the new ship
   activates behind the menu, then `initMiscObjects()`, sorts strategies,
   resets cameras/radar array, resets input/easings, resets the HUD/run to
-  `Run 1` and bar 0/10, applies `setupRewards()` (unlimited boost, double
+  `Level 1` and bar 0/10, applies `setupRewards()` (unlimited boost, double
   health with 0.6/0.5 bar scale, slow-heal timer, rapid fire, shield
   overdrive 1.5x, and battle time frames/HUD colors), resets the last
   device, closes the game over tree, opens `displayGameStartMenu()` (default
@@ -349,8 +348,8 @@ engine's original software rasterizer.
   `GrowBeam`/`Destroy`/`Shoot`/`RetractBeam`/`SaveBuilding`/`EndAttack`/
   `StartHold`, conditions `AI_Boss00_OverBuilding`/`Interrupted`), `boss00.as`
   (`AI_Boss00`, `Boss00_IsVulnerable`, `Boss00_ApplyShotHit`,
-  `Boss00Ship_Hit`, `Boss00Ship_Die`, `Boss00Shot_Fire`, `Boss00Shot_Hit`),
-  and the retained placeholder `run.as`. The mini-boss AI leaves follow JS easing:
+  `Boss00Ship_Hit`, `Boss00Ship_Die`, `Boss00Shot_Fire`, `Boss00Shot_Hit`).
+  The mini-boss AI leaves follow JS easing:
   descend (00 picks a random height 0/-33/-50 and fades its descend sound to
   the loop; 01 descends to the player's height and starts its loop), 00 Go
   (3 s linear X speed shared with DropMines through `CMiniBossData.moveX`,
@@ -469,16 +468,57 @@ engine's original software rasterizer.
   leaves and ship scripts share `CMiniBossData` keyed by node unique id,
   pest00 shares `CPest00Data`, the pest01 group/member leaves share
   `CPest01Data`, and the boss AI leaves and ship scripts share `CBossData`;
-  C++ keeps per-node hit/ram counters and timers. Phases 5-8's
-  `enemy.strategy`/`enemyshot.strategy` now hold every enemy and enemy-shot
-  template; cleanup and final audit are in Phase 9.
-  Unused template files (`data/scripts/run.as`, `button_list.ctrl`, and
-  other template leftovers) are kept during the port, not deleted.
+  C++ keeps per-node hit/ram counters and timers. `enemy.strategy` and
+  `enemyshot.strategy` hold every enemy and enemy-shot template.
 - **`data/`** — Runtime assets: `objects/`, `settings/`, `sound/`,
   `textures/`.
 - The template has no physics scene. A state that uses physics loads its
   world group, steps it before its strategy updates, and creates its
   physics sprites after the world loads.
+
+## JavaScript parity and desktop differences
+- The JavaScript game is the source of truth for behavior, values, branch
+  order, names, and update/render order. The desktop game keeps the converted
+  `scriptInvaders` data layout where it is authoritative: no mobile/touch
+  input, mobile menus, portal SDKs, ads, or hooks; HUD heights are
+  `hud_background`/`run_background` 69, `hud_frame`/`run_frame` 77, and
+  `hud_screen_frame` 70; radar cameras keep the XML 66 px projection height,
+  matching the 66 px radar viewport.
+- The upper HUD text is intentionally `Level 1` / `Level N` (desktop wording),
+  while the JavaScript game and `scriptInvaders` use `Run 1` / `Run N`.
+  `upper_hud.strategy`, `restartGame()`, and `updateHudProgress()` are the
+  three places that set it.
+- Native C++ owns state, timers, spawning, scoring, and collision callbacks;
+  AI behavior and per-node AI state live in `(run)` AngelScript, keyed by node
+  unique id, with narrow synchronous `(run)` helpers across the boundary.
+  AI registration and tree loading run on the main thread through
+  `Run_RegisterAndLoadAI` (`CScriptMgr::prepareSpawn()`), rather than in the
+  JavaScript `load()`.
+- Engine `CObject::prepare()` queues scripts and `forceUpdate` scripts run to
+  their first `Suspend()` when prepared. Explosion scripts use
+  `forceUpdate="true"` so their initial position sees both sprites; enemy hit
+  scripts and `Boss00Shot_Hit` hide the shot and let its movement script free
+  it on lifetime/off-screen instead of recycling it in the same call.
+- `resetCameras()` resets every listed camera (including `forgroundCamera` and
+  the radar cameras) as a `scriptInvaders` adaptation; the JavaScript version
+  resets a subset.
+- The `boss_battle_end` playlist's restore fade omits `end="stop"` so the game
+  music keeps playing; this matches the docs and `scriptInvaders` and fixes
+  the later JavaScript change that would stop it.
+- Desktop fullscreen is chosen in the Settings menu (`Full Screen` +
+  `Apply`); the JavaScript `fullscreen_toggle` key binding/row is intentionally
+  omitted.
+- Final cleanup removed template leftovers that were loaded but unused:
+  `data/scripts/run.as`, `state.as`, `shared_visual_utilities.as`,
+  `data/objects/2d/menu/control/button_capture_label.ctrl`,
+  `button_interface_275x55.ctrl`, `button_list.ctrl`,
+  `button_spin_275x55.ctrl`, `meter_label.ctrl`,
+  `data/textures/fonts/dejavu_sans_bold_50.*`, `dejavu_sans_bold_70.*`,
+  `dejavu_sans_reg_32.*`, `data/textures/run/title_background-1600x900.jpg`,
+  and `data/objects/lightDataList/`. The three unused scripts were removed
+  from `scriptListTable.lst` and the unused light list/load calls were removed.
+  Individual source-art PNGs packed into the run/menu sprite sheets remain as
+  authoring sources.
 
 ## Strategy and Menu Usage
 - The game's sprites are defined in XML under `data/objects/strategy/`.
@@ -503,8 +543,8 @@ engine's original software rasterizer.
   `run/wreck00.as`, `run/miniboss_shared.as`, `run/miniboss00_ai.as`,
   `run/miniboss00.as`, `run/miniboss01_ai.as`, `run/miniboss01.as`,
   `run/pest00_ai.as`, `run/pest00.as`, `run/pest01_ai.as`,
-  `run/pest01_leaves.as`, `run/pest01.as`, `run/boss00_ai.as`,
-  `run/boss00.as`, and the retained `run.as`).
+  `run/pest01_leaves.as`, `run/pest01.as`, `run/boss00_ai.as`, and
+  `run/boss00.as`).
   `enemy.strategy` and `enemyshot.strategy` are in `strategyListTable.json`
   as `_enemy_` and `_enemy_shot_`; `data/objects/ai/wreck00.ai`,
   `mini_boss_00.ai`, `mini_boss_01.ai`, `pest00.ai`, `pest01.ai`, and
@@ -539,7 +579,6 @@ engine's original software rasterizer.
   `source/CMakeLists.txt`.
 
 ## Engine Integration
-- Light data lives in `data/objects/lightDataList/`.
 - Initialize `CSoundMgr` in `CGame::Create()` and call its `cleanup()` in
   `CGame::~CGame()`. `~CGame()` frees the state, the strategies, the
   menus, and the physics worlds (`CPhysicsWorldMgr2D::clear()`) before
