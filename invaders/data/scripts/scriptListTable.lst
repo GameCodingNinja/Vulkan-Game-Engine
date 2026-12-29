@@ -38,6 +38,11 @@
         "data/scripts/run/miniboss00.as",
         "data/scripts/run/miniboss01_ai.as",
         "data/scripts/run/miniboss01.as",
+        "data/scripts/run/pest00_ai.as",
+        "data/scripts/run/pest00.as",
+        "data/scripts/run/pest01_ai.as",
+        "data/scripts/run/pest01_leaves.as",
+        "data/scripts/run/pest01.as",
         "data/scripts/run.as"
     ]
 }

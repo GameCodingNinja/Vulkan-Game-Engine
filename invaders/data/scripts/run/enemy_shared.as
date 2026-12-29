@@ -4,6 +4,42 @@
 //         enemy scripts and the run state
 //
 
+// Angles and small math helpers, shared by the enemy scripts
+const float MATH_PI = 3.14159265;
+const float MATH_TWO_PI = 6.28318531;
+const float MATH_DEG_TO_RAD = 0.01745329251;
+
+float MinF( float a, float b )
+{
+    return (a < b) ? a : b;
+}
+
+float MaxF( float a, float b )
+{
+    return (a > b) ? a : b;
+}
+
+//
+//  DESC: Keep an angle in the -PI..PI range
+//
+float NormalizeAngle( float angle )
+{
+    if( angle > MATH_PI )
+        return angle - MATH_TWO_PI;
+    else if( angle < -MATH_PI )
+        return angle + MATH_TWO_PI;
+
+    return angle;
+}
+
+//
+//  DESC: A turn rate in radians/ms from degrees/sec
+//
+float DegPerSecToRadPerMs( float degPerSec )
+{
+    return degPerSec * MATH_DEG_TO_RAD / 1000;
+}
+
 // The building the health character is standing on (0 when there is none),
 // kept here because the wreck00 AI checks every enemy's target building
 uint gHealthTargetBuildingId = 0;

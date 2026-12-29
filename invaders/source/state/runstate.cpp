@@ -1710,18 +1710,49 @@ void CRunState::handleEnemySpawn()
     }
 
     // Create a Pest (from run PEST_RUN_THRESHOLD): pest00 or the pest01
-    // swarm. The actual Pests are added in Phase 7; the timer and its
-    // battle/streak gate are kept here with JavaScript timing.
+    // swarm, picked at random, but after MAX_PEST_STREAK of the same one in
+    // a row the other one spawns next (like the mini-bosses). One Pest at a
+    // time, and none while a mini-boss or the boss is out until the run
+    // reaches PEST_BATTLE_SPAWN_RUN: if it expires then, the timer just goes
+    // round again. The timer restarts when pest00 dies (collisionCallBack())
+    // or the swarm is gone (above).
     if( m_pestSpawnTimer.Expired( true ) )
     {
         m_pestSpawnTimer.Reset( randomInt( PEST_SPAWN_TIME_MIN, PEST_SPAWN_TIME_MAX ) );
 
-        if( (m_playerRun >= PEST_BATTLE_SPAWN_RUN) ||
-            (!m_bossBattleActive && !isMiniBossActive()) )
+        if( ((m_playerRun >= PEST_BATTLE_SPAWN_RUN) ||
+             (!m_bossBattleActive && !isMiniBossActive())) &&
+            (countPests() == 0) )
         {
-            if( countPests() == 0 )
+            std::string pestType = (randomFloat( 0.f, 1.f ) < 0.5f) ?
+                "pest01_ship" : "pest00_ship";
+
+            if( (pestType == m_lastPestType) && (m_pestStreakCount >= MAX_PEST_STREAK) )
             {
-                // Phase 7 spawns pest01 swarm or pest00 ship here
+                pestType = (pestType == "pest01_ship") ?
+                    "pest00_ship" : "pest01_ship";
+            }
+
+            if( pestType == m_lastPestType )
+            {
+                ++m_pestStreakCount;
+            }
+            else
+            {
+                m_lastPestType = pestType;
+                m_pestStreakCount = 1;
+            }
+
+            if( pestType == "pest01_ship" )
+            {
+                spawnSwarm();
+            }
+            else
+            {
+                // Its AI positions it above the screen
+                CCompositeNode * pNode = m_enemyStrategy->create( "pest00_ship" );
+                if( (pNode != nullptr) && (pNode->getSprite() != nullptr) )
+                    pNode->getSprite()->setPos( 0.f, CSettings::Instance().getDeviceSize().h );
             }
         }
     }
@@ -2253,12 +2284,22 @@ bool CRunState::isMiniBossActive() const
 
 
 //
+//  DESC: Spawn the pest01 swarm above the screen, away from the player
+//
+void CRunState::spawnSwarm()
+{
+    CScriptMgr::Instance().call( "(run)", "Run_SpawnPest01Swarm" );
+    m_swarmActive = true;
+
+}   // spawnSwarm
+
+
+//
 //  DESC: A pest01 swarm member was killed (by a shot or a ram)
 //
 void CRunState::pest01Killed( CSprite & sprite, CSprite & killerSprite )
 {
-    // Disturb the swarm and take the member out of it now (Phase 7 adds
-    // the Pest01_Killed helper)
+    // Disturb the swarm and take the member out of it now
     CScriptMgr::Instance().callBool(
         "(run)", "Pest01_Killed", static_cast<int>( sprite.getNode()->getUniqueId() ) );
 
@@ -2445,8 +2486,9 @@ void CRunState::collisionCallBack( CSprite & spriteA, CSprite & spriteB )
         const CScriptParam param( pChecker->getScriptRef() );
         pHitShip->prepare( "hit", std::span<const CScriptParam>( &param, 1 ) );
 
-        // Phase 7 provides the spin/hit count helper. A false result means
-        // the hit was absorbed by its spin or it survived.
+        // Spinning: the hit slows the spin a step (fewer missiles); enough
+        // stop the spin, one hit from death. Otherwise counts toward its hit
+        // count. A false result means it survived (or was absorbed by spin).
         if( CScriptMgr::Instance().callBool(
                 "(run)", "Pest00_ApplyShotHit", static_cast<int>( pHitShip->getNode()->getUniqueId() ) ) )
         {

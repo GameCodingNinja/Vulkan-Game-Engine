@@ -203,6 +203,7 @@ private:
     int incWreckHit( CNode & node );
     int incMiniBossHit( CNode & node );
     void destroyHealthCharacter();
+    void spawnSwarm();
     void pest01Killed( CSprite & sprite, CSprite & killerSprite );
     int countPests() const;
     int countPest01() const;
