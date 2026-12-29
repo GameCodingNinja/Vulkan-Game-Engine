@@ -1,9 +1,10 @@
 Full parity audit summary: scriptInvaders/data/scripts vs
 javajcript-webgl-game-engine/invaders/source
 
-Status: Audit complete. All open questions OQ1-OQ8 are resolved. Phase 1
-(naming, constants, state-field alignment) is implemented in the working tree
-and awaiting Howard's review/commit (no commits made).
+Status: Audit complete. All open questions OQ1-OQ8 are resolved. Phase 1 is
+committed. Phase 2 (game loop, state events, fades, startup/load parity) is
+implemented in the working tree and awaiting Howard's review/commit (no commits
+made).
 
 The AngelScript port is already close in many gameplay areas:
 - runstate update order, boost/shield, camera brake, boss screen lock,

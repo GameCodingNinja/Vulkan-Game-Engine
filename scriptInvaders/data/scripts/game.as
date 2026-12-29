@@ -12,6 +12,11 @@ class CGame
     // Game running flag
     bool mGameRunning = true;
 
+    // Restart the frame timing on the next frame: the first frame and the
+    // first one after a state change follow an asset load, which would
+    // otherwise count as one long frame
+    bool mRestartTimer = true;
+
     //
     //  DESC: Create the startup state
     //
@@ -33,8 +38,9 @@ class CGame
 
     //
     //  DESC: Handle the state change
+    //  RET: bool - true when a state changed and this frame should end
     //
-    void doStateChange()
+    bool doStateChange()
     {
         if( mGameState.doStateChange() )
         {
@@ -44,7 +50,12 @@ class CGame
 
             @mGameState = nextState;
             mGameState.init();
+            mRestartTimer = true;
+
+            return true;
         }
+
+        return false;
     }
 
     //
@@ -78,11 +89,19 @@ class CGame
     //
     bool gameLoop()
     {
-        doStateChange();
+        // A state change ends the frame so the next one starts the new state
+        if( doStateChange() )
+            return mGameRunning;
 
         handleEvents();
 
-        // Get our elapsed time
+        // Get our elapsed time (after a load, one frame's worth)
+        if( mRestartTimer )
+        {
+            HighResTimer.restart();
+            mRestartTimer = false;
+        }
+
         HighResTimer.calcElapsedTime();
 
         if( mGameRunning )

@@ -193,14 +193,6 @@ final class CRunState : iGameState
         // The collision signal routes hits to the state
         SetCollisionSignal( @runCollisionCallback );
 
-        // One update moves the new nodes into the active lists, so they show
-        // behind the pause menu while the strategy updates are paused
-        StrategyMgr.update();
-        mPlayerStrategy.update();
-        mUpperHudStrategy.update();
-        mLowerHudStrategy.update();
-        mEnemyStrategy.update();
-
         // Clear the last device used so that the button on the start game menu
         // is active by default
         ActionMgr.resetLastUsedDevice();
@@ -212,7 +204,8 @@ final class CRunState : iGameState
         MenuMgr.transitionMenu( "game_start_tree" );
         MenuMgr.allow();
 
-        // Fade in from the startup screen's black
+        // Fade in from the startup screen's black. Its start event
+        // pre-updates the strategies for the game start menu.
         Spawn( "State_FadeIn" );
     }
 
@@ -586,7 +579,20 @@ final class CRunState : iGameState
         if( (event.type == EVENT_WINDOW_FOCUS_LOST) && !MenuMgr.isActive() )
             MenuMgr.transitionMenu( "pause_tree" );
 
-        if( event.type == NGameDefs::EGE_BUILDING_DESTROYED )
+        if( event.type == NStateDefs::ESE_FADE_IN_START )
+        {
+            // Force an update on the start of the fade in so that the game
+            // elements are drawn before the game starts
+            if( event.getCode() == NStateDefs::ESE_FADE_GAME_STATE_CHANGE )
+            {
+                StrategyMgr.update();
+                mLowerHudStrategy.update();
+                mUpperHudStrategy.update();
+                mEnemyStrategy.update();
+                mPlayerStrategy.update();
+            }
+        }
+        else if( event.type == NGameDefs::EGE_BUILDING_DESTROYED )
         {
             // Every building finished falling (none standing or falling
             // left): the same path as the player's death
@@ -638,9 +644,16 @@ final class CRunState : iGameState
                 Spawn( "runRestartFade" );
             }
         }
+        else if( event.type == NStateDefs::ESE_FADE_OUT_COMPLETE )
+        {
+            // PORT: runRestartFade() resets and fades the run inline after
+            // its fade-out coroutine returns. The event still carries the
+            // fade type (ESE_GAME_RELOAD) as in the JavaScript game.
+        }
         // Gameplay input. Releases are checked even while a menu is up so
-        // the ship doesn't keep moving after it closes.
-        else if( !mPlayerDead )
+        // the ship doesn't keep moving after it closes. User events are
+        // state/menu events, not input (JS checks event instanceof GenericEvent).
+        else if( (event.type < EVENT_USER) && !mPlayerDead )
         {
             if( ActionMgr.wasAction( event, mShootId, EAP_UP ) )
                 mShootHeld = false;
@@ -2334,10 +2347,7 @@ void runCollisionCallback( CSprite &spriteA, CSprite &spriteB )
 //
 void runRestartFade()
 {
-    CVisual visual;
-
-    CColor black( 0, 0, 0, 1 );
-    NVisualUtils::ColorTo( 500, black, visual );
+    ScreenFade( 1, 0, 500, NStateDefs::ESE_GAME_RELOAD );
 
     // Fade out complete: close the game over menu and restart the run
     MenuMgr.transitionMenu( "game_over_tree" );
@@ -2353,8 +2363,7 @@ void runRestartFade()
     if( gRunState !is null )
         gRunState.displayGameStartMenu();
 
-    CColor white( 1, 1, 1, 1 );
-    NVisualUtils::ColorTo( 500, white, visual );
+    ScreenFade( 0, 1, 500, NStateDefs::ESE_GAME_RELOAD );
 }
 
 //

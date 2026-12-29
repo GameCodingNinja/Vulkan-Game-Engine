@@ -46,31 +46,43 @@ same repository. Data and script groups for the level are named `(run)`.
   wreck00, mini-boss, pest, and boss AI and scripts, the health character,
   and the shared utilities. The `(menu)` group holds the menu scripts.
   - `main()` makes a `CGame` (`game.as`) and calls `gameLoop()` once a
-    frame, with a `Suspend()` between frames. `gameLoop()` changes state,
-    calls `PollEvents()`, reads the frame's events with
+    frame, with a `Suspend()` between frames. `gameLoop()` changes state
+    (a state-change frame returns immediately so the new state starts on
+    the next frame), calls `PollEvents()`, reads the frame's events with
     `ActionMgr.pollEvent()` (a quit event hides the window and ends the
-    loop), calls `HighResTimer.calcElapsedTime()`, the state's `update()`
-    and `transform()`, then `Device.beginFrame()`, the state's `render()`
+    loop), restarts the frame timer with `HighResTimer.restart()` on the
+    first frame and the first frame after a state change, calls
+    `HighResTimer.calcElapsedTime()`, the state's `update()` and
+    `transform()`, then `Device.beginFrame()`, the state's `render()`
     and `Device.endFrame()` (a state's default `render()` draws the
     strategies, then the menus), and `StatCounter.incCycle()`.
   - States derive from `iGameState` (`init`, `destroy`, `handleEvent`,
     `update`, `transform`, `doStateChange`, `getNextState`). A state
     names the one that follows; the startup state's change to the run
-    state is the only one.
+    state is the only one. `CGame::doStateChange()` returns true when it
+    swapped states, which ends that game-loop frame.
+  - `ScreenFade()` in `state.as` fades the screen and dispatches the
+    `ESE_FADE_IN_START`/`ESE_FADE_OUT_START` and
+    `ESE_FADE_IN_COMPLETE`/`ESE_FADE_OUT_COMPLETE` events with the fade
+    type as the event code, as the JavaScript `ScreenFade` does. The
+    state event IDs and values are in `state_defs.as`.
   - `CStartUpState` (`startupstate.as`) loads `(startup)` and the
     strategy and loader list tables, loads `state/startup.loader` (the
-    `_startup_` logo and loading bar), turns actions off, and spawns
-    `State_StartUpFadeIn` (250 ms black, 500 ms fade in). On
-    `ESE_FADE_IN_COMPLETE` it starts `LoadStartUpAssets()` with
+    `_startup_` logo and loading bar), starts faded to black, turns
+    actions off, and spawns `State_StartUpFadeIn` (250 ms black hold per
+    OQ8, then 500 ms fade in). On `ESE_FADE_IN_COMPLETE` with
+    `ESE_FADE_GAME_STATE_CHANGE` it starts `LoadStartUpAssets()` with
     `SpawnByThread`. Each frame it sets the bar to `GetLoadCount()` since
     its `init()`, out of `LOAD_FILE_COUNT`. The load logs the real count
     ("StartUp State load complete!: N files"); update `LOAD_FILE_COUNT`
-    when assets change. On `ESE_THREAD_LOAD_COMPLETE` (0x9003, sent at
-    the end of the thread function) it loads the sounds, turns actions
-    on, and schedules the fade-out for max(now + 500 ms post-load hold,
-    load start + 1500 ms `MIN_LOAD_TIME`); `update()` spawns
-    `State_FadeOut` when that time arrives. On `ESE_FADE_OUT_COMPLETE` it changes
-    to the run state. State event IDs are in `state_defs.as`. A quit
+    when assets change. On `ESE_ASSET_LOAD_COMPLETE` (0x9007, sent at
+    the end of the thread function) it loads the sounds on the main
+    thread, turns actions on, and schedules the fade-out for max(now +
+    500 ms post-load hold, load start + 1500 ms `MIN_LOAD_TIME`), with
+    the hold measured after those sound loads finish; `update()` spawns
+    `State_FadeOut` when that time arrives. On `ESE_FADE_OUT_COMPLETE`
+    with `ESE_FADE_GAME_STATE_CHANGE` it changes to the run state. It
+    overrides `render()` to draw strategies only, as JS does. A quit
     during the load skips its `destroy()` frees, since `~CGame()` waits
     for the thread before it frees the managers; `CGame` stops passing
     events to the state after a quit.
@@ -82,8 +94,11 @@ same repository. Data and script groups for the level are named `(run)`.
     sprites to its strategies in XML.
   - `CRunState` (`runstate.as`) is the level. It activates the world
     strategies and the modal menu trees (`pause_tree`, `game_start_tree`,
-    `game_over_tree`), shows the game start menu, runs one strategy update,
-    calls `MenuMgr.allow()`, and spawns `State_FadeIn`. It sets up the
+    `game_over_tree`), shows the game start menu, calls `MenuMgr.allow()`,
+    and spawns `State_FadeIn` (fade type `ESE_FADE_GAME_STATE_CHANGE`).
+    Its `ESE_FADE_IN_START` handler pre-updates `StrategyMgr`, the lower
+    and upper HUD, enemy, and player strategies for the game start menu,
+    as JS does. It sets up the
     player ship, the HUD, the radar cameras, and the collision signal, and
     spawns `Run_RegisterAndLoadAI` (the `(run)` group registers the AI
     scripts and loads the enemy trees on the main thread). Each frame it
@@ -139,14 +154,19 @@ same repository. Data and script groups for the level are named `(run)`.
     falling (`Building_Die` removes a falling building from the AI building
     list at once, counts it in `gBuildingsFallingCount`, and dispatches
     `EGE_BUILDING_DESTROYED` with the standing + still-falling count; 0
-    opens the menu), and restarts from it through `runRestartFade`: fade out
-    500 ms, close the game over menu, `(run)` AI cleanup through
+    opens the menu), and restarts from it through `runRestartFade`: a
+    500 ms fade out with fade type `ESE_GAME_RELOAD`, close the game over
+    menu, `(run)` AI cleanup through
     `scriptCleanupCallback`, the five level strategies deleted and reloaded
     (`-reload-`), rewards and battle time applied (`setupRewards()` reads both
     menu selections and calls `setBattleTime(battleTimeIndex)`, which sets the
     train node's frame directly even while inactive, as in JS), then a
-    500 ms fade in starting `displayGameStartMenu()` (default start menu text
-    and `game_start_tree` transition). Only the first `EGE_RESTART` pick is
+    500 ms fade in with `ESE_GAME_RELOAD` starting
+    `displayGameStartMenu()` (default start menu text
+    and `game_start_tree` transition). The port runs that reset inline in
+    the fade coroutine rather than on the fade-out complete event (a `PORT`
+    note in the handler); the fade events still carry the JS fade type. Only
+    the first `EGE_RESTART` pick is
     accepted (`mRestartPicked`, reset when the game over menu opens). Opening
     a menu drops `mShootHeld`/shield state and pauses timers/looping sounds;
     music crossfades to ambient only if music is enabled and ambient is paused,

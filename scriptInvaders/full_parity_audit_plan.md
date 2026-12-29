@@ -2,8 +2,9 @@
 
 ## Status
 Audit complete. All open questions OQ1-OQ8 are resolved.
-**Phase 1 (naming, constants, state-field alignment) is implemented in the
-working tree and awaiting Howard's review/commit (no commits made).**
+**Phase 1 is committed. Phase 2 (game loop, state events, fades, startup/load
+parity) is implemented in the working tree and awaiting Howard's review/commit
+(no commits made).**
 Prior runstate work (`runstate_match_plan.md`) is treated as already committed and
 verified; this audit covers every remaining script and the wiring that affects
 script behavior.

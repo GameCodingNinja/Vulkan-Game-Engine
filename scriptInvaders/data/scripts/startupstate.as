@@ -57,6 +57,11 @@ final class CStartUpState : iGameState
         // The loading bar counts the files loaded from here on
         mLoadCountStart = GetLoadCount();
 
+        // The startup screen starts faded to black, as the JavaScript
+        // preload does before the first frame
+        CVisual visual;
+        visual.setAdditiveColor( CColor(0,0,0,1) );
+
         // The load thread starts when the fade in is done
         Spawn( "State_StartUpFadeIn" );
     }
@@ -83,22 +88,27 @@ final class CStartUpState : iGameState
         // Load the rest while the game loop draws the startup screen
         if( event.type == NStateDefs::ESE_FADE_IN_COMPLETE )
         {
-            mLoadStartTime = HighResTimer.getTime();
-            mLoading = true;
-            SpawnByThread( "LoadStartUpAssets" );
+            if( event.getCode() == NStateDefs::ESE_FADE_GAME_STATE_CHANGE )
+            {
+                mLoadStartTime = HighResTimer.getTime();
+                mLoading = true;
+                SpawnByThread( "LoadStartUpAssets" );
+            }
         }
-        // Sent from the load thread when it's done. An error on the thread
-        // is rethrown by the C++ host instead.
-        else if( event.type == NStateDefs::ESE_THREAD_LOAD_COMPLETE )
+        // Sent from the load thread when its assets are ready. An error on
+        // the thread is rethrown by the C++ host instead.
+        else if( event.type == NStateDefs::ESE_ASSET_LOAD_COMPLETE )
         {
             mLoading = false;
 
             // The real file count, for LOAD_FILE_COUNT
             Print( "StartUp State load complete!: " + (GetLoadCount() - mLoadCountStart) + " files" );
 
-            // Sounds load on the main thread because the C++ host's
-            // sound update walks the sound groups every frame. The music
-            // group starts the title music through playOnLoad.
+            // PORT: Sounds load on the main thread after the load thread,
+            // since the C++ host's sound update walks the sound groups every
+            // frame. The music group starts the title music through
+            // playOnLoad. The 500 ms hold and MIN_LOAD_TIME are measured
+            // after these loads finish, as JavaScript's assetLoad() does.
             SoundMgr.loadListTableFromJSON( "data/sound/soundListTable.json" );
             SoundMgr.loadGroup( "(menu)" );
             SoundMgr.loadGroup( "(music)" );
@@ -117,7 +127,8 @@ final class CStartUpState : iGameState
         }
         else if( event.type == NStateDefs::ESE_FADE_OUT_COMPLETE )
         {
-            mChangeState = true;
+            if( event.getCode() == NStateDefs::ESE_FADE_GAME_STATE_CHANGE )
+                mChangeState = true;
         }
     }
 
@@ -148,6 +159,15 @@ final class CStartUpState : iGameState
     void transform() override
     {
         StrategyMgr.transform();
+    }
+
+    //
+    //  DESC: Draw the startup screen's strategies only, as the JavaScript
+    //        startup state does
+    //
+    void render() override
+    {
+        StrategyMgr.render();
     }
 
     //
@@ -188,5 +208,5 @@ void LoadStartUpAssets()
     MenuMgr.loadGroup( "(menu)" );
 
     // Let the main thread know the load is done
-    DispatchEvent( NStateDefs::ESE_THREAD_LOAD_COMPLETE );
+    DispatchEvent( NStateDefs::ESE_ASSET_LOAD_COMPLETE );
 }
