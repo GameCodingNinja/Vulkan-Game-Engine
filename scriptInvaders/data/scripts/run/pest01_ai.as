@@ -58,6 +58,21 @@ CPest01Data @Pest01Data( CSprite @sprite, bool create = false )
     return data;
 }
 
+void RemovePest01Data( CSprite @sprite )
+{
+    const uint id = sprite.getNode().getUniqueId();
+
+    for( uint i = 0; i < gPest01Ids.length(); ++i )
+    {
+        if( gPest01Ids[i] == id )
+        {
+            gPest01Data.removeAt( i );
+            gPest01Ids.removeAt( i );
+            break;
+        }
+    }
+}
+
 void ClearPest01Data()
 {
     gPest01Data.resize( 0 );

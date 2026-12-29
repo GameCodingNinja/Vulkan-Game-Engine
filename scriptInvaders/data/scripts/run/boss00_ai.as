@@ -207,7 +207,8 @@ class CBoss00Node
         {
             CNode @building = gAIData.buildings[i];
 
-            if( !IsBuildingTargeted( building ) )
+            // Skip destroyed buildings and ones already targeted
+            if( !IsBuildingDestroyed( building ) && !IsBuildingTargeted( building ) )
                 _candAry.insertLast( building );
         }
 
@@ -306,7 +307,8 @@ class CBoss00Node
     {
         for( uint i = 0; i < gAIData.buildings.length(); ++i )
         {
-            if( wrapDistX( gAIData.buildings[i].getObject().getPos().x, x ) < NGameDefs::BOSS00_SPOT_CLEAR_DIST )
+            CNode @building = gAIData.buildings[i];
+            if( !IsBuildingDestroyed( building ) && (wrapDistX( building.getObject().getPos().x, x ) < NGameDefs::BOSS00_SPOT_CLEAR_DIST) )
                 return false;
         }
 
@@ -679,7 +681,11 @@ class AI_Boss00_Destroy
                 mNode.restoreBuilding();
 
                 if( data.targetBuilding !is null )
+                {
+                    // Its destroyed flag/spin are set at prepare, as in JS
+                    Building_PrepareDie( data.targetBuilding );
                     data.targetBuilding.getSprite().prepare( "die" );
+                }
 
                 SetBossVulnerable( data, false );
                 mState = EAIS_SUCCESS;

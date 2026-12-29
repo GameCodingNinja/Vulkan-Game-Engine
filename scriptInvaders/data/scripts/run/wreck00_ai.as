@@ -37,11 +37,12 @@ class CWreck00Data
 {
     CNode @targetBuilding;     // The building it locked onto
     bool shakingBuilding = false; // Attacking the building
+    int hitCount = 0;            // Player shots/rams that hit it in aggressive mode
     float buildingBaseX = 0;     // The building's resting position
     float buildingBaseY = 0;
     float shootTime = 0;
     float shoot_player_time = NGameDefs::passive_shooter_time;
-    float ramTime = 0;
+    double ramTime = 0;          // Time of the last ram on the player (ms)
 }
 
 array<CWreck00Data @> gWreckData;
@@ -66,6 +67,15 @@ CWreck00Data @WreckData( CSprite @sprite, bool create = false )
     gWreckData.insertLast( data );
 
     return data;
+}
+
+CWreck00Data @WreckDataById( uint id )
+{
+    for( uint i = 0; i < gWreckIds.length(); ++i )
+        if( gWreckIds[i] == id )
+            return gWreckData[i];
+
+    return null;
 }
 
 void RemoveWreckData( CSprite @sprite )
@@ -257,6 +267,7 @@ class AI_Wreck00_Descend
         data.shoot_player_time = NGameDefs::passive_shooter_time;
         @data.targetBuilding = null;
         data.shakingBuilding = false;
+        data.hitCount = 0;
         data.ramTime = 0;
         data.shootTime = randomInt( 0, 5000 );
 
@@ -465,10 +476,11 @@ class AI_Wreck00_Roam
                     const int index = randomInt( 0, int(gAIData.buildings.length()) - 1 );
                     CNode @targetBuilding = gAIData.buildings[index];
 
-                    // Free unless another enemy (a wreck or the boss) targets it
+                    // Free unless it's destroyed or another enemy targets it
                     const bool freeBuildingFound = !IsBuildingTargeted( targetBuilding );
 
-                    if( freeBuildingFound && (mNode.group !is null) && mNode.group.canLock() && (RandomArbitrary( 0, 1 ) < NGameDefs::WRECK00_LOCK_CHANCE) )
+                    if( !IsBuildingDestroyed( targetBuilding ) && freeBuildingFound &&
+                        (mNode.group !is null) && mNode.group.canLock() && (RandomArbitrary( 0, 1 ) < NGameDefs::WRECK00_LOCK_CHANCE) )
                     {
                         @data.targetBuilding = targetBuilding;
 
@@ -670,10 +682,12 @@ class AI_Wreck00_DestroyBuilding
                         data.shakingBuilding = false;
 
                         CNode @deadBuilding = building;
-                        @data.targetBuilding = null;
 
-                        // The building's die script falls off screen
+                        // The building's die script falls off screen (its
+                        // destroyed flag/spin are set at prepare, as in JS)
+                        Building_PrepareDie( deadBuilding );
                         deadBuilding.getSprite().prepare( "die" );
+                        @data.targetBuilding = null;
 
                         mState = (gAIData.buildings.length() == 1) ? EAIS_FAILURE : EAIS_SUCCESS;
                     }

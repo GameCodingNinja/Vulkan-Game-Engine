@@ -46,6 +46,9 @@ class AI_MiniBoss00_Descend
         // Time for the distance to its destination at 200 pixels per second
         mEasingY.init( mNode.sprite.getPos().y, yDestination,
             abs( mNode.sprite.getPos().y - yDestination ) / NGameDefs::pixel_per_sec_200, NEasing::outSine );
+
+        // Init the hit count
+        mNode.data.hitCount = 0;
     }
 
     void reset()
@@ -206,7 +209,7 @@ class AI_MiniBoss00_DropMines
         {
             // Where the player ship is heading, kept in its height range
             float targetY = playerShipSprite.getPos().y + (mPlayerVelY * NGameDefs::MINI_BOSS_00_MINE_LEAD) +
-                RandomArbitrary( -NGameDefs::MINI_BOSS_00_MINE_SCATTER, NGameDefs::MINI_BOSS_00_MINE_SCATTER );
+                float( randomInt( -int(NGameDefs::MINI_BOSS_00_MINE_SCATTER), int(NGameDefs::MINI_BOSS_00_MINE_SCATTER) ) );
 
             if( targetY < NGameDefs::MINI_BOSS_00_MINE_BOTTOM_Y )
                 targetY = NGameDefs::MINI_BOSS_00_MINE_BOTTOM_Y;
@@ -222,7 +225,8 @@ class AI_MiniBoss00_DropMines
                     mNode.data.moveX * HighResTimer.getTimeScale() * 1000 / elapsed, targetY );
             }
 
-            mMineTime = RandomArbitrary( NGameDefs::MINI_BOSS_00_MINE_INTERVAL_MIN, NGameDefs::MINI_BOSS_00_MINE_INTERVAL_MAX );
+            mMineTime = float( randomInt( int(NGameDefs::MINI_BOSS_00_MINE_INTERVAL_MIN),
+                int(NGameDefs::MINI_BOSS_00_MINE_INTERVAL_MAX) ) );
         }
 
         return mState;

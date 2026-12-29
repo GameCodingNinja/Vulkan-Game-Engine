@@ -50,24 +50,30 @@ void Run_SpawnPest01Swarm()
 //
 bool Pest01_Killed( int nodeId )
 {
+    const uint id = uint( nodeId );
     AI_Pest01_Group @swarm = cast<AI_Pest01_Group>( AIMgr.getGroup( "AI_Pest01" ) );
     if( swarm !is null )
         swarm.disturbSwarm();
 
-    const uint id = uint( nodeId );
+    CSprite @sprite = FindActiveSpriteByUniqueId(
+        StrategyMgr.getStrategy( "_enemy_" ), id );
 
-    for( uint i = 0; i < gPest01Ids.length(); ++i )
+    // Prepare-time side effects of the die script, as the JavaScript
+    // Pest01Ship_Die constructor/recycle does: no longer part of the swarm,
+    // the angry art as it falls, and its AI removed now
+    if( sprite !is null )
     {
-        if( gPest01Ids[i] == id )
+        CPest01Data @data = Pest01Data( sprite );
+        if( data !is null )
         {
-            CPest01Data @data = gPest01Data[i];
             data.swarmAlive = false;
 
             if( swarm !is null )
                 swarm.memberDied( data.slot );
-
-            break;
         }
+
+        sprite.setFrame( 1 );
+        RemoveAIHead( sprite );
     }
 
     return true;
@@ -81,24 +87,14 @@ bool Pest01_Killed( int nodeId )
 //
 void Pest01Ship_Die( CSprite &sprite, CSprite &projectileSprite )
 {
-    CPest01Data @data = Pest01Data( sprite );
-
-    // No longer part of the swarm
-    if( data !is null )
-        data.swarmAlive = false;
-
-    // Shot or rammed: the angry art as it falls
-    sprite.setFrame( 1 );
-
-    RemoveAIHead( sprite );
-
     const float dest = -(Settings.getDeviceSizeHalf().h + sprite.getNode().getRadius());
     const float offsetY = abs( sprite.getPos().y - dest );
 
     CEasing easingY;
     easingY.init( sprite.getPos().y, dest, offsetY / 250, NEasing::inSine, 0, 0, true );
 
-    const float distY = projectileSprite.getPos().y - sprite.getPos().y;
+    // JS getDistanceNoGC is sprite.pos - projectile.pos
+    const float distY = sprite.getPos().y - projectileSprite.getPos().y;
 
     float rotate = abs( distY * 0.004 );
     float rotateVelocity = 0.00004;
@@ -123,6 +119,7 @@ void Pest01Ship_Die( CSprite &sprite, CSprite &projectileSprite )
         Suspend();
     }
 
+    RemovePest01Data( sprite );
     StrategyMgr.getStrategy( "_enemy_" ).destroy( sprite.getNode() );
 }
 

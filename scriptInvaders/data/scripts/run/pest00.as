@@ -23,35 +23,7 @@ void AI_Pest00( CSprite &sprite )
 //
 bool Pest00_ApplyShotHit( int nodeId )
 {
-    const uint id = uint( nodeId );
-    CPest00Data @data = null;
-
-    for( uint i = 0; i < gPest00Ids.length(); ++i )
-    {
-        if( gPest00Ids[i] == id )
-        {
-            @data = gPest00Data[i];
-            break;
-        }
-    }
-
-    if( data is null )
-    {
-        // Not created yet (before its AI's first update): create it from the node
-        CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
-        if( enemyStrategy !is null )
-        {
-            for( uint i = 0; i < enemyStrategy.getActiveCount(); ++i )
-            {
-                CNode @node = enemyStrategy.getActiveNode( i );
-                if( (node.getUniqueId() == id) && (node.getId() == NGameDefs::PEST00_SHIP_ID) )
-                {
-                    @data = Pest00Data( node.getSprite(), true );
-                    break;
-                }
-            }
-        }
-    }
+    CPest00Data @data = Pest00DataById( uint( nodeId ), true );
 
     if( data is null )
         return false;
@@ -76,21 +48,57 @@ bool Pest00_ApplyShotHit( int nodeId )
 }
 
 //
+//  DESC: Can this pest00 ram the player now? Updates its ramTime when it
+//        can, like the JavaScript collision callback.
+//
+bool Pest00_TryRam( int nodeId )
+{
+    CPest00Data @data = Pest00DataById( uint( nodeId ), true );
+
+    if( data is null )
+        return true;
+
+    const double now = HighResTimer.getTime();
+    if( (now - data.ramTime) > NGameDefs::PEST00_RAM_COOLDOWN )
+    {
+        data.ramTime = now;
+        return true;
+    }
+
+    return false;
+}
+
+//
+//  DESC: The die script was prepared on this pest00: remove its AI now, as
+//        the JavaScript Pest00Ship_Die constructor does
+//
+bool Pest00_PrepareDie( int nodeId )
+{
+    CSprite @sprite = FindActiveSpriteByUniqueId(
+        StrategyMgr.getStrategy( "_enemy_" ), uint( nodeId ) );
+
+    if( sprite is null )
+        return false;
+
+    RemoveAIHead( sprite );
+    return true;
+}
+
+//
 //  DESC: Shot down: fall off the bottom of the screen spinning
 //  PARAM: CSprite &sprite - the pest00
 //         CSprite &projectileSprite - what killed it
 //
 void Pest00Ship_Die( CSprite &sprite, CSprite &projectileSprite )
 {
-    RemoveAIHead( sprite );
-
     const float dest = -(Settings.getDeviceSizeHalf().h + sprite.getNode().getRadius());
     const float offsetY = abs( sprite.getPos().y - dest );
 
     CEasing easingY;
     easingY.init( sprite.getPos().y, dest, offsetY / 250, NEasing::inSine, 0, 0, true );
 
-    const float distY = projectileSprite.getPos().y - sprite.getPos().y;
+    // JS getDistanceNoGC is sprite.pos - projectile.pos
+    const float distY = sprite.getPos().y - projectileSprite.getPos().y;
 
     float rotate = abs( distY * 0.004 );
     float rotateVelocity = 0.00004;

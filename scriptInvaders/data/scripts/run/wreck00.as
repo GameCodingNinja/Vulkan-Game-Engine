@@ -59,10 +59,13 @@ void Wreck00Ship_Shoot( CSprite &sprite, CSprite &enemySprite )
             else if( sprite.getPos().x > NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
                 sprite.incPos( -wrapSpan );
 
-            spriteCollisionCheck( sprite, playerStrategy );
+            CNode @shieldNode = playerStrategy.getNode( "player_ship" ).findChild( "player_shield" );
+            const bool checkChildren = (shieldNode !is null) && shieldNode.getSprite().isVisible();
+
+            sprite.checkForCollision( playerStrategy, checkChildren );
 
             distTraveled += moveInc;
-            if( distTraveled < 1280 )
+            if( distTraveled < Settings.getDeviceSize().w )
             {
                 Suspend();
                 continue;
@@ -73,14 +76,6 @@ void Wreck00Ship_Shoot( CSprite &sprite, CSprite &enemySprite )
         shotStrategy.destroy( sprite.getNode() );
         break;
     }
-}
-
-//
-//  DESC: Check a shot against a strategy's nodes
-//
-void spriteCollisionCheck( CSprite &sprite, CStrategy &strategy )
-{
-    sprite.checkForCollision( strategy, true );
 }
 
 //
@@ -122,15 +117,88 @@ void Wreck00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
 //
 bool Wreck00_IsShaking( int nodeId )
 {
-    const uint id = uint( nodeId );
+    CWreck00Data @data = WreckDataById( uint( nodeId ) );
+    return (data !is null) && data.shakingBuilding && (data.targetBuilding !is null);
+}
 
-    for( uint i = 0; i < gWreckIds.length(); ++i )
+//
+//  DESC: Count a hit on this wreck00 (its hitCount lives in its data, like
+//        the JavaScript sprite field). Returns true when an aggressive
+//        wreck00's hit count reaches the kill count.
+//  PARAM: int nodeId - the wreck00 node's unique id
+//
+bool Wreck00_ApplyHit( int nodeId )
+{
+    const uint id = uint( nodeId );
+    CSprite @sprite = FindActiveSpriteByUniqueId( StrategyMgr.getStrategy( "_enemy_" ), id );
+    CWreck00Data @data = WreckDataById( id );
+
+    if( (data is null) && (sprite !is null) )
+        @data = WreckData( sprite, true );
+
+    if( data is null )
+        return false;
+
+    data.hitCount++;
+    return data.hitCount == NGameDefs::WRECK00_SHIP_HIT_COUNT;
+}
+
+//
+//  DESC: Can this wreck00 ram the player now? Updates its ramTime when it
+//        can, like the JavaScript collision callback.
+//
+bool Wreck00_TryRam( int nodeId )
+{
+    const uint id = uint( nodeId );
+    CSprite @sprite = FindActiveSpriteByUniqueId( StrategyMgr.getStrategy( "_enemy_" ), id );
+    CWreck00Data @data = WreckDataById( id );
+
+    if( (data is null) && (sprite !is null) )
+        @data = WreckData( sprite, true );
+
+    if( data is null )
+        return true;
+
+    const double now = HighResTimer.getTime();
+    if( (now - data.ramTime) > NGameDefs::WRECK00_RAM_COOLDOWN )
     {
-        if( gWreckIds[i] == id )
-            return gWreckData[i].shakingBuilding && (gWreckData[i].targetBuilding !is null);
+        data.ramTime = now;
+        return true;
     }
 
     return false;
+}
+
+//
+//  DESC: The die script was prepared on this wreck00: remove its AI, put
+//        back a building caught mid-attack, and release its building lock
+//        now, as the JavaScript Wreck00Ship_Die constructor/recycle does.
+//
+bool Wreck00_PrepareDie( int nodeId )
+{
+    const uint id = uint( nodeId );
+    CSprite @sprite = FindActiveSpriteByUniqueId( StrategyMgr.getStrategy( "_enemy_" ), id );
+
+    if( sprite !is null )
+        RemoveAIHead( sprite );
+
+    CWreck00Data @data = WreckDataById( id );
+    if( data !is null )
+    {
+        // Restore a building that was caught mid-attack (shaking)
+        if( data.shakingBuilding )
+        {
+            if( data.targetBuilding !is null )
+                data.targetBuilding.getObject().setPos( data.buildingBaseX, data.buildingBaseY );
+
+            data.shakingBuilding = false;
+        }
+
+        // Release its lock on the building, so the building is free while it falls
+        @data.targetBuilding = null;
+    }
+
+    return true;
 }
 
 //
@@ -140,22 +208,6 @@ bool Wreck00_IsShaking( int nodeId )
 //
 void Wreck00Ship_Die( CSprite &sprite, CSprite &projectileSprite )
 {
-    CWreck00Data @data = WreckData( sprite );
-
-    // The AI goes, and a building caught mid-attack is put back
-    RemoveAIHead( sprite );
-
-    if( data !is null )
-    {
-        if( data.shakingBuilding && (data.targetBuilding !is null) )
-        {
-            data.targetBuilding.getObject().setPos( data.buildingBaseX, data.buildingBaseY );
-            data.shakingBuilding = false;
-        }
-
-        @data.targetBuilding = null;
-    }
-
     CNode @shipNode = sprite.getNode();
     const float dest = -(Settings.getDeviceSizeHalf().h + shipNode.getRadius());
     const float offsetY = abs( sprite.getPos().y - dest );
@@ -163,7 +215,8 @@ void Wreck00Ship_Die( CSprite &sprite, CSprite &projectileSprite )
     CEasing easingY;
     easingY.init( sprite.getPos().y, dest, offsetY / 250, NEasing::inSine, 0, 0, true );
 
-    const float distY = projectileSprite.getPos().y - sprite.getPos().y;
+    // JS getDistanceNoGC is sprite.pos - projectile.pos
+    const float distY = sprite.getPos().y - projectileSprite.getPos().y;
 
     float rotate = abs( distY * 0.004 );
     float rotateVelocity = 0.00004;

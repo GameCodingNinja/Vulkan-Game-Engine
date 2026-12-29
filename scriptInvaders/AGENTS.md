@@ -119,19 +119,52 @@ same repository. Data and script groups for the level are named `(run)`.
     as in the JavaScript game: `wreck00Hit()` handles passive/aggressive
     kills, `buildingSaveBonus()` (heal/bonus with the shaking state queried
     through `ScriptMgr.callBool("(run)", "Wreck00_IsShaking", id)`), and one
-    combined `updateHudProgress()`; mini-boss hits use the run state's
-    per-node counters; `pest01Killed()` disturbs the swarm/removes the member
-    (through `Pest01_Killed`) and scores member/bonus; the pest00 branch
-    calls `Pest00_ApplyShotHit` for the spin/hit count, then kills, scores
-    and resets the Pest spawn timer; the boss branch checks
-    `Boss00_IsVulnerable` and calls `Boss00_ApplyShotHit` for the hit
-    bar/health/interrupt state, then kills and scores. The `(run)` helper
-    calls only read/mutate the `(run)` AI state synchronously; the
-    screen lock also reads boss vulnerability directly through
-    `Boss00_IsVulnerable`. The Pest00/Pest01/Boss hit/death scripts only
-    show hit effects and fall. The `(run)` scripts call `DispatchEvent` only
-    where the matching JavaScript script does (`Building_Die`,
-    `Boss00Ship_Die`, `PlayerShip_Die`).
+    combined `updateHudProgress()`; `pest01Killed()` disturbs the
+    swarm/removes the member (through `Pest01_Killed`) and scores
+    member/bonus; the pest00 branch calls `Pest00_ApplyShotHit` for the
+    spin/hit count, then kills, scores and resets the Pest spawn timer; the
+    boss branch checks `Boss00_IsVulnerable` and calls
+    `Boss00_ApplyShotHit` for the hit bar/health/interrupt state, then kills
+    and scores. The `(run)` helper calls only read/mutate the `(run)` AI state
+    synchronously; the screen lock also reads boss vulnerability directly
+    through `Boss00_IsVulnerable`. Per-enemy state lives in `(run)` data
+    records (wreck `hitCount`/`ramTime`/`targetBuilding`/`shakingBuilding`,
+    pest00 `hitCount`/`ramTime`, pest01 data, mini-boss `moveX`/`hitCount`/
+    `alive`, boss controls/health/target, and health character
+    `targetBuilding` plus its pair's help-node id); mini-boss hit thresholds
+    live with the mini-boss data and reset in `Run_ClearRunAI`/restart
+    cleanup, along with all enemy and health data. Because AS `prepare()`
+    queues a coroutine, JS die/building constructor/recycle side effects run
+    synchronously before `prepare("die")` through `(run)` helpers:
+    `Wreck00_ApplyHit`/`Wreck00_PrepareDie`/`Wreck00_TryRam`,
+    `Pest00_ApplyShotHit`/`Pest00_PrepareDie`/`Pest00_TryRam`,
+    `Pest01_Killed`, `MiniBoss00_ApplyShotHit`/`MiniBoss01_ApplyShotHit`/
+    `MiniBoss01_PrepareDie`, `Boss00_PrepareDie`, and
+    `Building_PrepareDie`. The Pest00/Pest01/Boss hit/death scripts only
+    show hit effects and fall; death spin directions match JS and the
+    mini-boss/boss deaths have no extra hold. The `(run)` scripts call
+    `DispatchEvent` only where the matching JavaScript script does
+    (`Building_Die`, `Boss00_PrepareDie` for `Boss00Ship_Die`, and
+    `PlayerShip_Die`).
+    The health character's target building is included in
+    `IsBuildingTargeted()`/`IsBuildingFree()` (which also rejects destroyed
+    buildings); health pickup/shot recycle only that character and its own
+    help marker (`HealthCharacter_Pickup`/`HealthCharacter_Hit`), clear its
+    target at collision, and the shot's explosion/hidden-shot prepare side
+    effects run in `collisionCallBack()` while the queued hit recycles the
+    pair. `Explode_animation` treats the health character as an ordinary
+    enemy. Building destruction follows JS's `destroyed`/`toBeDeleted`
+    model: `Building_PrepareDie()` sets `destroyed` and the fall spin,
+    buildings stay in `gAIData.buildings` while falling, `Building_Die`
+    marks `toBeDeleted`, destroys its node, dispatches
+    `EGE_BUILDING_DESTROYED` without a payload, and removes it from the
+    list; `Run_AllBuildingsToBeDeleted()` scans the buildings strategy's
+    active nodes for the `toBeDeleted` ids. The fixed `gBuildingTypeOrder`/
+    `gBuildingYOffset` table follows the fixed `buildings.loader` order
+    (OQ7). The `(run)` scripts use `randomInt` at JS integer-random sites
+    and `RandomArbitrary` where JS uses `Math.random`/`randomArbitrary`;
+    shot scripts use `Settings.getDeviceSize().w` and the shield child's
+    visibility for `checkChildren`.
     Health character and pest01 swarm creation call the
     `(run)` helpers synchronously through `ScriptMgr.callBool`/
     `ScriptMgr.call`, so they start in the same frame. It uses `CTimer` (the library script timer
@@ -140,7 +173,7 @@ same repository. Data and script groups for the level are named `(run)`.
     menus pause the seven JS-paused timers through
     `pauseGameTimers()`/`resumeGameTimers()`, while slow-heal and
     collision/ram timing stay wall-clock; per-enemy ram times use
-    `HighResTimer.getTime()`. Menu pause/resume, crossfades, and the
+    `HighResTimer.getTime()` in the enemy data records. Menu pause/resume, crossfades, and the
     shoot/shield reset are driven by edge-detecting `MenuMgr.isActive()` in
     `update()` because the engine has no script-facing menu transition event
     with the menu pointer; the state caches the active menu's name for the
@@ -160,10 +193,10 @@ same repository. Data and script groups for the level are named `(run)`.
     (design-space top of the screen, fixed `radarCamera1` then
     `radarCamera2`), the upper HUD, then the menus. It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`, opens
     the game over menu when the player dies or every building has finished
-    falling (`Building_Die` removes a falling building from the AI building
-    list at once, counts it in `gBuildingsFallingCount`, and dispatches
-    `EGE_BUILDING_DESTROYED` with the standing + still-falling count; 0
-    opens the menu), and restarts from it through `runRestartFade`: a
+    falling (`Building_Die` marks the building `toBeDeleted`, destroys its
+    node, and dispatches `EGE_BUILDING_DESTROYED`; the state scans the
+    building nodes through `Run_AllBuildingsToBeDeleted()` and opens the menu
+    when all are marked), and restarts from it through `runRestartFade`: a
     500 ms fade out with fade type `ESE_GAME_RELOAD`, `restartGame()` stops the
     run sounds, re-primes `player_thrust` paused, resets the music channel,
     clears the `(run)` AI state/groups through `scriptCleanupCallback`, and

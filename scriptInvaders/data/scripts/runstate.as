@@ -94,32 +94,17 @@ final class CRunState : iGameState
     int mWreck00Max = NGameDefs::MIN_WRECK00;
     CTimer mWreck00MaxTimer;
 
-    // Each wreck's last ram time, by unique node id (the JavaScript game
-    // keeps ramTime on the sprite)
-    array<uint> mRamIds;
-    array<double> mRamTimes;
-
-    // Mini-bosses: their spawn timer, the type rotation, and the hits each
-    // one takes (which grows per kill)
+    // Mini-bosses: their spawn timer, the type rotation, and which ones have
+    // been fought (their hit counts live in the mini-boss data, like JS)
     CTimer mMiniBossSpawnTimer;
     bool mAllowMiniBoss = false;
     string mLastMiniBossType = "";
     int mMiniBossStreakCount = 0;
     bool mFoughtMiniBoss00 = false;
     bool mFoughtMiniBoss01 = false;
-    int mMiniBoss00ShipHitCount = NGameDefs::MINI_BOSS_00_INITIAL_SHIP_HIT_COUNT;
-    int mMiniBoss01ShipHitCount = NGameDefs::MINI_BOSS_01_INITIAL_SHIP_HIT_COUNT;
 
     // The shared mini-boss/boss ram cooldown
     CTimer mCollisionTimer;
-
-    // Hits on each mini-boss, by unique node id
-    array<uint> mMiniBossHitIds;
-    array<int> mMiniBossHitCounts;
-
-    // Hits on each wreck00, by unique node id
-    array<uint> mWreckHitIds;
-    array<int> mWreckHitCounts;
 
     // Pests: one shared spawn timer, the type rotation, and the swarm state
     CTimer mPestSpawnTimer;
@@ -315,9 +300,6 @@ final class CRunState : iGameState
         mWreck00MaxTimer.reset( 20000 );
         mWreck00MaxTimer.resume();
 
-        mRamIds.resize( 0 );
-        mRamTimes.resize( 0 );
-
         mMiniBossSpawnTimer.reset( randomInt( 30000, 130000 ) );
         mMiniBossSpawnTimer.resume();
         mMiniBossSpawnTimer.disable();
@@ -326,12 +308,6 @@ final class CRunState : iGameState
         mMiniBossStreakCount = 0;
         mFoughtMiniBoss00 = false;
         mFoughtMiniBoss01 = false;
-        mMiniBoss00ShipHitCount = NGameDefs::MINI_BOSS_00_INITIAL_SHIP_HIT_COUNT;
-        mMiniBoss01ShipHitCount = NGameDefs::MINI_BOSS_01_INITIAL_SHIP_HIT_COUNT;
-        mMiniBossHitIds.resize( 0 );
-        mMiniBossHitCounts.resize( 0 );
-        mWreckHitIds.resize( 0 );
-        mWreckHitCounts.resize( 0 );
 
         mPestSpawnTimer.reset( randomInt( NGameDefs::PEST_SPAWN_TIME_MIN, NGameDefs::PEST_SPAWN_TIME_MAX ) );
         mPestSpawnTimer.resume();
@@ -632,9 +608,9 @@ final class CRunState : iGameState
         }
         else if( event.type == NGameDefs::EGE_BUILDING_DESTROYED )
         {
-            // Every building finished falling (none standing or falling
-            // left): the same path as the player's death
-            if( event.getCode() == 0 )
+            // Every building has finished falling (JS scans all buildings
+            // for toBeDeleted): the same path as the player's death
+            if( ScriptMgr.callBool( "(run)", "Run_AllBuildingsToBeDeleted" ) )
                 DispatchEvent( NStateDefs::ESE_SHOW_GAME_OVER_MENU );
         }
         else if( event.type == NGameDefs::EGE_BOSS_DEFEATED )
@@ -1496,7 +1472,7 @@ final class CRunState : iGameState
             @mTrainNode = train.getNode( "train" );
             @mTrainSprite = mTrainNode.getSprite();
 
-            if( RandomArbitrary( 0, 2 ) < 1 )
+            if( randomInt( 0, 1 ) == 0 )
             {
                 mTrainDir = -1;
                 mTrainSprite.setPos( halfWidth + mTrainNode.getRadius(), -298 );
@@ -1582,37 +1558,6 @@ final class CRunState : iGameState
             mShipSprite.prepare( "hit", sprite );
             SoundMgr.play( "(run)", soundId );
         }
-    }
-
-    //
-    //  DESC: Can this enemy collide with the ship again? Each enemy has its
-    //        own short cooldown, as the JavaScript game's ramTime on the
-    //        sprite, so one ram counts once without blocking hits on other
-    //        enemies.
-    //  PARAM: CNode @node - the enemy
-    //         float cooldown - its ram cooldown (ms)
-    //
-    bool canCollide( CNode @node, float cooldown )
-    {
-        const uint id = node.getUniqueId();
-        const double now = HighResTimer.getTime();
-
-        for( uint i = 0; i < mRamIds.length(); ++i )
-        {
-            if( mRamIds[i] == id )
-            {
-                if( (now - mRamTimes[i]) <= cooldown )
-                    return false;
-
-                mRamTimes[i] = now;
-                return true;
-            }
-        }
-
-        mRamIds.insertLast( id );
-        mRamTimes.insertLast( now );
-
-        return true;
     }
 
     //
@@ -1765,44 +1710,6 @@ final class CRunState : iGameState
     }
 
     //
-    //  DESC: Count a hit on a mini-boss, by node id
-    //
-    int incMiniBossHit( CNode @node )
-    {
-        const uint id = node.getUniqueId();
-
-        for( uint i = 0; i < mMiniBossHitIds.length(); ++i )
-        {
-            if( mMiniBossHitIds[i] == id )
-                return ++mMiniBossHitCounts[i];
-        }
-
-        mMiniBossHitIds.insertLast( id );
-        mMiniBossHitCounts.insertLast( 1 );
-
-        return 1;
-    }
-
-    //
-    //  DESC: Count a hit on a wreck00, by node id
-    //
-    int incWreckHit( CNode @node )
-    {
-        const uint id = node.getUniqueId();
-
-        for( uint i = 0; i < mWreckHitIds.length(); ++i )
-        {
-            if( mWreckHitIds[i] == id )
-                return ++mWreckHitCounts[i];
-        }
-
-        mWreckHitIds.insertLast( id );
-        mWreckHitCounts.insertLast( 1 );
-
-        return 1;
-    }
-
-    //
     //  DESC: A wreck00 killed while attacking a building saved it: heal the
     //        player and return the bonus points
     //
@@ -1830,20 +1737,25 @@ final class CRunState : iGameState
         // Execute the scripts that handle being hit
         sprite.prepare( "hit", hitBySprite );
 
-        const int hitCount = incWreckHit( sprite.getNode() );
+        // Count the hit on the wreck00's data (JS sprite.hitCount) and
+        // execute the die script's prepare-time side effects now, as JS does
+        const int id = int( sprite.getNode().getUniqueId() );
+        const bool hitKills = ScriptMgr.callBool( "(run)", "Wreck00_ApplyHit", id );
 
         // In passive mode (frame 0), one hit kills
         if( sprite.getCurrentFrame() == 0 )
         {
             sprite.setCollisionEnable( false );
+            ScriptMgr.callBool( "(run)", "Wreck00_PrepareDie", id );
             sprite.prepare( "die", hitBySprite );
             updateHudProgress( NGameDefs::WRECK00_SHIP_HIT_VALUE );
         }
         // In aggressive mode (frame 1), takes multiple hits to kill
-        else if( hitCount == NGameDefs::WRECK00_SHIP_HIT_COUNT )
+        else if( hitKills )
         {
             const int saveBonus = buildingSaveBonus( sprite ); // before the die script lets go of the building
             sprite.setCollisionEnable( false );
+            ScriptMgr.callBool( "(run)", "Wreck00_PrepareDie", id );
             sprite.prepare( "die", hitBySprite );
             updateHudProgress( (NGameDefs::WRECK00_SHIP_HIT_VALUE * 2) + saveBonus );
         }
@@ -1854,10 +1766,12 @@ final class CRunState : iGameState
     //
     void pest01Killed( CSprite @sprite, CSprite @killerSprite )
     {
-        // Disturb the swarm and take the member out of it now
+        sprite.setCollisionEnable( false );
+
+        // Disturb the swarm and execute the die script's prepare-time side
+        // effects now (JS prepareScript die constructor/recycle)
         ScriptMgr.callBool( "(run)", "Pest01_Killed", int(sprite.getNode().getUniqueId()) );
 
-        sprite.setCollisionEnable( false );
         sprite.prepare( "die", killerSprite );
 
         updateHudProgress( NGameDefs::PEST01_SHIP_HIT_VALUE +
@@ -1907,9 +1821,9 @@ final class CRunState : iGameState
                 // Re-enable collision for a wreck00 for the aggressive type
                 spriteA.setCollisionEnable( true );
 
-                // Each wreck00 has its own short ram cooldown, so one ram
-                // counts once without blocking hits on other enemies
-                if( canCollide( spriteA.getNode(), NGameDefs::WRECK00_RAM_COOLDOWN ) )
+                // Each wreck00 has its own short ram cooldown (sprite.ramTime
+                // in JS), so one ram counts once without blocking other enemies
+                if( ScriptMgr.callBool( "(run)", "Wreck00_TryRam", int(spriteA.getNode().getUniqueId()) ) )
                 {
                     damagePlayer( NGameDefs::WRECK00_RAM_DAMAGE, shieldHit );
                     wreck00Hit( spriteA, hitShip );
@@ -1941,7 +1855,7 @@ final class CRunState : iGameState
                 spriteA.setCollisionEnable( true );
 
                 // Its own short ram cooldown, like wreck00, so one ram counts once
-                if( canCollide( spriteA.getNode(), NGameDefs::PEST00_RAM_COOLDOWN ) )
+                if( ScriptMgr.callBool( "(run)", "Pest00_TryRam", int(spriteA.getNode().getUniqueId()) ) )
                 {
                     // A ram only damages the player ship, never pest00
                     damagePlayer( NGameDefs::PEST00_RAM_DAMAGE, shieldHit );
@@ -1992,7 +1906,10 @@ final class CRunState : iGameState
             // The player picked up the health character
             else if( spriteA.getNode().getId() == NGameDefs::HEALTH_CHARACTER )
             {
-                destroyHealthCharacter();
+                // Recycle this character and its own help marker, release
+                // its building lock (JS's specific recycle)
+                ScriptMgr.callBool( "(run)", "HealthCharacter_Pickup",
+                    int( spriteA.getNode().getUniqueId() ) );
                 SoundMgr.play( "(run)", "exclamation_male_b" );
 
                 mHealthSpawnTimer.reset();
@@ -2046,7 +1963,9 @@ final class CRunState : iGameState
             // from death. Otherwise count hits until it dies.
             if( ScriptMgr.callBool( "(run)", "Pest00_ApplyShotHit", int(spriteB.getNode().getUniqueId()) ) )
             {
+                const int id = int( spriteB.getNode().getUniqueId() );
                 spriteB.setCollisionEnable( false );
+                ScriptMgr.callBool( "(run)", "Pest00_PrepareDie", id );
                 spriteB.prepare( "die", spriteA );
                 updateHudProgress( NGameDefs::PEST00_SHIP_HIT_VALUE );
 
@@ -2078,9 +1997,7 @@ final class CRunState : iGameState
 
             spriteB.prepare( "hit", spriteA );
 
-            const int hits = incMiniBossHit( spriteB.getNode() );
-
-            if( hits == mMiniBoss00ShipHitCount )
+            if( ScriptMgr.callBool( "(run)", "MiniBoss00_ApplyShotHit", int(spriteB.getNode().getUniqueId()) ) )
             {
                 spriteB.setCollisionEnable( false );
                 spriteB.prepare( "die" );
@@ -2090,10 +2007,6 @@ final class CRunState : iGameState
                 SoundMgr.fadeTo( "(run)", "mini_boss_00_loop_sound", 0.0, 2000, NDefs::ESND_FADE_STOP );
 
                 mMiniBossSpawnTimer.reset();
-
-                // Each kill makes the next mini_boss_00 take more hits
-                if( mMiniBoss00ShipHitCount < NGameDefs::MINI_BOSS_00_MAX_SHIP_HIT_COUNT )
-                    mMiniBoss00ShipHitCount += NGameDefs::MINI_BOSS_00_SHIP_HIT_INC;
             }
 
             SoundMgr.play( "(run)", "enemy_explosion" );
@@ -2106,21 +2019,17 @@ final class CRunState : iGameState
 
             spriteB.prepare( "hit", spriteA );
 
-            const int hits = incMiniBossHit( spriteB.getNode() );
-
-            if( hits == mMiniBoss01ShipHitCount )
+            if( ScriptMgr.callBool( "(run)", "MiniBoss01_ApplyShotHit", int(spriteB.getNode().getUniqueId()) ) )
             {
+                const int id = int( spriteB.getNode().getUniqueId() );
                 spriteB.setCollisionEnable( false );
+                ScriptMgr.callBool( "(run)", "MiniBoss01_PrepareDie", id );
                 spriteB.prepare( "die" );
 
                 updateHudProgress( NGameDefs::MINI_BOSS_01_SHIP_HIT_VALUE );
                 SoundMgr.fadeTo( "(run)", "mini_boss_01_loop_sound", 0.0, 2000, NDefs::ESND_FADE_STOP );
 
                 mMiniBossSpawnTimer.reset();
-
-                // Each kill makes the next mini_boss_01 take more hits
-                if( mMiniBoss01ShipHitCount < NGameDefs::MINI_BOSS_01_MAX_SHIP_HIT_COUNT )
-                    mMiniBoss01ShipHitCount += NGameDefs::MINI_BOSS_01_SHIP_HIT_INC;
             }
 
             SoundMgr.play( "(run)", "enemy_explosion" );
@@ -2143,7 +2052,9 @@ final class CRunState : iGameState
                 // a health point (returns true when health is depleted)
                 if( ScriptMgr.callBool( "(run)", "Boss00_ApplyShotHit", int(spriteB.getNode().getUniqueId()) ) )
                 {
+                    const int id = int( spriteB.getNode().getUniqueId() );
                     spriteB.setCollisionEnable( false );
+                    ScriptMgr.callBool( "(run)", "Boss00_PrepareDie", id );
                     spriteB.prepare( "die" );
                     updateHudProgress( NGameDefs::BOSS00_SHIP_HIT_VALUE );
                 }
@@ -2157,27 +2068,28 @@ final class CRunState : iGameState
             spriteA.setCollisionEnable( false );
             spriteB.setCollisionEnable( false );
 
+            // Release its lock on the building now
+            ScriptMgr.callBool( "(run)", "HealthCharacter_ClearTarget",
+                int( spriteB.getNode().getUniqueId() ) );
+
+            // PORT: JS HealthCharacter_Hit's constructor/recycle creates the
+            // explosion and hides the shot immediately when prepared, while
+            // its execute recycles the specific health character and its help
+            // marker on the next update. Do the prepare-time part here so the
+            // timing matches; the queued hit script does the recycle.
+            CNode @explodeNode = mEnemyStrategy.create( "explode" );
+            if( explodeNode !is null )
+                explodeNode.getSprite().prepare( "explode", spriteA, spriteB );
+
+            if( spriteA.getNode().getId() == NGameDefs::PLAYER_SHOT_ID )
+                spriteA.setVisible( false );
+
             spriteB.prepare( "hit", spriteA );
 
             SoundMgr.play( "(run)", "scream_male_b" );
             SoundMgr.play( "(run)", "gore_splat" );
 
             mHealthSpawnTimer.reset();
-        }
-    }
-
-    //
-    //  DESC: Take the health character and its help marker off the run
-    //
-    void destroyHealthCharacter()
-    {
-        for( uint i = 0; i < mEnemyStrategy.getActiveCount(); ++i )
-        {
-            CNode @node = mEnemyStrategy.getActiveNode( i );
-            const int id = node.getId();
-
-            if( (id == NGameDefs::HEALTH_CHARACTER) || (id == NGameDefs::HEALTH_HELP) )
-                mEnemyStrategy.destroy( node );
         }
     }
 

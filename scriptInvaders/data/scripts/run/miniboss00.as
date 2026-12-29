@@ -16,6 +16,39 @@ void AI_MiniBoss00( CSprite &sprite )
 }
 
 //
+//  DESC: Count a player shot on mini_boss_00 in its data (like the
+//        JavaScript sprite's hitCount), returning true when it reaches the
+//        current kill count and advancing that count for the next one.
+//  PARAM: int nodeId - the mini-boss node's unique id
+//
+bool MiniBoss00_ApplyShotHit( int nodeId )
+{
+    const uint id = uint( nodeId );
+    CSprite @sprite = FindActiveSpriteByUniqueId(
+        StrategyMgr.getStrategy( "_enemy_" ), id );
+    CMiniBossData @data = MiniBossDataById( id );
+
+    if( (data is null) && (sprite !is null) )
+        @data = MiniBossData( sprite, true );
+
+    if( data is null )
+        return false;
+
+    data.hitCount++;
+
+    if( data.hitCount == gMiniBoss00ShipHitCount )
+    {
+        // Each kill makes the next mini_boss_00 take more hits
+        if( gMiniBoss00ShipHitCount < NGameDefs::MINI_BOSS_00_MAX_SHIP_HIT_COUNT )
+            gMiniBoss00ShipHitCount += NGameDefs::MINI_BOSS_00_SHIP_HIT_INC;
+
+        return true;
+    }
+
+    return false;
+}
+
+//
 //  DESC: Hit: show the explosion, hide the player shot
 //  PARAM: CSprite &sprite - the mini-boss
 //         CSprite &projectileSprite - what hit it
@@ -147,8 +180,8 @@ void MiniBoss00Ship_Die( CSprite &sprite )
         burstTime -= HighResTimer.getElapsedTime();
         if( burstTime <= 0 )
         {
-            burstTime = RandomArbitrary( NGameDefs::MINI_BOSS_00_DEATH_BURST_INTERVAL_MIN,
-                NGameDefs::MINI_BOSS_00_DEATH_BURST_INTERVAL_MAX );
+            burstTime = float( randomInt( int(NGameDefs::MINI_BOSS_00_DEATH_BURST_INTERVAL_MIN),
+                int(NGameDefs::MINI_BOSS_00_DEATH_BURST_INTERVAL_MAX) ) );
 
             const CPoint worldPoint = randomPointOnShip( sprite );
 
@@ -175,10 +208,8 @@ void MiniBoss00Ship_Die( CSprite &sprite )
 
     SoundMgr.play( "(run)", "mini_boss_00_crash" );
 
-    // The last bursts still follow the ship: let them finish before it goes
-    Hold( 500 );
-
     RemoveAIHead( sprite );
+    RemoveMiniBossData( sprite );
     enemyStrategy.destroy( sprite.getNode() );
 }
 

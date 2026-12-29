@@ -38,6 +38,8 @@ class AI_MiniBoss01_Descend
         mEasingY.init( sprite.getPos().y, gAIData.playerShipSprite.getPos().y,
             abs( sprite.getPos().y - gAIData.playerShipSprite.getPos().y ) / NGameDefs::pixel_per_sec_200, NEasing::outSine );
 
+        // Init the hit count
+        mNode.data.hitCount = 0;
         mNode.data.alive = true;
     }
 

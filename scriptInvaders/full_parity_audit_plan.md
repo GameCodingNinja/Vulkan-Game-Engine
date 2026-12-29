@@ -2,9 +2,10 @@
 
 ## Status
 Audit complete. All open questions OQ1-OQ8 are resolved.
-**Phases 1 and 2 are committed. Phase 3 (run initialization, input/audio,
-HUD/rewards, restart flow) is implemented in the working tree and awaiting
-Howard's review/commit (no commits made).**
+**Phases 1-3 and the approved dead-code cleanup are committed. Phase 4
+(collision, death/spawn timing, health/building state, random helpers) is
+implemented in the working tree and awaiting Howard's review/commit (no
+commits made).**
 Prior runstate work (`runstate_match_plan.md`) is treated as already committed and
 verified; this audit covers every remaining script and the wiring that affects
 script behavior.
@@ -26,9 +27,10 @@ script behavior.
    functions until that replacement (OQ5 amended).
 5. **OQ5 (dead assets):** Originally keep all listed assets; Howard later
    approved removing everything not needed by a future phase. Items needed
-   only until future phases (`destroyHealthCharacter` until Phase 4;
-   `GameOver_Ok_execute`/`ConfirmYesBtn_execute`/`keybind_reset` workarounds
-   until Phase 6) remain in place; the rest are removed.
+   only until future phases (`GameOver_Ok_execute`/`ConfirmYesBtn_execute`/
+   `keybind_reset` workarounds until Phase 6) remain in place; the rest are
+   removed (`destroyHealthCharacter` was removed with Phase 4 health
+   behavior).
 6. **OQ6 (`mGodMode`):** Keep the mutable `mGodMode` developer switch; document
    it as a port-only developer control.
 7. **OQ7 (health Y offsets):** Keep the existing fixed `gBuildingTypeOrder`
@@ -1329,9 +1331,11 @@ removing everything not needed by a future phase. Removed:
 - Unused template physics files: `data/objects/2d/physics/gamePhysics.cfg`,
   `physicsListTable.json`.
 
+Removed with Phase 4:
+- `destroyHealthCharacter` (`runstate.as`), replaced by per-node health
+  pickup/shot behavior.
+
 Retained because a future phase depends on them:
-- `destroyHealthCharacter` (`runstate.as`) until Phase 4 changes health
-  pickup/shot to JS per-node behavior.
 - `GameOver_Ok_execute`, `ConfirmYesBtn_execute`, and the `keybind_reset`
   workaround until Phase 6 adopts the JS menu action/script-key behavior.
 - Used OQ3 desktop controls (`button_145x55.ctrl`, `button_list_275x55.ctrl`,
@@ -1342,7 +1346,8 @@ Howard confirmed buildings will never be reordered or edited, so the existing
 AS mapping is accepted as a non-issue:
 - Keep `gBuildingTypeYOffset = {80,102,45,86,110,68,66,98}` and
   `gBuildingTypeOrder = {1,4,7,2,3,8,1,5,3,2,7,4,6,5}` with the parallel
-  `gBuildingYOffset` array in `run/ai_data.as`.
+  `gBuildingYOffset` array in `run/ai_data.as` (both updated to follow the
+  building list while buildings fall).
 - No data/engine change and no new assertion required; add a short comment/
   AGENTS note stating the order table depends on the fixed `buildings.loader`
   order (JS derives the same values from building node names).

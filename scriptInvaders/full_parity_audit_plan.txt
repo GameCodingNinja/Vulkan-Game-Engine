@@ -1,10 +1,10 @@
 Full parity audit summary: scriptInvaders/data/scripts vs
 javajcript-webgl-game-engine/invaders/source
 
-Status: Audit complete. All open questions OQ1-OQ8 are resolved. Phases 1 and 2
-are committed. Phase 3 (run initialization, input/audio, HUD/rewards, restart
-flow) is implemented in the working tree and awaiting Howard's review/commit
-(no commits made).
+Status: Audit complete. All open questions OQ1-OQ8 are resolved. Phases 1-3
+and the approved dead-code cleanup are committed. Phase 4 (collision,
+death/spawn timing, health/building state, random helpers) is implemented in
+the working tree and awaiting Howard's review/commit (no commits made).
 
 The AngelScript port is already close in many gameplay areas:
 - runstate update order, boost/shield, camera brake, boss screen lock,
@@ -255,9 +255,9 @@ KEYCODE_UNKNOWN/KEYCODE_RETURN), unused runstate.as fields
 (mBuildingsbackStrategy/mBuildingsfrontStrategy/mPlayerDead), unreferenced
 AS-only menu controls (button_capture_label, button_interface_275x55,
 button_spin_275x55, meter_label), and template physics files (gamePhysics.cfg,
-physicsListTable.json). Retained until future phases: destroyHealthCharacter
-(Phase 4), GameOver_Ok_execute/ConfirmYesBtn_execute/keybind_reset workarounds
-(Phase 6), and the used OQ3 desktop controls.
+physicsListTable.json). destroyHealthCharacter was removed with Phase 4 health
+behavior. Retained until future phases: GameOver_Ok_execute/ConfirmYesBtn_execute/
+keybind_reset workarounds (Phase 6), and the used OQ3 desktop controls.
 
 OQ7 resolution (health Y offsets):
 Keep the existing fixed gBuildingTypeOrder/parallel gBuildingYOffset table in

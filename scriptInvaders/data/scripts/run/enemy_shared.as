@@ -35,8 +35,8 @@ float DegPerSecToRadPerMs( float degPerSec )
 
 //
 //  DESC: Is a building already targeted by an enemy (a wreck locked onto it,
-//        or the boss attacking it)? The JavaScript game checks every enemy's
-//        targetBuilding.
+//        the boss attacking it, or a health character standing on it)? The
+//        JavaScript game checks every enemy's targetBuilding.
 //  PARAM: CNode @building - the building node
 //
 bool IsBuildingTargeted( CNode @building )
@@ -53,6 +53,10 @@ bool IsBuildingTargeted( CNode @building )
 
             CWreck00Data @wreckData = WreckData( sprite );
             if( (wreckData !is null) && (wreckData.targetBuilding is building) )
+                return true;
+
+            CHealthCharacterData @healthData = HealthCharacterData( sprite );
+            if( (healthData !is null) && (healthData.targetBuilding is building) )
                 return true;
         }
     }

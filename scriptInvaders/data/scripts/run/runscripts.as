@@ -140,11 +140,6 @@ void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shi
             yPos = shipPos.y + ((projectileSprite.getPos().y < shipPos.y) ? -NGameDefs::RAM_EXPLODE_SHIFT_Y : NGameDefs::RAM_EXPLODE_SHIFT_Y);
         }
     }
-    else if( shipId == NGameDefs::HEALTH_CHARACTER )
-    {
-        // Center the explosion on the character, keeping the hit's Y
-        xPos = shipPos.x;
-    }
     else if( (projectileId == NGameDefs::PLAYER_SHOT_ID) &&
              ((shipId == NGameDefs::WRECK00_SHIP_ID) ||
               (shipId == NGameDefs::PEST00_SHIP_ID)) )
@@ -171,25 +166,18 @@ void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shi
     dif.x = WrapDelta( dif.x, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
     // The explosion lives in the player's strategy for a player hit and the
-    // enemy's for every enemy. The health character's node is freed on the
-    // hit, so its explosion stays where the hit was.
+    // enemy's for every enemy.
     CStrategy @ownerStrategy = StrategyMgr.getStrategy(
         (shipId == NGameDefs::PLAYER_SHIP_ID) ? "_player_ship_" : "_enemy_" );
-    bool followShip = (shipId != NGameDefs::HEALTH_CHARACTER);
 
     while( true )
     {
-        if( followShip )
-        {
-            // Look the ship up each frame so a freed ship can't leave a
-            // stale handle (the health character is freed on its hit)
-            CSprite @pShip = FindActiveSpriteByUniqueId( ownerStrategy, shipUniqueId );
+        // Look the ship up each frame so a freed ship can't leave a stale
+        // handle; it stays at its last position if it's gone
+        CSprite @pShip = FindActiveSpriteByUniqueId( ownerStrategy, shipUniqueId );
 
-            if( pShip !is null )
-                sprite.setPos( pShip.getPos().x - dif.x, pShip.getPos().y - dif.y );
-            else
-                followShip = false;
-        }
+        if( pShip !is null )
+            sprite.setPos( pShip.getPos().x - dif.x, pShip.getPos().y - dif.y );
 
         if( anim.execute() )
             break;
@@ -207,12 +195,9 @@ void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shi
 //
 void Building_Die( CSprite &sprite )
 {
-    // Out of the AI's list at once, so no enemy or health character picks
-    // it while it falls (the JavaScript game's destroyed flag)
-    removeBuildingData( sprite.getNode() );
-    ++gBuildingsFallingCount;
-
-    float rotDir = (RandomArbitrary( 0, 2 ) < 1 ) ? -0.005 : 0.005;
+    // The destroyed flag and fall spin direction were set when the die
+    // script was prepared, as the JavaScript Building_Die constructor does
+    const float rotDir = Building_GetRotDir( sprite.getNode() );
 
     while( (sprite.getPos().y + sprite.getNode().getRadius()) > -Settings.getDeviceSizeHalf().h )
     {
@@ -221,11 +206,14 @@ void Building_Die( CSprite &sprite )
         Suspend();
     }
 
+    // Done with this sprite: queue its node for deletion, as JS recycles it
+    Building_MarkToBeDeleted( sprite.getNode() );
     StrategyMgr.getStrategy( "_buildings_" ).destroy( sprite.getNode() );
-    --gBuildingsFallingCount;
 
-    // Standing + still falling buildings left tells the state when every
-    // building has finished falling
-    DispatchEvent( NGameDefs::EGE_BUILDING_DESTROYED,
-        int(gAIData.buildings.length()) + gBuildingsFallingCount );
+    // Send a message to keep track of buildings being destroyed (the state
+    // checks them all, like the JavaScript game)
+    DispatchEvent( NGameDefs::EGE_BUILDING_DESTROYED );
+
+    // Its node is gone from the buildings list after this frame
+    removeBuildingData( sprite.getNode() );
 }

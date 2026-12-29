@@ -31,6 +31,7 @@ void Pest00_RegisterAI()
 class CPest00Data
 {
     int hitCount = 0;
+    double ramTime = 0;         // Time of the last ram on the player (ms)
     float speed = 0;            // px/s, along the heading
     float heading = 0;          // radians
     float wavePhase = 0;
@@ -63,6 +64,33 @@ CPest00Data @Pest00Data( CSprite @sprite, bool create = false )
     gPest00Data.insertLast( data );
 
     return data;
+}
+
+//
+//  DESC: A pest00's state by node unique id. When requested and not created
+//        yet (before its AI's first update), create it from the active node.
+//
+CPest00Data @Pest00DataById( uint id, bool createIfMissing = false )
+{
+    for( uint i = 0; i < gPest00Ids.length(); ++i )
+        if( gPest00Ids[i] == id )
+            return gPest00Data[i];
+
+    if( !createIfMissing )
+        return null;
+
+    CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
+    if( enemyStrategy !is null )
+    {
+        for( uint i = 0; i < enemyStrategy.getActiveCount(); ++i )
+        {
+            CNode @node = enemyStrategy.getActiveNode( i );
+            if( (node.getUniqueId() == id) && (node.getId() == NGameDefs::PEST00_SHIP_ID) )
+                return Pest00Data( node.getSprite(), true );
+        }
+    }
+
+    return null;
 }
 
 void RemovePest00Data( CSprite @sprite )
@@ -372,6 +400,7 @@ class AI_Pest00_Descend
         CPest00Data @data = mNode.data;
 
         data.hitCount = 0;
+        data.ramTime = 0;
         data.speed = 0;
         data.caughtUp = false;
         data.spinning = false;

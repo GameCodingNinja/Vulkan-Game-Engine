@@ -32,22 +32,33 @@ bool gAIHeadFilled = false;
 array<float> gBuildingTypeYOffset = { 80, 102, 45, 86, 110, 68, 66, 98 };
 
 // The building type of each head in buildings.loader, in order (the block of
-// 14 repeats twice). JS derives this per building from its node name suffix;
-// this table is fixed to the loader order (OQ7: buildings are never reordered).
+// 14 repeats across the loader). JS derives this per building from its node
+// name suffix; this table is fixed to the loader order (OQ7: buildings are
+// never reordered).
 array<int> gBuildingTypeOrder = { 1, 4, 7, 2, 3, 8, 1, 5, 3, 2, 7, 4, 6, 5 };
 
-// The Y offset of each living building, parallel to gAIData.buildings
+// The Y offset of each building still in gAIData.buildings, parallel to it.
+// Depends on the fixed buildings.loader order above (OQ7).
 array<float> gBuildingYOffset;
 
-// Buildings that have started falling (removed from gAIData.buildings at once)
-int gBuildingsFallingCount = 0;
+// Per-building state, parallel to gAIData.buildings (the JavaScript game
+// keeps these as fields on the building sprite). A destroyed building stays
+// in the list while it falls, like JS's strategy node array, until its node
+// is freed at the bottom of the screen.
+array<bool> gBuildingDestroyed;
+array<float> gBuildingRotDir;
+
+// The unique ids of buildings whose fall finished (JS building.toBeDeleted);
+// they stay here after the node leaves the strategy so the game-over scan of
+// the remaining buildings can test them
+array<uint> gBuildingToBeDeletedIds;
 
 // The building list is filled on its first use: by the AI, or by a building
 // being destroyed (so the count is right before any enemy existed)
 bool gBuildingListFilled = false;
 
 //
-//  DESC: Fill the living building list from the buildings strategy, once
+//  DESC: Fill the building list from the buildings strategy, once
 //
 void initBuildingList()
 {
@@ -58,11 +69,16 @@ void initBuildingList()
 
     gAIData.buildings.resize( 0 );
     gBuildingYOffset.resize( 0 );
+    gBuildingDestroyed.resize( 0 );
+    gBuildingRotDir.resize( 0 );
+    gBuildingToBeDeletedIds.resize( 0 );
 
     for( uint i = 0; i < buildingsStrategy.getActiveCount(); ++i )
     {
         gAIData.buildings.insertLast( buildingsStrategy.getActiveNode( i ) );
         gBuildingYOffset.insertLast( gBuildingTypeYOffset[gBuildingTypeOrder[i % 14] - 1] );
+        gBuildingDestroyed.insertLast( false );
+        gBuildingRotDir.insertLast( 0.005 );
     }
 
     gBuildingListFilled = true;
@@ -104,7 +120,9 @@ void clearAIData()
     @gAIData.camera = null;
     gAIData.buildings.resize( 0 );
     gBuildingYOffset.resize( 0 );
-    gBuildingsFallingCount = 0;
+    gBuildingDestroyed.resize( 0 );
+    gBuildingRotDir.resize( 0 );
+    gBuildingToBeDeletedIds.resize( 0 );
     gBuildingListFilled = false;
     gAIData.minX = 0;
     gAIData.maxX = 0;
@@ -116,27 +134,128 @@ void clearAIData()
 }
 
 //
-//  DESC: Take a building out of the AI's list, before its node is freed
-//  PARAM: CNode @node - the building node
+//  DESC: The index of a building in gAIData.buildings, or -1
 //
-void removeBuildingData( CNode @node )
+int findBuildingIndex( CNode @node )
 {
     if( node is null )
-        return;
+        return -1;
 
-    initBuildingList();
+    if( !gBuildingListFilled )
+        initBuildingList();
 
     const uint id = node.getUniqueId();
 
     for( uint i = 0; i < gAIData.buildings.length(); ++i )
-    {
         if( gAIData.buildings[i].getUniqueId() == id )
-        {
-            gAIData.buildings.removeAt( i );
-            gBuildingYOffset.removeAt( i );
-            break;
-        }
+            return int(i);
+
+    return -1;
+}
+
+//
+//  DESC: Has this building been destroyed (its die script prepared)?
+//
+bool IsBuildingDestroyed( CNode @node )
+{
+    const int index = findBuildingIndex( node );
+    return (index >= 0) && gBuildingDestroyed[index];
+}
+
+//
+//  DESC: Has this building finished falling and been queued for deletion?
+//
+bool IsBuildingToBeDeleted( CNode @node )
+{
+    if( node is null )
+        return false;
+
+    const uint id = node.getUniqueId();
+
+    for( uint i = 0; i < gBuildingToBeDeletedIds.length(); ++i )
+        if( gBuildingToBeDeletedIds[i] == id )
+            return true;
+
+    return false;
+}
+
+//
+//  DESC: Every building has finished falling: JS scans the buildings
+//        strategy's nodes and requires each to have toBeDeleted
+//
+bool Run_AllBuildingsToBeDeleted()
+{
+    CStrategy @buildingsStrategy = StrategyMgr.getStrategy( "_buildings_" );
+    if( buildingsStrategy is null )
+        return true;
+
+    for( uint i = 0; i < buildingsStrategy.getActiveCount(); ++i )
+    {
+        CNode @node = buildingsStrategy.getActiveNode( i );
+        if( (node !is null) && !IsBuildingToBeDeleted( node ) )
+            return false;
     }
+
+    return true;
+}
+
+//
+//  DESC: The die script was prepared on a building: set its destroyed flag
+//        and pick its fall spin now, as the JavaScript Building_Die
+//        constructor/recycle does. The building stays in the list while it
+//        falls.
+//  PARAM: CNode @node - the building node
+//
+void Building_PrepareDie( CNode @node )
+{
+    const int index = findBuildingIndex( node );
+    if( index < 0 )
+        return;
+
+    gBuildingDestroyed[index] = true;
+    gBuildingRotDir[index] = (randomInt( 0, 1 ) == 0) ? -0.005 : 0.005;
+}
+
+//
+//  DESC: The fall spin picked when the die script was prepared
+//
+float Building_GetRotDir( CNode @node )
+{
+    const int index = findBuildingIndex( node );
+    return (index >= 0) ? gBuildingRotDir[index] : 0.005;
+}
+
+//
+//  DESC: The building reached the bottom of the screen and its node is
+//        queued to be deleted
+//
+void Building_MarkToBeDeleted( CNode @node )
+{
+    if( node is null )
+        return;
+
+    const uint id = node.getUniqueId();
+    for( uint i = 0; i < gBuildingToBeDeletedIds.length(); ++i )
+        if( gBuildingToBeDeletedIds[i] == id )
+            return;
+
+    gBuildingToBeDeletedIds.insertLast( id );
+}
+
+//
+//  DESC: Take a building out of the AI's list, after its fall finished
+//  PARAM: CNode @node - the building node
+//
+void removeBuildingData( CNode @node )
+{
+    const int index = findBuildingIndex( node );
+    if( index < 0 )
+        return;
+
+    gAIData.buildings.removeAt( index );
+    gBuildingYOffset.removeAt( index );
+    gBuildingDestroyed.removeAt( index );
+    gBuildingRotDir.removeAt( index );
 }
 
 //
@@ -224,6 +343,7 @@ void Run_ClearRunAI()
     ClearPest00Data();
     ClearPest01Data();
     ClearBossData();
+    ClearHealthCharacterData();
     AIMgr.clearGroups();
     clearAIData();
 }

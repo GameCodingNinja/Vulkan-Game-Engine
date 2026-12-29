@@ -66,6 +66,48 @@ bool Boss00_ApplyShotHit( int nodeId )
 }
 
 //
+//  DESC: The die script was prepared on the boss: remove its AI, dispatch
+//        the defeated event, hide the beam and bars, and restore a building
+//        caught mid-attack now, as the JavaScript Boss00Ship_Die
+//        constructor/recycle does.
+//
+bool Boss00_PrepareDie( int nodeId )
+{
+    const uint id = uint( nodeId );
+    CSprite @sprite = FindActiveSpriteByUniqueId(
+        StrategyMgr.getStrategy( "_enemy_" ), id );
+
+    if( sprite !is null )
+        RemoveAIHead( sprite );
+
+    // The level switches back to the game music
+    DispatchEvent( NGameDefs::EGE_BOSS_DEFEATED );
+
+    CBossData @data = BossDataById( id );
+    if( data !is null )
+    {
+        // Hide the beam and the progress bars
+        if( data.beamSprite !is null )
+            data.beamSprite.setVisible( false );
+
+        if( data.healthBarCtrl !is null )
+            data.healthBarCtrl.setVisible( false );
+
+        if( data.hitBarCtrl !is null )
+            data.hitBarCtrl.setVisible( false );
+
+        // Restore a building caught mid-attack
+        if( data.targetBuilding !is null )
+        {
+            data.targetBuilding.getObject().setPos( data.buildingBaseX, data.buildingBaseY );
+            @data.targetBuilding = null;
+        }
+    }
+
+    return true;
+}
+
+//
 //  DESC: A player shot hit the boss: show the explosion and hide the shot.
 //        The hit bar, health and death are handled by the run state's
 //        collision callback, as in the JavaScript game.
@@ -95,33 +137,7 @@ void Boss00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
 //
 void Boss00Ship_Die( CSprite &sprite )
 {
-    CBossData @data = BossData( sprite );
     CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
-
-    RemoveAIHead( sprite );
-
-    // The level switches back to the game music
-    DispatchEvent( NGameDefs::EGE_BOSS_DEFEATED );
-
-    if( data !is null )
-    {
-        // Hide the beam and the progress bars
-        if( data.beamSprite !is null )
-            data.beamSprite.setVisible( false );
-
-        if( data.healthBarCtrl !is null )
-            data.healthBarCtrl.setVisible( false );
-
-        if( data.hitBarCtrl !is null )
-            data.hitBarCtrl.setVisible( false );
-
-        // Restore a building caught mid-attack
-        if( data.targetBuilding !is null )
-        {
-            data.targetBuilding.getObject().setPos( data.buildingBaseX, data.buildingBaseY );
-            @data.targetBuilding = null;
-        }
-    }
 
     const float dest = -(Settings.getDeviceSizeHalf().h + sprite.getNode().getRadius());
     const float offsetY = abs( sprite.getPos().y - dest );
@@ -176,9 +192,6 @@ void Boss00Ship_Die( CSprite &sprite )
     }
 
     SoundMgr.play( "(run)", "boss_crash" );
-
-    // The last bursts still follow the boss: let them finish before it goes
-    Hold( 500 );
 
     RemoveBossData( sprite );
     enemyStrategy.destroy( sprite.getNode() );

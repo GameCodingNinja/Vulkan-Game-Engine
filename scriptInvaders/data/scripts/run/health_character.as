@@ -1,8 +1,71 @@
 
 //
 //  FILE:  health_character.as
-//  DESC:  The health character: its animation, hit, and spawn
+//  DESC:  The health character: its animation, hit, spawn, and the
+//         per-character state the JavaScript game keeps on the sprite
 //
+
+//
+//  DESC: Per-health-character state (the JavaScript game keeps these as
+//        fields on the health sprite)
+//
+class CHealthCharacterData
+{
+    CNode @targetBuilding;  // The building it stands on
+    uint helpUniqueId = 0;  // Its "help" marker node's unique id
+}
+
+array<CHealthCharacterData @> gHealthCharacterData;
+array<uint> gHealthCharacterIds;
+
+//
+//  DESC: A health character's shared state, made on first use
+//
+CHealthCharacterData @HealthCharacterData( CSprite @sprite, bool create = false )
+{
+    const uint id = sprite.getNode().getUniqueId();
+
+    for( uint i = 0; i < gHealthCharacterIds.length(); ++i )
+        if( gHealthCharacterIds[i] == id )
+            return gHealthCharacterData[i];
+
+    if( !create )
+        return null;
+
+    CHealthCharacterData @data = CHealthCharacterData();
+    gHealthCharacterIds.insertLast( id );
+    gHealthCharacterData.insertLast( data );
+
+    return data;
+}
+
+CHealthCharacterData @HealthCharacterDataById( uint id )
+{
+    for( uint i = 0; i < gHealthCharacterIds.length(); ++i )
+        if( gHealthCharacterIds[i] == id )
+            return gHealthCharacterData[i];
+
+    return null;
+}
+
+void RemoveHealthCharacterDataById( uint id )
+{
+    for( uint i = 0; i < gHealthCharacterIds.length(); ++i )
+    {
+        if( gHealthCharacterIds[i] == id )
+        {
+            gHealthCharacterData.removeAt( i );
+            gHealthCharacterIds.removeAt( i );
+            break;
+        }
+    }
+}
+
+void ClearHealthCharacterData()
+{
+    gHealthCharacterData.resize( 0 );
+    gHealthCharacterIds.resize( 0 );
+}
 
 //
 //  DESC: The health character's idle animation, looping
@@ -21,36 +84,99 @@ void HealthCharacter_Animation( CSprite &sprite )
 }
 
 //
-//  DESC: The health character was shot: an explosion, then it and its
-//        "help" marker go
+//  DESC: The health character was shot: its explosion and hidden shot were
+//        prepared by the collision callback, as the JavaScript constructor
+//        does; its execute recycles only this character and its help marker
 //  PARAM: CSprite &sprite - the health character
-//         CSprite &projectileSprite - the player shot
+//         CSprite &projectileSprite - the player shot (unused)
 //
 void HealthCharacter_Hit( CSprite &sprite, CSprite &projectileSprite )
 {
+    DestroyHealthCharacterPair( sprite );
+}
+
+//
+//  DESC: Take this health character and its own help marker off the run,
+//        and release its building lock (the JavaScript recycle of the
+//        specific hit node and its 'help')
+//  PARAM: CSprite @healthSprite - the health character
+//
+void DestroyHealthCharacterPair( CSprite @healthSprite )
+{
+    if( healthSprite is null )
+        return;
+
+    const uint id = healthSprite.getNode().getUniqueId();
     CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
 
-    CNode @explodeNode = enemyStrategy.create( "explode" );
-    if( explodeNode !is null )
+    CHealthCharacterData @data = HealthCharacterDataById( id );
+    uint helpId = 0;
+
+    if( data !is null )
     {
-        // The health character is freed below, so the explosion must not
-        // follow it after this frame
-        explodeNode.getSprite().prepare( "explode", projectileSprite, sprite );
+        @data.targetBuilding = null;
+        helpId = data.helpUniqueId;
     }
 
-    // Hide the player shot; its script frees it when it leaves the view
-    if( projectileSprite.getNode().getId() == NGameDefs::PLAYER_SHOT_ID )
-        projectileSprite.setVisible( false );
-
-    // It and its help marker go (getNode() throws for one that isn't there)
-    for( uint i = 0; i < enemyStrategy.getActiveCount(); ++i )
+    // Find this character's own help marker before deleting either node
+    CNode @helpNode = null;
+    if( (enemyStrategy !is null) && (helpId != 0) )
     {
-        CNode @node = enemyStrategy.getActiveNode( i );
-        const int id = node.getId();
-
-        if( (id == NGameDefs::HEALTH_CHARACTER) || (id == NGameDefs::HEALTH_HELP) )
-            enemyStrategy.destroy( node );
+        for( uint i = 0; i < enemyStrategy.getActiveCount(); ++i )
+        {
+            CNode @node = enemyStrategy.getActiveNode( i );
+            if( (node !is null) && (node.getUniqueId() == helpId) )
+            {
+                @helpNode = node;
+                break;
+            }
+        }
     }
+
+    RemoveHealthCharacterDataById( id );
+
+    if( enemyStrategy !is null )
+    {
+        enemyStrategy.destroy( healthSprite.getNode() );
+
+        if( helpNode !is null )
+            enemyStrategy.destroy( helpNode );
+    }
+}
+
+//
+//  DESC: Release the health character's building lock (called synchronously
+//        by the run state when a player shot hits it, before the queued hit
+//        script runs)
+//  PARAM: int nodeId - the health character node's unique id
+//  RET: bool - true when the health character had state
+//
+bool HealthCharacter_ClearTarget( int nodeId )
+{
+    CHealthCharacterData @data = HealthCharacterDataById( uint( nodeId ) );
+    if( data is null )
+        return false;
+
+    @data.targetBuilding = null;
+    return true;
+}
+
+//
+//  DESC: The player picked up this health character: take this character
+//        and its own help marker off the run and release its building lock
+//  PARAM: int nodeId - the health character node's unique id
+//  RET: bool - true when the character was found
+//
+bool HealthCharacter_Pickup( int nodeId )
+{
+    CSprite @healthSprite = FindActiveSpriteByUniqueId(
+        StrategyMgr.getStrategy( "_enemy_" ), uint( nodeId ) );
+
+    if( healthSprite is null )
+        return false;
+
+    DestroyHealthCharacterPair( healthSprite );
+    return true;
 }
 
 //
@@ -60,6 +186,9 @@ void HealthCharacter_Hit( CSprite &sprite, CSprite &projectileSprite )
 //
 bool IsBuildingFree( CNode @building )
 {
+    if( IsBuildingDestroyed( building ) )
+        return false;
+
     return !IsBuildingTargeted( building );
 }
 
@@ -96,8 +225,8 @@ bool Run_TrySpawnHealthCharacter()
 
         SoundMgr.play( "(run)", "health_char_spawn" );
 
-        CNode @helpNode = gAIData.enemyStrategy.create( "help", "help" );
-        CNode @healthNode = gAIData.enemyStrategy.create( "health_character", "health_character" );
+        CNode @helpNode = gAIData.enemyStrategy.create( "help" );
+        CNode @healthNode = gAIData.enemyStrategy.create( "health_character" );
 
         if( (helpNode !is null) && (healthNode !is null) )
         {
@@ -107,6 +236,11 @@ bool Run_TrySpawnHealthCharacter()
 
             healthNode.getSprite().setPos( buildingPos.x, y );
             helpNode.getSprite().setPos( buildingPos.x, y + 90 );
+
+            // Lock this building like the JavaScript sprite's targetBuilding
+            CHealthCharacterData @data = HealthCharacterData( healthNode.getSprite(), true );
+            @data.targetBuilding = gAIData.buildings[targetIndex];
+            data.helpUniqueId = helpNode.getUniqueId();
 
             return true;
         }
