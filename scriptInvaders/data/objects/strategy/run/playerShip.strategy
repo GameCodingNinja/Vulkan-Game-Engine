@@ -19,7 +19,7 @@
 
         <sprite>
             <scriptList>
-                <script explode="Explode_animation"/>
+                <script explode="Explode_animation" forceUpdate="true"/>
             </scriptList>
         </sprite>
 

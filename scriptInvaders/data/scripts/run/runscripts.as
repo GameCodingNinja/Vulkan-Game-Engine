@@ -1,6 +1,6 @@
 
 //
-//  FILE:  levelscripts.as
+//  FILE:  runscripts.as
 //  DESC:  Level sprite scripts: the explosion animation and the
 //         placeholder enemy until the real enemies are ported
 //
@@ -69,18 +69,42 @@ class PlayAnim
 }
 
 //
+//  DESC: Find a strategy's active head sprite by its node unique id
+//  PARAM: CStrategy @strategy - the strategy to search
+//         uint uniqueId - the node's unique id
+//  RET: the sprite, or null when its node is gone
+//
+CSprite @FindActiveSpriteByUniqueId( CStrategy @strategy, uint uniqueId )
+{
+    CSprite @pResult = null;
+
+    if( strategy !is null )
+    {
+        for( uint i = 0; i < strategy.getActiveCount(); ++i )
+        {
+            CNode @node = strategy.getActiveNode( i );
+            if( (node !is null) && (node.getUniqueId() == uniqueId) )
+            {
+                @pResult = node.getSprite();
+                break;
+            }
+        }
+    }
+
+    return pResult;
+}
+
+//
 //  DESC: An explosion on a hit. Follows the ship it hit, offset where the
 //        hit was detected, then frees its node when the animation ends.
 //  PARAM: CSprite &sprite - the explosion sprite
 //         CSprite &projectileSprite - what hit the ship
 //         CSprite &shipSprite - the ship that was hit
-//         CStrategy @ownerStrategy - the strategy the explosion belongs to
-//         bool followShip - keep the explosion on the ship as it moves. False
-//                           when the ship can be freed before the animation
-//                           ends (the health character).
+//         float offsetX - optional shift from the computed position
+//         float offsetY
 //
 void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shipSprite,
-                        CStrategy @ownerStrategy, bool followShip = true )
+                        float offsetX = 0, float offsetY = 0 )
 {
     PlayAnim anim;
     anim.init( 24, false, sprite );
@@ -92,17 +116,21 @@ void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shi
     float xPos = projectileSprite.getPos().x;
     float yPos = projectileSprite.getPos().y;
 
-    if( shipSprite.getNode().getId() == NGameDefs::PLAYER_SHIP_ID )
+    const int shipId = shipSprite.getNode().getId();
+    const int projectileId = projectileSprite.getNode().getId();
+    const uint shipUniqueId = shipSprite.getNode().getUniqueId();
+
+    if( shipId == NGameDefs::PLAYER_SHIP_ID )
     {
-        if( (projectileSprite.getNode().getId() == NGameDefs::WRECK00_SHIP_ID) ||
-            (projectileSprite.getNode().getId() == NGameDefs::PEST00_SHIP_ID) )
+        if( (projectileId == NGameDefs::WRECK00_SHIP_ID) ||
+            (projectileId == NGameDefs::PEST00_SHIP_ID) )
         {
             xPos += (shipPos.x - projectileSprite.getPos().x) * 0.3;
             yPos += (shipPos.y - projectileSprite.getPos().y) * 0.6;
         }
-        else if( (projectileSprite.getNode().getId() == NGameDefs::MINI_BOSS_00_SHIP_ID) ||
-                 (projectileSprite.getNode().getId() == NGameDefs::MINI_BOSS_01_SHIP_ID) ||
-                 (projectileSprite.getNode().getId() == NGameDefs::BOSS00_SHIP_ID) )
+        else if( (projectileId == NGameDefs::MINI_BOSS_00_SHIP_ID) ||
+                 (projectileId == NGameDefs::MINI_BOSS_01_SHIP_ID) ||
+                 (projectileId == NGameDefs::BOSS00_SHIP_ID) )
         {
             // Center the explosion on the ship, then shift it a little toward
             // the enemy, the side of the collision (X and Y separately)
@@ -112,14 +140,14 @@ void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shi
             yPos = shipPos.y + ((projectileSprite.getPos().y < shipPos.y) ? -NGameDefs::RAM_EXPLODE_SHIFT_Y : NGameDefs::RAM_EXPLODE_SHIFT_Y);
         }
     }
-    else if( shipSprite.getNode().getId() == NGameDefs::HEALTH_CHARACTER )
+    else if( shipId == NGameDefs::HEALTH_CHARACTER )
     {
         // Center the explosion on the character, keeping the hit's Y
         xPos = shipPos.x;
     }
-    else if( (projectileSprite.getNode().getId() == NGameDefs::PLAYER_SHOT_ID) &&
-             ((shipSprite.getNode().getId() == NGameDefs::WRECK00_SHIP_ID) ||
-              (shipSprite.getNode().getId() == NGameDefs::PEST00_SHIP_ID)) )
+    else if( (projectileId == NGameDefs::PLAYER_SHOT_ID) &&
+             ((shipId == NGameDefs::WRECK00_SHIP_ID) ||
+              (shipId == NGameDefs::PEST00_SHIP_ID)) )
     {
         xPos = shipPos.x;
 
@@ -130,6 +158,9 @@ void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shi
             xPos -= 10;
     }
 
+    xPos += offsetX;
+    yPos += offsetY;
+
     sprite.setPos( xPos, yPos );
     sprite.transform();
 
@@ -139,10 +170,29 @@ void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shi
     CPoint dif( shipPos.x - sprite.getPos().x, shipPos.y - sprite.getPos().y );
     dif.x = WrapDelta( dif.x, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
-    while( !anim.execute() )
+    // The explosion lives in the player's strategy for a player hit and the
+    // enemy's for every enemy. The health character's node is freed on the
+    // hit, so its explosion stays where the hit was.
+    CStrategy @ownerStrategy = StrategyMgr.getStrategy(
+        (shipId == NGameDefs::PLAYER_SHIP_ID) ? "_player_ship_" : "_enemy_" );
+    bool followShip = (shipId != NGameDefs::HEALTH_CHARACTER);
+
+    while( true )
     {
         if( followShip )
-            sprite.setPos( shipSprite.getPos().x - dif.x, shipSprite.getPos().y - dif.y );
+        {
+            // Look the ship up each frame so a freed ship can't leave a
+            // stale handle (the health character is freed on its hit)
+            CSprite @pShip = FindActiveSpriteByUniqueId( ownerStrategy, shipUniqueId );
+
+            if( pShip !is null )
+                sprite.setPos( pShip.getPos().x - dif.x, pShip.getPos().y - dif.y );
+            else
+                followShip = false;
+        }
+
+        if( anim.execute() )
+            break;
 
         Suspend();
     }

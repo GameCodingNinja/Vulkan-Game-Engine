@@ -114,7 +114,7 @@ void PlayerShip_Hit( CSprite &sprite, CSprite &projectileSprite )
 
     CNode @explodeNode = playerStrategy.create( "explode" );
     if( explodeNode !is null )
-        explodeNode.getSprite().prepare( "explode", projectileSprite, sprite, playerStrategy );
+        explodeNode.getSprite().prepare( "explode", projectileSprite, sprite );
 }
 
 //

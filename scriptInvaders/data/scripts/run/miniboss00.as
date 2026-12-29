@@ -28,7 +28,7 @@ void MiniBoss00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
     {
         CNode @explodeNode = enemyStrategy.create( "explode" );
         if( explodeNode !is null )
-            explodeNode.getSprite().prepare( "explode", projectileSprite, sprite, enemyStrategy );
+            explodeNode.getSprite().prepare( "explode", projectileSprite, sprite );
     }
 
     // Hide the player shot; its script frees it when it leaves the view
@@ -47,34 +47,6 @@ float MiniBossTriangleArea( CSprite &sprite, uint polygon, uint j )
     const CPoint p2 = sprite.getCollisionPolygonPoint( polygon, j + 1 );
 
     return abs( ((p1.x - p0.x) * (p2.y - p0.y)) - ((p2.x - p0.x) * (p1.y - p0.y)) ) / 2;
-}
-
-//
-//  DESC: A short explosion on a falling mini-boss, at an offset from it, that
-//        follows it and frees its node at the end. For the death bursts.
-//  PARAM: CSprite &sprite - the explosion sprite
-//         CSprite &shipSprite - the mini-boss
-//         float offsetX - where on the ship it is
-//         float offsetY
-//
-void DeathBurst_animation( CSprite &sprite, CSprite &shipSprite, float offsetX, float offsetY )
-{
-    PlayAnim anim;
-    anim.init( 24, false, sprite );
-
-    // The ship's position at its last transform, where its collision shape was
-    // when the burst point was picked (as Explode_animation does)
-    const CPoint shipPos = shipSprite.getTransPos();
-    sprite.setPos( shipPos.x + offsetX, shipPos.y + offsetY );
-    sprite.transform();
-
-    while( !anim.execute() )
-    {
-        sprite.setPos( shipSprite.getPos().x + offsetX, shipSprite.getPos().y + offsetY );
-        Suspend();
-    }
-
-    StrategyMgr.getStrategy( "_enemy_" ).destroy( sprite.getNode() );
 }
 
 //
@@ -183,7 +155,7 @@ void MiniBoss00Ship_Die( CSprite &sprite )
             CNode @explodeNode = enemyStrategy.create( "explode" );
             if( explodeNode !is null )
             {
-                explodeNode.getSprite().prepare( "burst", sprite,
+                explodeNode.getSprite().prepare( "explode", sprite, sprite,
                     worldPoint.x - sprite.getPos().x, worldPoint.y - sprite.getPos().y );
 
                 const float scale = RandomArbitrary( NGameDefs::MINI_BOSS_00_DEATH_BURST_SCALE_MIN,

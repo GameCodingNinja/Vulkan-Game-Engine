@@ -80,7 +80,7 @@ void Boss00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
 
         CNode @explodeNode = enemyStrategy.create( "explode" );
         if( explodeNode !is null )
-            explodeNode.getSprite().prepare( "explode", projectileSprite, sprite, enemyStrategy );
+            explodeNode.getSprite().prepare( "explode", projectileSprite, sprite );
     }
 
     // Hide the player shot; its script frees it when it leaves the view
@@ -157,7 +157,7 @@ void Boss00Ship_Die( CSprite &sprite )
                 CNode @explodeNode = enemyStrategy.create( "explode" );
                 if( explodeNode !is null )
                 {
-                    explodeNode.getSprite().prepare( "burst", sprite,
+                    explodeNode.getSprite().prepare( "explode", sprite, sprite,
                         RandomArbitrary( -NGameDefs::BOSS00_DEATH_BURST_SPREAD_X, NGameDefs::BOSS00_DEATH_BURST_SPREAD_X ),
                         RandomArbitrary( -NGameDefs::BOSS00_DEATH_BURST_SPREAD_Y, NGameDefs::BOSS00_DEATH_BURST_SPREAD_Y ) );
 

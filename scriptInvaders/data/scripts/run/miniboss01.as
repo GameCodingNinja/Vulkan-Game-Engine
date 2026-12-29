@@ -25,7 +25,7 @@ void MiniBoss01Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
     {
         CNode @explodeNode = enemyStrategy.create( "explode" );
         if( explodeNode !is null )
-            explodeNode.getSprite().prepare( "explode", projectileSprite, sprite, enemyStrategy );
+            explodeNode.getSprite().prepare( "explode", projectileSprite, sprite );
     }
 
     // Hide the player shot; its script frees it when it leaves the view

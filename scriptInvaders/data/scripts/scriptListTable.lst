@@ -31,7 +31,7 @@
         "data/scripts/shared_sprite_utilities.as",
         "data/scripts/state_defs.as",
         "data/scripts/run/game_defs.as",
-        "data/scripts/run/levelscripts.as",
+        "data/scripts/run/runscripts.as",
         "data/scripts/run/health_character.as",
         "data/scripts/run/playership.as",
         "data/scripts/run/ai_data.as",

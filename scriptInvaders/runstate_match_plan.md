@@ -24,7 +24,7 @@ Workspace layout:
   - `scriptInvaders/data/scripts/run/game_defs.as` (shared constants)
   - `scriptInvaders/data/scripts/run/ai_data.as`, `health_character.as`,
     `pest01.as`, `pest00.as`, `wreck00.as`, `boss00.as`, `boss00_ai.as`,
-    `levelscripts.as`, `playership.as`
+    `runscripts.as`, `playership.as`
   - `scriptInvaders/data/scripts/state.as`, `state_defs.as`, `menu.as`,
     `startupstate.as`, `shared_utilities.as`
   - `scriptInvaders/data/objects/camera.lst`,
@@ -270,7 +270,7 @@ slow-heal, boost/shield and camera order differ.
   then calls `updateHudProgress((WRECK00_SHIP_HIT_VALUE*2)+bonus)` once.
   The two-call split changes when the bar-max check/level-up happens.
   Passive wrecks (frame 0) never call buildingSaveBonus in JS; guard that.
-- Building destroyed: AS `Building_Die` (`run/levelscripts.as` ~160-195)
+- Building destroyed: AS `Building_Die` (`run/runscripts.as` ~160-195)
   calls `RemoveBuildingData()` at the start of falling (so `gAIData.buildings`
   no longer contains it) and at the end dispatches
   `EGE_BUILDING_DESTROYED` with `gAIData.buildings.length()`. `runstate.as`

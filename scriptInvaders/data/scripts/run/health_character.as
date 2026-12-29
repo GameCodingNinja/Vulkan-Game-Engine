@@ -35,7 +35,7 @@ void HealthCharacter_Hit( CSprite &sprite, CSprite &projectileSprite )
     {
         // The health character is freed below, so the explosion must not
         // follow it after this frame
-        explodeNode.getSprite().prepare( "explode", projectileSprite, sprite, enemyStrategy, false );
+        explodeNode.getSprite().prepare( "explode", projectileSprite, sprite );
     }
 
     // Hide the player shot; its script frees it when it leaves the view

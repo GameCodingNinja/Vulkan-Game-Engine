@@ -8,8 +8,7 @@
 
         <sprite>
             <scriptList>
-                <script explode="Explode_animation"/>
-                <script burst="DeathBurst_animation"/>
+                <script explode="Explode_animation" forceUpdate="true"/>
             </scriptList>
         </sprite>
 
