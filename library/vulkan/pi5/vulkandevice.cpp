@@ -69,6 +69,7 @@ CVulkanDevice::CVulkanDevice() :
     m_lastPresentId(0),
     m_frameCount(0),
     m_swapchainDirty(false),
+    m_waylandSurface(false),
     m_paceFrames(false),
     m_nextPresentTime{},
     m_frameIndex(0),
@@ -210,6 +211,10 @@ void CVulkanDevice::destroy()
 //
 void CVulkanDevice::createInstance( const char * pSurfaceExtension )
 {
+    // The V3DV FIFO workaround below is only for Wayland. On X11 the
+    // driver's FIFO present blocks at vblank correctly, so use it directly.
+    m_waylandSurface = (std::strcmp( pSurfaceExtension, "VK_KHR_wayland_surface" ) == 0);
+
     uint32_t apiVersion = VK_API_VERSION_1_0;
     vkEnumerateInstanceVersion( &apiVersion );
     if( apiVersion < VK_API_VERSION_1_3 )
@@ -565,8 +570,10 @@ void CVulkanDevice::createSwapchain()
         {
             // V3DV's Wayland FIFO present blocks the CPU and drops about
             // every other refresh. Use non-blocking MAILBOX and pace in
-            // endFrame() instead when the surface supports it.
-            if( hasMode( VK_PRESENT_MODE_MAILBOX_KHR ) )
+            // endFrame() instead when the surface supports it. On X11
+            // (where the Pi 4 runs), FIFO presents at vblank without
+            // tearing and without needing the software 60 fps cap.
+            if( m_waylandSurface && hasMode( VK_PRESENT_MODE_MAILBOX_KHR ) )
             {
                 presentMode = VK_PRESENT_MODE_MAILBOX_KHR;
                 m_paceFrames = true;

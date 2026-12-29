@@ -231,9 +231,10 @@ private:
     // The swapchain needs recreating before the next frame
     bool m_swapchainDirty;
 
-    // Pi 5 frame pacing: V3DV's Wayland FIFO present blocks the CPU and drops
-    // refreshes, so VSync uses a non-blocking MAILBOX swapchain paced to the
-    // game's 60 fps here.
+    // Wayland frame pacing: V3DV's Wayland FIFO present blocks the CPU and
+    // drops refreshes, so VSync there uses a non-blocking MAILBOX swapchain
+    // paced to the game's 60 fps. X11 and other surfaces use FIFO directly.
+    bool m_waylandSurface;
     bool m_paceFrames;
     std::chrono::steady_clock::time_point m_nextPresentTime;
 

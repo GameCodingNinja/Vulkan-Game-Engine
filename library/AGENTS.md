@@ -882,10 +882,15 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   a slot's view changes; the cached sets are freed when a texture is deleted, and the
   pool grows with `waitIdle` if needed), and 2D batches split on
   texture/filter changes. It has its own shader set under
-  `../scriptInvaders/data/shaders/pi5/`. With VSync on, the Pi 5 device presents
-  a non-blocking MAILBOX swapchain and caps `endFrame()` to 60 fps with a
-  steady-clock schedule, since V3DV's Wayland FIFO present blocks the CPU
-  and drops every other refresh.
+  `../scriptInvaders/data/shaders/pi5/`. With VSync on, a Wayland surface
+  presents a non-blocking MAILBOX swapchain and caps `endFrame()` to 60 fps
+  with a steady-clock schedule, since V3DV's Wayland FIFO present blocks the
+  CPU and drops every other refresh. X11 and other surfaces use FIFO directly
+  so Pi 4's X11 presentation stays vblank-synchronized without software
+  pacing. On Pi 4 X11, keep the desktop's `xcompmgr -aR` compositor disabled
+  (`killall xcompmgr`; `sudo raspi-config nonint do_xcompmgr 1` turns off its
+  autostart): its automatic server-side compositing throttles the game from
+  about 58 fps to about 37 fps and tears the window.
 - The swapchain is `B8G8R8A8_UNORM`. `settings.cfg` `<backbuffer VSync>`
   picks the present mode as the reference engine does: FIFO when on;
   immediate, then FIFO relaxed, then FIFO when off. Before hiding the
