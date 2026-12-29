@@ -216,6 +216,7 @@ void Run_RegisterAndLoadAI()
     MiniBoss01_RegisterAI();
     Pest00_RegisterAI();
     Pest01_RegisterAI();
+    Boss00_RegisterAI();
 }
 
 //
@@ -230,6 +231,7 @@ void Run_ClearRunAI()
     ClearMiniBossData();
     ClearPest00Data();
     ClearPest01Data();
+    ClearBossData();
     AIMgr.clearGroups();
     ClearAIData();
     HealthCharacter_ClearTarget();

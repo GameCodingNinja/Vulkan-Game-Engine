@@ -117,6 +117,7 @@ namespace
     constexpr float ENEMY_WRAP_RENDER_DIST = 4500.f;
     constexpr float GAMEPLAY_LOOPING_WRAP_DIST = 5600.f;
     constexpr float RADAR_SCALE = 0.1f;
+    constexpr float RADAR_STRIP_HEIGHT = 66.f;
     constexpr float DEFAULT_SHIP_PROGRESS_BAR_VALUE = 100.f;
     constexpr float DEFAULT_SHIP_BOOST_BAR_VALUE = 3000.f;
     constexpr float DEFAULT_SHIP_SHIELD_BAR_VALUE = 1000.f;
@@ -416,10 +417,8 @@ void CRunState::Init()
         "buildingsbackCamera", "buildingsfrontCamera", "buildingsCamera", "forgroundCamera",
         "runCamera", "radarCamera1", "radarCamera2", "wrapAroundCamera", "menuCamera" } );
 
-    const float radarHeight = CSettings::Instance().getDeviceSize().h * RADAR_SCALE;
-    m_radarCamera1->setProjHeight( radarHeight );
-    m_radarCamera2->setProjHeight( radarHeight );
-
+    // The radar cameras keep their XML projection height (66), matching the
+    // radar strip so the building bottoms line up with the strip's bottom line.
     m_radarCamAry = { m_radarCamera1, m_radarCamera2 };
 
     // Move the buildings into the active list so the health-character offsets
@@ -988,7 +987,7 @@ void CRunState::restartGame()
     m_cameraEasingX.clear();
 
     // Reset the HUD and run
-    m_hudRunFont->createFontString( "Run 1" );
+    m_hudRunFont->createFontString( "Level 1" );
     m_hudProgressBar->setProgressBarMaxValue( 10.f );
     m_hudProgressBar->setProgressBarValue( 0.f );
     m_playerRun = 1;
@@ -1461,7 +1460,7 @@ void CRunState::updateHudProgress( float value )
         m_hudProgressBar->setProgressBarMaxValue( m_hudProgressBar->getProgressBarMaxValue() + 1.f );
         m_playerRun += static_cast<int>( value );
 
-        m_hudRunFont->createFontString( "Run " + std::to_string( m_playerRun ) );
+        m_hudRunFont->createFontString( "Level " + std::to_string( m_playerRun ) );
 
         CSoundMgr::Instance().play( "(run)", "run_up" );
 
@@ -1525,11 +1524,22 @@ const std::string & CRunState::getRotationMusic() const
 
 
 //
-//  DESC: Spawn the boss and start the boss battle (Phase 8)
+//  DESC: Spawn the boss and start the boss battle
 //
 void CRunState::spawnBoss()
 {
-    // Phase 8 creates boss00_ship and starts the boss battle
+    // Spawn above the screen. The AI moves it over a building far from the
+    // player and descends.
+    CCompositeNode * pNode = m_enemyStrategy->create( "boss00_ship" );
+    if( (pNode != nullptr) && (pNode->getSprite() != nullptr) )
+    {
+        pNode->getSprite()->setPos( 0.f, CSettings::Instance().getDeviceSize().h );
+        m_bossSprite = pNode->getSprite();
+    }
+
+    // Boss battle music
+    startBossMusic();
+
 }   // spawnBoss
 
 
@@ -1923,12 +1933,77 @@ void CRunState::startCameraEasing( int moveDir )
 
 
 //
-//  DESC: Boss battle screen lock and brake hook (ready for Phase 8)
+//  DESC: Boss battle screen lock. Once the boss is in view while it attacks
+//        a building, the screen stops scrolling and only the player ship
+//        moves, until the boss stops attacking or flies off. Returns true
+//        while the screen is locked.
 //
 bool CRunState::handleBossScreenLock()
 {
-    // Phase 8 adds the boss view/lock and brake handling. Release a brake
-    // that finished so input is handed back cleanly.
+    const CSize<float> & halfSize = CSettings::Instance().getDeviceSizeHalf();
+
+    if( m_bossBattleActive && (m_bossSprite != nullptr) )
+    {
+        // Read the boss's vulnerable state directly, as the JavaScript game
+        // reads bossSprite.vulnerable
+        const bool bossVulnerable = CScriptMgr::Instance().callBool(
+            "(run)", "Boss00_IsVulnerable",
+            static_cast<int>( m_bossSprite->getNode()->getUniqueId() ) );
+
+        const float bossRadius = static_cast<CCompositeNode *>( m_bossSprite->getNode() )->getRadius();
+
+        // Boss X on the screen (camera pos is the negated world position)
+        float bossScreenX = m_bossSprite->getPos().x + m_buildingsCamera->getPos().x;
+        bossScreenX = wrapDelta( bossScreenX, GAMEPLAY_LOOPING_WRAP_DIST * 2.f );
+
+        // Coming into view: slow the ship down once, before the lock.
+        // Only while the boss is over its building attacking (vulnerable),
+        // not while it travels, so chasing a boss that flies off isn't
+        // interrupted. Re-armed once the boss is completely off the side of
+        // the screen.
+        if( !m_bossBrakeDone )
+        {
+            if( bossVulnerable &&
+                (std::fabs( bossScreenX ) < BOSS00_BRAKE_START_DIST) &&
+                m_buildingsCamera->inViewY( m_bossSprite->getTransPos(), bossRadius ) )
+            {
+                m_bossBrakeDone = true;
+                startBossBrake( bossScreenX );
+            }
+        }
+        else if( std::fabs( bossScreenX ) > (halfSize.w + BOSS00_SCREEN_LOCK_INSET) )
+        {
+            m_bossBrakeDone = false;
+        }
+
+        // Lock once the boss body is on the screen while it's over its
+        // building attacking (vulnerable: down, not traveling). Unlock as
+        // soon as it stops attacking (ex: it leaves for the next building)
+        // so the player has full control to chase it, or once it's completely
+        // off the side of the screen.
+        if( !m_bossScreenLock )
+        {
+            m_bossScreenLock = bossVulnerable &&
+                (std::fabs( bossScreenX ) < (halfSize.w - BOSS00_SCREEN_LOCK_INSET)) &&
+                m_buildingsCamera->inViewY( m_bossSprite->getTransPos(), bossRadius );
+        }
+        else if( !bossVulnerable ||
+            (std::fabs( bossScreenX ) > (halfSize.w + BOSS00_SCREEN_LOCK_INSET)) )
+        {
+            endBossScreenLock();
+        }
+    }
+    else
+    {
+        m_bossBrakeDone = false;
+
+        if( m_bossScreenLock )
+            endBossScreenLock();
+    }
+
+    // The slow-down finished (left/right/boost input was ignored during it):
+    // give the control back. If a direction is held, speed up in it like a
+    // thrust press does, else let the camera easing settle.
     if( m_bossBrake && m_easingX.isFinished() )
     {
         m_bossBrake = false;
@@ -1947,13 +2022,14 @@ bool CRunState::handleBossScreenLock()
         }
     }
 
-    return false;
+    return m_bossScreenLock;
 
 }   // handleBossScreenLock
 
 
 //
-//  DESC: The boss is coming into view: slow the ship down once (Phase 8)
+//  DESC: The boss is coming into view: slow the ship down fast (once) if it
+//        flies toward the boss
 //
 void CRunState::startBossBrake( float bossScreenX )
 {
@@ -1971,7 +2047,8 @@ void CRunState::startBossBrake( float bossScreenX )
 
 
 //
-//  DESC: End the boss screen lock (Phase 8)
+//  DESC: End the boss screen lock: drop the facing camera easing it ignored,
+//        and slide the ship back like a thrust press does if it's moving
 //
 void CRunState::endBossScreenLock()
 {
@@ -2586,8 +2663,8 @@ void CRunState::collisionCallBack( CSprite & spriteA, CSprite & spriteB )
         // Stop any more collision detection for the shot
         pChecker->getCollisionComponent()->setEnable( false );
 
-        // The boss only takes damage while attacking a building. Phase 8
-        // provides the boss state helpers.
+        // The boss only takes damage while attacking a building (hit bar
+        // active). Boss00_ApplyShotHit returns true when health is depleted.
         if( CScriptMgr::Instance().callBool(
                 "(run)", "Boss00_IsVulnerable", static_cast<int>( pHitShip->getNode()->getUniqueId() ) ) )
         {
@@ -2915,10 +2992,12 @@ void CRunState::render()
     m_playerStrategy->render();
     m_lowerHudStrategy->render();
 
-    // Render the top HUD radar map in a design-space viewport
+    // Render the top HUD radar map in a design-space viewport matching the
+    // radar cameras' 66-pixel projection height (as scriptInvaders does), so
+    // the building bottoms line up with the bottom of the radar frame.
     const CSize<float> & deviceSize = CSettings::Instance().getDeviceSize();
     CDevice::Instance().setViewport(
-        0.f, 0.f, deviceSize.w, deviceSize.h * RADAR_SCALE );
+        0.f, 0.f, deviceSize.w, RADAR_STRIP_HEIGHT );
 
     m_buildingsStrategy->render( *m_radarCamera1 );
     m_enemyStrategy->render( *m_radarCamera1 );

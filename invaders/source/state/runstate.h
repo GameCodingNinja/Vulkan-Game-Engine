@@ -168,11 +168,11 @@ private:
     void handleMusicChange();
     const std::string & getRotationMusic() const;
 
-    // Boss battle music hooks (ready for Phase 8)
+    // Boss battle music
     void startBossMusic();
     void endBossMusic();
 
-    // Boss spawn hook (Phase 8)
+    // Spawn the boss and start the boss battle
     void spawnBoss();
 
     // Handle the enemy spawn (pests are added in their phase)
@@ -186,7 +186,7 @@ private:
     void setHealthTarget( CNode & rBuilding );
     void clearHealthTarget();
 
-    // Camera easing and boss screen lock hooks
+    // Camera easing and boss screen lock
     void startCameraEasing( int moveDir );
     bool handleBossScreenLock();
     void startBossBrake( float bossScreenX );

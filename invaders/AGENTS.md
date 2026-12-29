@@ -30,7 +30,7 @@ engine's original software rasterizer.
   the JavaScript engine, the bar counts files: each frame the main thread
   sets it, through the control it finds once, to the library's file load
   count (`NGenFunc::GetLoadCount()`) since the end of `Init()`, out of
-  `LOAD_FILE_COUNT` (currently 186). The load logs the real count ("StartUp State load
+  `LOAD_FILE_COUNT` (currently 188). The load logs the real count ("StartUp State load
   complete!: N files"); update `LOAD_FILE_COUNT` when assets change. When the thread's `ESE_THREAD_LOAD_COMPLETE`
   (0x9003) event arrives, it loads the sounds and starts the minimum-logo
   wait: the finished bar holds for 500 ms and the logo stays up until
@@ -81,13 +81,15 @@ engine's original software rasterizer.
   maps `run.xml` glyphs through the run sprite sheet), the default light
   group, and the `-run-` loader group (`run`, `train`, `buildings`,
   `playership`, `enemy`, `enemyshot`). The loaders create `_enemy_` and
-  `_enemy_shot_` from their Phases 5-7 templates: `enemy.strategy` holds
+  `_enemy_shot_` from their Phases 5-8 templates: `enemy.strategy` holds
   `explode`, `wreck00_ship`, `pest00_ship`, `pest01_ship`,
-  `mini_boss_00_ship`, `mini_boss_01_ship`, `health_character`, and `help`;
-  `enemyshot.strategy` holds `wreck00_shot`, `mini_boss_00_mine`,
-  `pest00_shot`, and `pest01_shot`. The `wreck00.ai`, `mini_boss_00.ai`,
-  `mini_boss_01.ai`, `pest00.ai`, and `pest01.ai` trees are loaded later
-  in `Init()` (see below).
+  `mini_boss_00_ship`, `mini_boss_01_ship`, `boss00_ship` (with its
+  `boss00_beam`, `boss00_body`, `UIBossHealthBar`, and `UIBossHitBar`
+  children), `health_character`, and `help`; `enemyshot.strategy` holds
+  `wreck00_shot`, `boss00_shot`, `mini_boss_00_mine`, `pest00_shot`, and
+  `pest01_shot`. The `wreck00.ai`, `mini_boss_00.ai`, `mini_boss_01.ai`,
+  `pest00.ai`, `pest01.ai`, and `boss00.ai` trees are loaded later in
+  `Init()` (see below).
   `Init()` sets the collision signal to `CRunState::collisionCallBack`,
   prepares the state-change `ScreenFade`, clears the event queue, resets the
   last used device, allows menu actions and activates/transitions
@@ -97,8 +99,8 @@ engine's original software rasterizer.
   progress bar, `_enemy_`, `_enemy_shot_`, and `_player_ship_`; places the
   eight clouds at random with speeds/scales/flips; sets the day/night/dawn
   HUD color arrays; gets the world, radar, and train cameras; resets the
-  world cameras; fills the camera transform list; sets the radar cameras'
-  projection height to `device height * 0.1` (`CCamera::setProjHeight`);
+  world cameras; fills the camera transform list (the radar cameras keep
+  their XML projection height of 66, which matches the radar strip);
   moves the buildings into the active list (their strategy `update()`) and
   computes per-building health-character Y offsets keyed by node unique id;
   calls `initPlayerShip()` and `initMiscObjects()`; resets the HUD run bar
@@ -112,9 +114,11 @@ engine's original software rasterizer.
   `MiniBoss00_RegisterAI()`/`MiniBoss01_RegisterAI()` (their leaves and
   `mini_boss_00.ai`/`mini_boss_01.ai`), and
   `Pest00_RegisterAI()`/`Pest01_RegisterAI()` (their leaves, the
-  `AI_Pest01_Group` swarm group, and `pest00.ai`/`pest01.ai`) have to run
-  in the `(run)` module context, an engine-required main-thread timing
-  difference from the JavaScript game's `load()`. The
+  `AI_Pest01_Group` swarm group, and `pest00.ai`/`pest01.ai`), and
+  `Boss00_RegisterAI()` (the boss leaves, `CBossData`/`gBossData`, and
+  `boss00.ai`) have to run in the `(run)` module context, an
+  engine-required main-thread timing difference from the JavaScript game's
+  `load()`. The
   player is the `SPlayerShip` struct (strategy, node, object, sprite,
   health/boost/shield bars, shield and fire-tail sprites, fire-tail paused
   flag, speed, boost and shield button/wait state, collision timer), the
@@ -152,9 +156,9 @@ engine's original software rasterizer.
   manager's current press/release mask to IDLE/DOWN/UP.
   `restartGame()` stops `(run)` audio, re-primes the paused thrust loop,
   resets the music channel, calls `CScriptMgr::Instance().call("(run)",
-  "Run_ClearRunAI")` to clear AI heads, wreck/health/mini-boss/pest state,
-  group state, destroyed-building ids, and `gAIData` before its strategies
-  reload, then
+  "Run_ClearRunAI")` to clear AI heads, wreck/health/mini-boss/pest/boss
+  state, group state, destroyed-building ids, and `gAIData` before its
+  strategies reload, then
   releases level pointers, deletes `_buildings_`, `_enemy_`, `_enemy_shot_`,
   `_player_ship_`, and `_train_`, loads `-reload-` (buildings, player ship,
   enemy, enemy shot, train), activates and updates `_buildings_`, recomputes
@@ -173,9 +177,22 @@ engine's original software rasterizer.
   heals, resets the spawn timer, removes health and help), and player death
   (disable ship, hide bars/fire tail, pause thrust, prepare `die`);
   player-shot branches for wreck00, pest00/01, mini-bosses, boss, and health
-  are present, with wreck00's helping handled now (`Wreck00_IsShaking`,
-  `HealthCharacter_ClearTarget`) and the future boss script helper calls
-  (`Boss00_IsVulnerable`/`Boss00_ApplyShotHit`) staged for Phase 8. The
+  are present, with wreck00's helping handled (`Wreck00_IsShaking`,
+  `HealthCharacter_ClearTarget`). The boss branches are complete: boss
+  missiles deal 20 and prepare `hit` (`Boss00Shot_Hit` hides the missile,
+  whose flight script frees it on its lifetime or off-view); boss rams use
+  the shared `playerShip.collisionTimer` (1 s) and deal 15, keeping the boss
+  collidable; player shots check `Boss00_IsVulnerable` (only while
+  attacking a building), call `Boss00Ship_Hit` (explosion and hidden shot)
+  and `Boss00_ApplyShotHit` (drains the 20-point hit bar, updating its
+  control; when empty it clears vulnerability, sets `interrupted`, shortens
+  `fireInterval` by 250 ms, and costs one of 5 health points, updating the
+  health bar); when `Boss00_ApplyShotHit` reports the health depleted the
+  boss collision is disabled, `die` is prepared, and
+  `updateHudProgress(10)` scores 10. Boss defeat dispatches
+  `EGE_BOSS_DEFEATED` from `Boss00Ship_Die`, which `HandleEvent` handles by
+  calling `endBossMusic()`, clearing `m_bossSprite`, resetting (and
+  re-enabling) `m_miniBossSpawnTimer`, and clearing the fought flags. The
   pest branches are complete: pest00 missiles deal 5 and prepare `hit`;
   pest00 ram uses its own 500 ms per-node ram cooldown and deals 15 without
   damaging the pest; pest00 player shots call `Pest00_ApplyShotHit` (while
@@ -206,7 +223,7 @@ engine's original software rasterizer.
   `Update()` runs the fade script and `CMenuMgr::update()` (which also
   applies the developer-only `device.cursor` settings), and while no menu is
   active runs the JS order: easings; camera brake at the 400 px soft limit
-  and 90 px ship edge; boss lock hook; `handleEnemySpawn()`; rapid fire;
+  and 90 px ship edge; `handleBossScreenLock()`; `handleEnemySpawn()`; rapid fire;
   train; clouds; radar camera swap; music rotation; slow heal; boost bar
   drain/recharge/lockout/unlimited; shield bar drain/recharge/overdrive;
   camera increments and background wrap; the wrap-around camera; vertical
@@ -227,8 +244,11 @@ engine's original software rasterizer.
   `BOSS00_WRECK00_SPAWN_SLOWDOWN`th tick during the boss battle), and
   increments `m_wreck00Max` on `m_wreck00MaxTimer` up to `MAX_WRECK00`; else
   if the mini-boss timer expires (`expired(false, true)`) disables it and
-  calls the Phase 8 `spawnBoss()` stub when both `m_foughtMiniBoss00` and
-  `m_foughtMiniBoss01` are set, otherwise chooses `mini_boss_00_ship`, or at
+  calls `spawnBoss()` when both `m_foughtMiniBoss00` and
+  `m_foughtMiniBoss01` are set (creating `boss00_ship` at `(0,
+  designHeight)`, storing `m_bossSprite`, and calling `startBossMusic()`; the
+  mini-boss timer stays disabled until `EGE_BOSS_DEFEATED` resets it),
+  otherwise chooses `mini_boss_00_ship`, or at
   run ≥ 5 picks `mini_boss_01_ship` 60% / `mini_boss_00_ship` 40% and swaps
   after a streak of 2, marks the fought flag, updates the streak, spawns the
   ship at X = player X + wrap distance (wrapped into the map) and Y = design
@@ -242,18 +262,47 @@ engine's original software rasterizer.
   offset and help 90 above it, calls `HealthCharacter_SetTarget`, and
   disables the health timer. `isBuildingFree()`/`setHealthTarget()`/
   `clearHealthTarget()` call the `(run)` helpers synchronously.
-  `Transform()` runs menus, cameras, then the strategy manager and manual
+  `handleBossScreenLock()` runs before enemy spawning: while the boss battle
+  is active and `m_bossSprite` is set it reads `Boss00_IsVulnerable` and the
+  boss's wrapped screen X; it triggers `startBossBrake()` once when a
+  vulnerable boss is within `BOSS00_BRAKE_START_DIST` (640 px) and in view
+  vertically (re-armed once the boss is beyond `half width +
+  BOSS00_SCREEN_LOCK_INSET`, 900 px), locks the screen while a vulnerable
+  boss body is in view (`|bossScreenX| < half width - 260`) and unlocks it
+  when the boss stops attacking or goes off the side; while locked `Update`
+  zeroes `easingVal` so the cameras/world stop scrolling, while the player
+  ship moves normally and its X clamp uses `BOSS00_SCREEN_LOCK_EDGE` (60 px
+  from the screen sides instead of 90). `startBossBrake()` zeroes boost and
+  eases the ship's X easing to 0 over `BOSS00_LOCK_BRAKE_SEC` (0.4 s) if the
+  ship is moving toward the boss; left/right/boost input is ignored while
+  `m_bossBrake` is set (releases still clear boost/change camera easing), and
+  when the brake finishes a held direction resumes cruise speed and camera
+  easing, otherwise camera easing settles. `startCameraEasing()` uses fast
+  easing toward the boss during the boss battle (speed 25, ramp 0.5 s)
+  instead of normal speed 10 over 1 s. `endBossScreenLock()` clears the
+  camera easing and restarts the facing camera easing if the ship is still
+  moving. `spawnBoss()` at `(0, designHeight)` starts the boss battle and
+  `startBossMusic()` plays the `boss_battle_start` playlist (alarm loop plus
+  crossfade to `LOOP_City-Showdown` on the music channel, remembering the
+  interrupted track); `endBossMusic()` plays `boss_battle_end`, restoring
+  that game track (the restore fade has no stop action so the game music
+  keeps playing), resets the 5-minute music rotation timer, and clears
+  `m_bossBattleActive`. During the battle wreck00 spawns only on every
+  `BOSS00_WRECK00_SPAWN_SLOWDOWN`th (4th) spawn tick, pests are gated until
+  `PEST_BATTLE_SPAWN_RUN` (15), and the music rotation timer doesn't change
+  tracks. `Transform()` runs menus, cameras, then the strategy manager and manual
   strategies. `render()` draws the manager, the wrap-around passes
   (`_buildings_`, `_forground_`, and active train when the buildings camera
   is outside `-4900..5000`; enemy strategies in the wider `±4500` band),
   enemy/enemy-shot/player/lower-HUD, the radar strip using
-  `CDevice::setViewport(0, 0, designWidth, designHeight * 0.1)` and
-  fixed `radarCamera1` then `radarCamera2` passes (buildings, enemies,
+  `CDevice::setViewport(0, 0, designWidth, 66)` (matching the radar cameras'
+  projection height and the strip's bottom frame line) and fixed
+  `radarCamera1` then `radarCamera2` passes (buildings, enemies,
   enemy shots, player), `CDevice::clearViewport()`, upper HUD, and menus.
   The `(run)` script group holds `state_defs.as`, `shared_utilities.as`,
   `game_defs.as` (plain constants ported from `gamedefs.js` and the run
-  state's wreck00/shooter/mini-boss/mine/pest constants; game events match
-  `gamedefs.h`),
+  state's wreck00/shooter/mini-boss/mine/pest/boss constants; game events
+  match `gamedefs.h`),
   `utilityscripts.as` (`PlayAnim`), `runscripts.as`
   (`Explode_animation`, `Building_Die`, `EnemyShip_CheckForCollideWithPlayer`,
   `Building_MarkDestroyed`/`Building_IsDestroyedById`), `health_character.as`
@@ -293,8 +342,15 @@ engine's original software rasterizer.
   `memberDied`/`clear`), `pest01_leaves.as` (`CPest01Node` flocking helpers,
   `AI_Pest01_Spawn`/`Flock`/`Scatter`/`Regroup`/`Shoot`, condition
   `AI_Pest01_Calm`), `pest01.as` (`AI_Pest01`, `Run_SpawnPest01Swarm`,
-  `Pest01_Killed`, `Pest01Ship_Die`, `Pest01Shot_Fire`), and the
-  retained placeholder `run.as`. The mini-boss AI leaves follow JS easing:
+  `Pest01_Killed`, `Pest01Ship_Die`, `Pest01Shot_Fire`), `boss00_ai.as`
+  (`Boss00_RegisterAI`, `CBossData`/`gBossData`, `BossData`/`BossDataById`/
+  `RemoveBossData`/`ClearBossData`, `CBoss00Node` selection/beam/building
+  helpers, leaves `AI_Boss00_Descend`/`PickAndMoveToBuilding`/`StartAttack`/
+  `GrowBeam`/`Destroy`/`Shoot`/`RetractBeam`/`SaveBuilding`/`EndAttack`/
+  `StartHold`, conditions `AI_Boss00_OverBuilding`/`Interrupted`), `boss00.as`
+  (`AI_Boss00`, `Boss00_IsVulnerable`, `Boss00_ApplyShotHit`,
+  `Boss00Ship_Hit`, `Boss00Ship_Die`, `Boss00Shot_Fire`, `Boss00Shot_Hit`),
+  and the retained placeholder `run.as`. The mini-boss AI leaves follow JS easing:
   descend (00 picks a random height 0/-33/-50 and fades its descend sound to
   the loop; 01 descends to the player's height and starts its loop), 00 Go
   (3 s linear X speed shared with DropMines through `CMiniBossData.moveX`,
@@ -334,7 +390,46 @@ engine's original software rasterizer.
   `deviceWidth` distance. `Pest00Ship_Die`/`Pest01Ship_Die` remove their AI
   head and data; `Run_ClearRunAI` clears `ClearPest00Data`/
   `ClearPest01Data` and `AIMgr.clearGroups()` calls `AI_Pest01_Group::clear()`
-  (disturb/regroup flags and member slots reset, data arrays emptied).
+  (disturb/regroup flags and member slots reset, data arrays emptied). The
+  boss scripts follow the JS behavior: `Boss00` descends (outSine at 300 px/s
+  to `BOSS00_RESTING_Y` 55) onto a building in the far half of the map from
+  the player, or onto an empty spot at least `BOSS00_MIN_TARGET_DIST` (3000)
+  away and clear of standing buildings within `BOSS00_SPOT_CLEAR_DIST` (150)
+  when no building is free; collision is off while descending and the health
+  (max 5) and hit (max 20) bars show only while vulnerable over a building.
+  On a building it starts the beam thin, grows it over 1 s to
+  `BOSS00_BEAM_WIDTH` (33), then runs the 7 s destroy countdown (shaking
+  starts after 1 s, interval 80→15 ms, amplitude 2→7 px, downward jitter
+  only), restores the building, prepares its `die` (marking it destroyed at
+  once), clears vulnerability, retracts the beam over 0.4 s, hides it, and
+  releases the building. The hit bar absorbs shots while vulnerable; when it
+  empties, `interrupted` makes the tree restore the building, retract the
+  beam, wait 1 s, end the attack and move on (the saved building is not
+  destroyed; each interruption shortens `fireInterval` by 250 ms from 2000
+  and costs 1 of 5 health). Between attacks it picks a building at least
+  `BOSS00_MIN_TARGET_DIST` (3000) away wrap-aware, or an empty spot (always
+  when none are free, with 50% chance when 4 or fewer are free or only near
+  ones remain), goes the long way around when only near buildings are left,
+  has a 50% chance to charge toward the player instead when seen in view,
+  and fast-moves with inOutSine at 1300 px/s, wrapping at the map edges; on
+  arrival over a building it refills the hit bar to 20 and becomes
+  vulnerable, while over an empty spot it holds 2-4 s firing missiles then
+  moves again. While attacking, `AI_Boss00_Shoot` fires a missile every
+  `fireInterval` while the player is alive and the boss is in view wrapped:
+  `Boss00Shot_Fire` launches ±30 px from the boss straight up or down,
+  forces an outward loop when launched away from the player, homes at
+  180°/s (outward loop 120°/s), locks into a straight final run within 200
+  px and 10° alignment after 250 ms, flies at 0.3 px/ms with two animation
+  frames every 80 ms, wraps, checks player/shield collision, and ends after
+  6 s or when out of vertical view; `Boss00Shot_Hit` hides a missile that
+  hit. `Boss00Ship_Hit` shows the hit explosion and hides the player shot.
+  `Boss00Ship_Die` removes the AI, dispatches `EGE_BOSS_DEFEATED`, hides the
+  beam and bars, restores a building caught mid-attack, falls with sineIn
+  easing at 450 px/s while spinning, emits 10 death bursts 100 ms apart
+  (scale 2-4, spread ±260/±150, `enemy_explosion` each, following the boss),
+  plays `boss_crash`, and removes its data and node. `Boss00_IsVulnerable`
+  and `Boss00_ApplyShotHit` are called synchronously from the C++ collision
+  branch and `handleBossScreenLock()`.
   `Explode_animation` derives its owner strategy from the hit ship
   (player vs enemy), computes its position from `projectileSprite` and
   `shipSprite`, follows the ship except the health character, and frees its
@@ -355,25 +450,28 @@ engine's original software rasterizer.
   (explosion, hiding the player shot, clearing the target, removing the
   health character and help marker); pickup removal and healing stay in the
   C++ collision callback. `enemy_shared.as` tracks the health character's
-  target building id alongside the wreck00 AI's `targetBuilding`, so
-  `Run_IsBuildingFree` excludes both; this also drives the C++ health spawn
-  selection. AI registration/loading/cleanup uses the `(run)` module via
+  target building id alongside the wreck00 AI's and boss's `targetBuilding`,
+  so `Run_IsBuildingFree` and `IsBuildingTargetedById` exclude all three;
+  this also drives the C++ health spawn selection and keeps wrecks/health
+  off the boss's target. AI registration/loading/cleanup uses the `(run)` module via
   `Run_RegisterAndLoadAI` and `Run_ClearRunAI`; `AIMgr.registerHead`,
   `registerGroup`, `registerLeaf`, and `loadFromXML` run on the main thread
   when the spawned script executes, while `clearGroups` and the script-side
   data clears (including `ClearMiniBossData`, `ClearPest00Data`,
-  `ClearPest01Data`, and `ClearAIHeads`) run on restart.
+  `ClearPest01Data`, `ClearBossData`, and `ClearAIHeads`) run on restart.
   `Run_RegisterAndLoadAI` loads `wreck00.ai` through `Wreck00_RegisterAI`,
   `mini_boss_00.ai`/`mini_boss_01.ai` through
-  `MiniBoss00_RegisterAI`/`MiniBoss01_RegisterAI`, and
-  `pest00.ai`/`pest01.ai` through `Pest00_RegisterAI`/`Pest01_RegisterAI`.
+  `MiniBoss00_RegisterAI`/`MiniBoss01_RegisterAI`,
+  `pest00.ai`/`pest01.ai` through `Pest00_RegisterAI`/`Pest01_RegisterAI`,
+  and `boss00.ai` through `Boss00_RegisterAI`.
   The AI group owns the lock cap/cooldown and the wreck00 AI classes own
   per-enemy fields keyed by node unique id in `(run)`; the mini-boss AI
   leaves and ship scripts share `CMiniBossData` keyed by node unique id,
-  pest00 shares `CPest00Data`, and the pest01 group/member leaves share
-  `CPest01Data`; C++ keeps per-node hit/ram counters and timers. Phases 5-7's
-  `enemy.strategy`/`enemyshot.strategy` intentionally contain only the
-  nodes/scripts that exist now; the boss phase adds its nodes/scripts there.
+  pest00 shares `CPest00Data`, the pest01 group/member leaves share
+  `CPest01Data`, and the boss AI leaves and ship scripts share `CBossData`;
+  C++ keeps per-node hit/ram counters and timers. Phases 5-8's
+  `enemy.strategy`/`enemyshot.strategy` now hold every enemy and enemy-shot
+  template; cleanup and final audit are in Phase 9.
   Unused template files (`data/scripts/run.as`, `button_list.ctrl`, and
   other template leftovers) are kept during the port, not deleted.
 - **`data/`** — Runtime assets: `objects/`, `settings/`, `sound/`,
@@ -405,11 +503,12 @@ engine's original software rasterizer.
   `run/wreck00.as`, `run/miniboss_shared.as`, `run/miniboss00_ai.as`,
   `run/miniboss00.as`, `run/miniboss01_ai.as`, `run/miniboss01.as`,
   `run/pest00_ai.as`, `run/pest00.as`, `run/pest01_ai.as`,
-  `run/pest01_leaves.as`, `run/pest01.as`, and the retained `run.as`).
+  `run/pest01_leaves.as`, `run/pest01.as`, `run/boss00_ai.as`,
+  `run/boss00.as`, and the retained `run.as`).
   `enemy.strategy` and `enemyshot.strategy` are in `strategyListTable.json`
   as `_enemy_` and `_enemy_shot_`; `data/objects/ai/wreck00.ai`,
-  `mini_boss_00.ai`, `mini_boss_01.ai`, `pest00.ai`, and `pest01.ai` are
-  loaded when `Run_RegisterAndLoadAI` runs. A sprite script that shouldn't act during
+  `mini_boss_00.ai`, `mini_boss_01.ai`, `pest00.ai`, `pest01.ai`, and
+  `boss00.ai` are loaded when `Run_RegisterAndLoadAI` runs. A sprite script that shouldn't act during
   the update that activates its node behind a menu `Suspend()`s once first.
 
 ## Build

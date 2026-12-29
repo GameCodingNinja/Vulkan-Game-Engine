@@ -62,9 +62,9 @@ void HealthCharacter_ClearTarget()
 }
 
 //
-//  DESC: Is a building targeted by an enemy? Checks the wreck00 AI's target
-//        and the health character, as the JavaScript game checks every
-//        enemy node's targetBuilding.
+//  DESC: Is a building targeted by an enemy? Checks the wreck00 AI's target,
+//        the boss's target, and the health character, as the JavaScript game
+//        checks every enemy node's targetBuilding.
 //  PARAM: int nodeId - the building node's unique id
 //  RET: bool - true when an enemy has it targeted
 //
@@ -76,6 +76,15 @@ bool IsBuildingTargetedById( int nodeId )
     {
         if( (gWreckData[i].targetBuilding !is null) &&
             (gWreckData[i].targetBuilding.getUniqueId() == id) )
+        {
+            return true;
+        }
+    }
+
+    for( uint i = 0; i < gBossData.length(); ++i )
+    {
+        if( (gBossData[i].targetBuilding !is null) &&
+            (gBossData[i].targetBuilding.getUniqueId() == id) )
         {
             return true;
         }

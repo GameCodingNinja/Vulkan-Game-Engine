@@ -13,6 +13,16 @@
         </sprite>
     </node>
 
+    <node name="boss00_shot" id="-21">
+        <sprite>
+            <scale x="2" y="2"/>
+            <scriptList>
+                <script shoot="Boss00Shot_Fire"/>
+                <script hit="Boss00Shot_Hit"/>
+            </scriptList>
+        </sprite>
+    </node>
+
     <node name="mini_boss_00_mine" id="-8">
         <sprite>
             <scale x="1.5" y="1.5"/>
