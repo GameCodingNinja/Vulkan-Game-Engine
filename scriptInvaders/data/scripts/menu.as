@@ -273,15 +273,6 @@ void Ctrl_Fast_Selected( CSprite & sprite, float hiHSV )
     sprite.setColor( hiColor );
 }
 
-void Control_Fast_Face_Selected( CSprite & sprite )
-{
-    Ctrl_Fast_Selected( sprite, 1.7 );
-
-    Hold( 80 );
-
-    sprite.setDefaultColor();
-}
-
 void Control_Fast_Face_Selected_Act( CSprite & sprite )
 {
     Ctrl_Fast_Selected( sprite, 1.7 );
@@ -314,36 +305,4 @@ void Control_Fast_Solid_Selected( CSprite & sprite )
 void Control_slider_btn_Selected( CSprite & sprite )
 {
     Ctrl_Fast_Selected( sprite, 1.7 );
-}
-
-
-/************************************************************************
-*    DESC:  Meter on start
-************************************************************************/
-void Meter_OnStart( CSprite & sprite )
-{
-    sprite.setVisible( true );
-    NSpriteUtils::AlphaTo( 300, 1, sprite );
-}
-
-
-/************************************************************************
-*    DESC:  Meter on stop
-************************************************************************/
-void Meter_OnStop( CSprite & sprite )
-{
-}
-
-
-/************************************************************************
-*    DESC:  Meter on clear
-************************************************************************/
-void Meter_OnClear( CSprite & sprite, uint value )
-{
-    if( sprite.isVisible() )
-    {
-        NSpriteUtils::AlphaTo( 250, 0, sprite );
-        sprite.setVisible( false );
-        sprite.createFontString( "" + value );
-    }
 }

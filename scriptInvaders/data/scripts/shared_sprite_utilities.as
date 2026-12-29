@@ -67,25 +67,4 @@ namespace NSpriteUtils
         }
         while( time > 0 );
     }
-
-
-    /************************************************************************
-    *    DESC:  Play the animation
-    ************************************************************************/
-    shared void Play( int fps, CSprite & sprite, bool loop = false )
-    {
-        float time = 1000.0 / fps;
-        uint frameCount = sprite.getFrameCount();
-
-        do
-        {
-            for( uint i = 0; i < frameCount; ++i )
-            {
-                sprite.setFrame( i );
-
-                Hold( time );
-            }
-        }
-        while( loop );
-    }
 }

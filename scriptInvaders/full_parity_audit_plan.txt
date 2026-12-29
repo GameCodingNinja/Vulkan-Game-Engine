@@ -85,7 +85,8 @@ full_parity_audit_plan.md):
 19. Dead/port-only items: PlaceholderEnemy_CheckForCollideWithPlayer,
     ClampValue, MakeNodeStateKey, NSpriteUtils::Play, Meter_On*,
     duplicate NActionPress, extra Vulkan menu control files, unused physics
-    examples. Keep all per OQ5; no deletions.
+    examples, plus unused runstate fields. Removed per amended OQ5; only
+    future-phase workarounds remain.
 
 Phases (each phase ends with build, Xvfb smoke test, focused verification/play
 test, update of touched AGENTS notes/comments, and Howard's review/commit before
@@ -102,7 +103,7 @@ Phase 1 - Naming, constants, and state-field alignment
   PLAYER_SHIP_TOP_SPEED, DEFAULT_SHIP_*, RADAR_SCALE, REWARD_FEATURE_* etc.);
   rename InitAIData/ClearAIData/InitBuildingList to initAIData/clearAIData/
   initBuildingList; add PORT comments for engine adaptations. Keep C* class
-  names/file grouping (OQ1), keep all dead code/assets (OQ5).
+  names/file grouping (OQ1), dead code handled per amended OQ5.
 - Tests: build; smoke; grep Naming; load all levels/menus/AI; short run.
 
 Phase 2 - Game loop, state events, fades, startup/load parity
@@ -143,7 +144,8 @@ Phase 4 - Collision, death/spawn timing, health/building state, random helpers
   state and include health targets in IsBuildingTargeted/isBuildingFree;
   make health spawn/pickup/shot operate on specific health/help nodes; align
   HealthCharacter_Hit execution and remove health-only explosion branch
-  behavior (keep dead functions per OQ5); add synchronous prepare-time state
+  behavior; remove destroyHealthCharacter once per-node handling replaces it
+  (OQ5 amended); add synchronous prepare-time state
   helpers for die/building side effects matching JS constructors/recycles;
   align building destroyed/falling checks and game-over detection; clean up
   per-enemy data/map ownership and spawn resets; keep fixed health-offset
@@ -161,16 +163,16 @@ Phase 5 - Sprite/AI script structure and remaining behavior parity
   timing; PlayerShip_ShootLazer/Hit/Die/FireTailAnim naming/behavior (decide
   pause-flag analogue vs visibility); Wreck00/MiniBoss00/MiniBoss01/Pest00/
   Pest01/Boss00 ships & AI logic-order/state/helper nesting matching JS; shot
-  hide/recycle lifetime documented; keep all dead/utility code in place per
-  OQ5; update AGENTS notes.
+  hide/recycle lifetime documented; keep dead code only where a future phase
+  still needs it (OQ5 amended); update AGENTS notes.
 - Tests: build; smoke; full enemy-by-enemy playthrough (AI paths/hits/deaths/
   scores/sounds); explosion follow & health hit; fire tail 24 fps; utility
   fade/menu animations; name grep against JS.
 
 Phase 6 - Menu/settings/keybinding scripts, menu data, and library/gui actions
 - Scope: M1-M5, menu data wiring, OQ4 library/gui work; keep port-added
-  desktop controls (OQ3), keep old workaround functions unused (OQ5), no
-  touch/mobile (OQ2).
+  desktop controls (OQ3), keep old workaround functions until replaced
+  (OQ5 amended), no touch/mobile (OQ2).
 - Library changes (OQ4): add action_event/ECAT_ACTION_EVENT and
   ECAT_SCRIPT_EXECUTE to CUIControl/uidefs; accept XML action_event and
   script-set script_execute or JS-matching enum binding; onSelectExecute
@@ -184,13 +186,12 @@ Phase 6 - Menu/settings/keybinding scripts, menu data, and library/gui actions
   Ok to action_event/restart_game and handle in CRunState; confirmbtn.as
   restore JS ConfirmBtn_execute ECAT_SCRIPT_EXECUTE + keybindReset/
   Control_OnKeybindReset flow; keep old GameOver_Ok_execute/ConfirmYesBtn
-  execute in place unused (OQ5); keybindbtn.as align Enter/Escape filter,
+  execute until replaced (OQ5 amended); keybindbtn.as align Enter/Escape filter,
   label changed script/prepare, parent disable, reset flow; fix menu data
   script wiring (key label changed, reset button, confirmation yes, kept
   desktop controls); menusettings.as/deadzoneslider/fullscreencheckbox/
   resolutionbtn/applybtn align sound/deadzone/JS behavior/names while keeping
-  desktop controls (OQ3); defs/uidefs/state_defs event/state alignment (keep
-  NActionPress in place OQ5).
+  desktop controls (OQ3); defs/uidefs/state_defs event/state alignment.
 - Tests: build; smoke; exercise all menus (pause/settings/keybindings/
   confirmation/game start/game over), navigation/sounds/animations/crossfades,
   keybind capture Enter/Escape/mouse/gamepad, unbound action, reset
@@ -199,8 +200,8 @@ Phase 6 - Menu/settings/keybinding scripts, menu data, and library/gui actions
 
 Phase 7 - Final wiring, documentation, and verification
 - Scope: A10 wiring alignment, final docs, verification; all OQ1-OQ8 resolved
-  (OQ5 keep all dead assets; no deletions).
-- Changes: do not delete dead helpers/control files/menu scripts; align
+  (OQ5 amended: dead items not needed by future phases already removed).
+- Changes: keep only dead items still needed by a future phase; align
   loader group naming/order where safe (-reloadrun- vs -reload-, run.loader
   order vs JS -run-, AI load order before strategies where engine permits)
   and document engine-required ai="true"/forceUpdate differences; keep fixed
@@ -223,7 +224,8 @@ Howard's answers recorded:
 - OQ2: keep touch/mobile out of scope (document exclusion).
 - OQ3: keep port-added desktop settings/pause/game-over extra controls/scripts.
 - OQ4: extend library/gui menu action support (Phase 6).
-- OQ5: keep all listed dead assets; no deletions.
+- OQ5: originally keep all listed dead assets; later amended to remove
+  everything not needed by future phases (future-phase items retained).
 - OQ6: keep mutable mGodMode developer switch.
 - OQ7: keep existing fixed building-order health-offset table (buildings will
   never be reordered/edited); no data/engine change, add invariant comment.
@@ -240,34 +242,22 @@ OQ4 resolution (Phase 6, extend library/gui):
 - Switch game_over.menu ok button to action_event/restart_game and
   confirmbtn.as/confirmation.menu to ConfirmBtn_execute ECAT_SCRIPT_EXECUTE +
   keybindReset/Control_OnKeybindReset; keep the old AS workaround functions
-  (GameOver_Ok_execute, ConfirmYesBtn_execute/keybind_reset) in place unused
-  per OQ5.
+  (GameOver_Ok_execute, ConfirmYesBtn_execute/keybind_reset) until this flow
+  replaces them (OQ5 amended).
 - Update library/AGENTS.md and scriptInvaders/AGENTS.md; test all menus.
 
-OQ5 dead assets - decision: keep all (no deletions):
-- Unused script functions:
-  - data/scripts/run/runscripts.as: PlaceholderEnemy_CheckForCollideWithPlayer
-  - data/scripts/shared_utilities.as: ClampValue, MakeNodeStateKey
-  - data/scripts/shared_sprite_utilities.as: NSpriteUtils::Play
-  - data/scripts/menu.as: Meter_OnStart, Meter_OnStop, Meter_OnClear
-  - data/scripts/defs.as: M_PI..M_SQRT1_2 constants, NObjectParams,
-    NActionPress, unused KEYCODE_UNKNOWN/KEYCODE_RETURN
-  - Unused runstate.as fields mBuildingsbackStrategy/mBuildingsfrontStrategy
-  - destroyHealthCharacter becomes unused if health pickup/shot is changed to
-    JS per-node behavior (keep in place per OQ5).
-  - GameOver_Ok_execute and ConfirmYesBtn_execute/keybind_reset workarounds
-    become unused after OQ4 engine action support (keep in place per OQ5).
-  (Control_Fast_Face_Selected is defined in JS too and unreferenced in both;
-  keep for parity.)
-- Unreferenced AS-only menu control files (kept):
-  - data/objects/2d/menu/control/button_capture_label.ctrl
-  - data/objects/2d/menu/control/button_interface_275x55.ctrl
-  - data/objects/2d/menu/control/button_spin_275x55.ctrl
-  - data/objects/2d/menu/control/meter_label.ctrl
-  (button_145x55, button_list_275x55, button_list_400x55, check_box_200x55 are
-  used by kept OQ3 desktop controls; not dead.)
-- Unused template physics examples (kept):
-  data/objects/2d/physics/gamePhysics.cfg, physicsListTable.json.
+OQ5 dead assets - amended: Howard originally kept all, then approved removing
+everything not needed by a future phase. Removed: unused script functions
+(PlaceholderEnemy_CheckForCollideWithPlayer, ClampValue, MakeNodeStateKey,
+NSpriteUtils::Play, Meter_OnStart/Stop/Clear, Control_Fast_Face_Selected),
+unused defs.as defines (M_PI..M_SQRT1_2, NObjectParams, NActionPress,
+KEYCODE_UNKNOWN/KEYCODE_RETURN), unused runstate.as fields
+(mBuildingsbackStrategy/mBuildingsfrontStrategy/mPlayerDead), unreferenced
+AS-only menu controls (button_capture_label, button_interface_275x55,
+button_spin_275x55, meter_label), and template physics files (gamePhysics.cfg,
+physicsListTable.json). Retained until future phases: destroyHealthCharacter
+(Phase 4), GameOver_Ok_execute/ConfirmYesBtn_execute/keybind_reset workarounds
+(Phase 6), and the used OQ3 desktop controls.
 
 OQ7 resolution (health Y offsets):
 Keep the existing fixed gBuildingTypeOrder/parallel gBuildingYOffset table in
@@ -276,8 +266,8 @@ change and no assertion required; add a short comment/AGENTS note that the
 table depends on the fixed buildings.loader order (JS derives the same values
 from building node names). Verify spawn offsets during Phase 4 testing.
 
-Remaining open items: none. OQ1-OQ8 are resolved. OQ5 keeps all listed dead
-assets (no deletions).
+Remaining open items: none. OQ1-OQ8 are resolved. OQ5 was amended to remove
+dead assets not needed by future phases.
 
 See full_parity_audit_plan.md for detailed findings, line references, phase
 changes, tests, and review/commit points.

@@ -6,15 +6,6 @@
 //         instead of SDL's, and NKeyCodes uses its key codes.
 //
 
-const double M_PI       = 3.14159265358979323846; // pi
-const double M_PI_2     = 1.57079632679489661923; // pi/2
-const double M_PI_4     = 0.78539816339744830962; // pi/4
-const double M_1_PI     = 0.31830988618379067154; // 1/pi
-const double M_2_PI     = 0.63661977236758134308; // 2/pi
-const double M_2_SQRTPI = 1.12837916709551257390; // 2/sqrt(pi)
-const double M_SQRT2    = 1.41421356237309504880; // sqrt(2)
-const double M_SQRT1_2  = 0.70710678118654752440; // 1/sqrt(2)
-
 namespace NEvents
 {
     shared enum EEvents
@@ -55,8 +46,6 @@ namespace NKeyCodes
 {
     shared enum EKeyCodes
     {
-        KEYCODE_UNKNOWN = 0,
-        KEYCODE_RETURN = 0x0D,
         KEYCODE_ESCAPE = 0x1B
     }
 }
@@ -71,37 +60,4 @@ namespace NDeviceId
         GAMEPAD,
         MAX_UNIQUE_DEVICES
     };
-}
-
-namespace NObjectParams
-{
-    shared enum EObjectParams
-    {
-        // No parameters
-        NONE                = 0x00,
-
-        // Transform parameters
-        TRANSLATE           = 0x01,
-        ROTATE	            = 0x02,
-        SCALE	            = 0x04,
-        CENTER_POINT        = 0x08,
-        CROP_OFFSET         = 0x10,
-
-        // Translate parameters
-        TRANSFORM           = 0x20,
-        WAS_TRANSFORMED     = 0x40,
-
-        // Visible bit
-        VISIBLE             = 0x100
-    }
-}
-
-namespace NActionPress
-{
-    enum EActionPress
-    {
-        IDLE = 0,
-        DOWN,
-        UP
-    }
 }

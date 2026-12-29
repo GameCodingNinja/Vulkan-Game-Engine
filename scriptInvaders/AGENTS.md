@@ -232,10 +232,9 @@ same repository. Data and script groups for the level are named `(run)`.
   `data/settings/usersettings.json`, never in `settings.json`.
 - **`data/`** — Runtime assets: `objects/`, `settings/`,
   `sound/`, `textures/`.
-- The template has no physics scene. `data/objects/2d/physics/` holds an
-  example world list table and `gamePhysics.cfg` that nothing loads. A
-  state that uses physics loads its world group, steps it before its
-  strategy updates, and creates its physics sprites after the world loads.
+- The game has no physics scene. A state that uses physics loads its
+  world group, steps it before its strategy updates, and creates its
+  physics sprites after the world loads.
 
 ## Strategy and Menu Usage
 - The game's sprites are defined in XML under `data/objects/strategy/`.

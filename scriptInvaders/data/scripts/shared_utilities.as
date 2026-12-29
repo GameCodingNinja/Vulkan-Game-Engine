@@ -54,19 +54,6 @@ shared int randomInt( int minValue, int maxValue )
 }
 
 //
-//  DESC: Clamp a value between minValue and maxValue
-//
-shared float ClampValue( float value, float minValue, float maxValue )
-{
-    if( value < minValue )
-        value = minValue;
-    else if( value > maxValue )
-        value = maxValue;
-
-    return value;
-}
-
-//
 //  DESC: Shuffle an int array in place (Fisher-Yates). With noRepeat, the
 //        new first element isn't the old last one.
 //
@@ -92,15 +79,4 @@ shared void ShuffleIntArray( array<int> @values, bool noRepeat = false )
         values[0] = values[j];
         values[j] = oldLast;
     }
-}
-
-//
-//  DESC: Build the script state-map key for a node from its runtime id
-//
-shared string MakeNodeStateKey( CNode @node )
-{
-    if( node is null )
-        return "0";
-
-    return formatInt( int(node.getUniqueId()) );
 }

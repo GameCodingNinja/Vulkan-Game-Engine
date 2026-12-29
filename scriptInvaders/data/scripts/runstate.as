@@ -37,8 +37,6 @@ final class CRunState : iGameState
     CStrategy @mUpperHudStrategy = StrategyMgr.getStrategy( "_upper_hud_" );
     CStrategy @mLowerHudStrategy = StrategyMgr.getStrategy( "_lower_hud_" );
     CStrategy @mBuildingsStrategy = StrategyMgr.getStrategy( "_buildings_" );
-    CStrategy @mBuildingsbackStrategy = StrategyMgr.getStrategy( "_buildingsback_" );
-    CStrategy @mBuildingsfrontStrategy = StrategyMgr.getStrategy( "_buildingsfront_" );
     CStrategy @mForgroundStrategy = StrategyMgr.getStrategy( "_forground_" );
 
     // Camera references, acquired like the JavaScript constructor
@@ -95,7 +93,6 @@ final class CRunState : iGameState
     CTimer mWreck00SpawnTimer;
     int mWreck00Max = NGameDefs::MIN_WRECK00;
     CTimer mWreck00MaxTimer;
-    bool mPlayerDead = false;
 
     // Each wreck's last ram time, by unique node id (the JavaScript game
     // keeps ramTime on the sprite)
@@ -270,8 +267,6 @@ final class CRunState : iGameState
         @mUpperHudStrategy = StrategyMgr.getStrategy( "_upper_hud_" );
         @mLowerHudStrategy = StrategyMgr.getStrategy( "_lower_hud_" );
         @mBuildingsStrategy = StrategyMgr.getStrategy( "_buildings_" );
-        @mBuildingsbackStrategy = StrategyMgr.getStrategy( "_buildingsback_" );
-        @mBuildingsfrontStrategy = StrategyMgr.getStrategy( "_buildingsfront_" );
         @mForgroundStrategy = StrategyMgr.getStrategy( "_forground_" );
     }
 
@@ -359,7 +354,6 @@ final class CRunState : iGameState
         mMusicTimer.reset( 300000 );
         mMusicTimer.resume();
 
-        mPlayerDead = false;
         mShootHeld = false;
         mRapidFireTime = 0;
         mSlowHealTimer.reset( 2000 );
@@ -426,8 +420,6 @@ final class CRunState : iGameState
         @mUpperHudStrategy = null;
         @mLowerHudStrategy = null;
         @mBuildingsStrategy = null;
-        @mBuildingsbackStrategy = null;
-        @mBuildingsfrontStrategy = null;
         @mForgroundStrategy = null;
 
         @mShipSprite = null;
@@ -2017,8 +2009,6 @@ final class CRunState : iGameState
             // The player dies from the above hit or collision
             if( isBarMin( mHealthBar ) && mShipSprite.isCollisionEnabled() )
             {
-                mPlayerDead = true;
-
                 mShipSprite.setCollisionEnable( false );
                 mHealthBar.setVisible( false );
                 mBoostBar.setVisible( false );

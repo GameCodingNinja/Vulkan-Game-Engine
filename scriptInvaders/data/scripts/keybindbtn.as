@@ -76,7 +76,7 @@ void KeyBindBtn_bindButtonPress( uiControl & control, uint type, int deviceId, i
     else if( deviceId == NDeviceId::GAMEPAD )
         labelStr = "gamepad";
 
-    // Escape cancels the key mapping. Vulkan's KEYCODE_RETURN was Escape's code.
+    // Escape cancels the key mapping.
     if( (deviceId != NDeviceId::KEYBOARD) || (code != NKeyCodes::KEYCODE_ESCAPE) )
     {
         // Reset the action

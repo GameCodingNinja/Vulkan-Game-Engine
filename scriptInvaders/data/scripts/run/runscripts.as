@@ -201,23 +201,6 @@ void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shi
 }
 
 //
-//  DESC: The placeholder enemy checks for a collision with the player ship
-//        each frame. Its object data has collisionSignal set, so the hit
-//        calls the game's collision signal callback.
-//
-void PlaceholderEnemy_CheckForCollideWithPlayer( CSprite &sprite )
-{
-    while( true )
-    {
-        CStrategy @playerStrategy = StrategyMgr.getStrategy( "_player_ship_" );
-        if( playerStrategy !is null )
-            sprite.checkForCollision( playerStrategy, true );
-
-        Suspend();
-    }
-}
-
-//
 //  DESC: A building was destroyed: fall off the bottom of the screen, then
 //        free its node
 //  PARAM: CSprite &sprite - the building sprite
