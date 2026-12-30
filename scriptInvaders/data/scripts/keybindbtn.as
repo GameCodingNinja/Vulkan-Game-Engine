@@ -12,8 +12,6 @@ void KeyBindBtn_init( uiControl & control )
         control.findControl("mouse"),
         control.findControl("gamepad")};
 
-    bool btnDisabled = true;
-
     for( uint i = 0; i < deviceAry.length(); ++i )
     {
         bool configurable = false;
@@ -26,13 +24,7 @@ void KeyBindBtn_init( uiControl & control )
 
         if( !configurable )
             deviceAry[i].changeState( NControlState::DISABLE );
-        else
-            btnDisabled = false;
     }
-
-    // If all devices are not configuable, disable the button
-    if( btnDisabled )
-        control.changeState( NControlState::DISABLE );
 }
 
 //
@@ -76,8 +68,9 @@ void KeyBindBtn_bindButtonPress( uiControl & control, uint type, int deviceId, i
     else if( deviceId == NDeviceId::GAMEPAD )
         labelStr = "gamepad";
 
-    // Escape cancels the key mapping.
-    if( (deviceId != NDeviceId::KEYBOARD) || (code != NKeyCodes::KEYCODE_ESCAPE) )
+    // Escape or Enter cancels the key mapping.
+    if( (deviceId != NDeviceId::KEYBOARD) ||
+        ((code != NKeyCodes::KEYCODE_ESCAPE) && (code != NKeyCodes::KEYCODE_RETURN)) )
     {
         // Reset the action
         bool configurable = false;
@@ -88,7 +81,15 @@ void KeyBindBtn_bindButtonPress( uiControl & control, uint type, int deviceId, i
         if( configurable && !componetIdStr.isEmpty() )
         {
             // Reset the string Id
-            control.findControl( labelStr ).createFontString( componetIdStr );
+            uiControl @labelCtrl = control.findControl( labelStr );
+            if( labelCtrl !is null )
+            {
+                labelCtrl.createFontString( componetIdStr );
+                labelCtrl.prepareSpriteScript( "changed" );
+
+                // Save the key binding changes to file
+                ActionMgr.saveToFile();
+            }
 
             // The action of the same group that had this key is now unbound: show it on its button
             if( !unboundAction.isEmpty() )
@@ -101,15 +102,17 @@ void KeyBindBtn_bindButtonPress( uiControl & control, uint type, int deviceId, i
                     uiControl @scrollCtrl = scrollBoxCtrl.getScrollBoxControl(i);
                     if( scrollCtrl.getName() == unboundAction )
                     {
-                        bool unboundConfigurable = false;
-                        scrollCtrl.findControl( labelStr ).createFontString(
-                            ActionMgr.getDeviceActionStr( deviceId, unboundAction, unboundConfigurable ) );
+                        uiControl @unboundLabel = scrollCtrl.findControl( labelStr );
+                        if( unboundLabel !is null )
+                        {
+                            bool unboundConfigurable = false;
+                            unboundLabel.createFontString(
+                                ActionMgr.getDeviceActionStr( deviceId, unboundAction, unboundConfigurable ) );
+                            unboundLabel.prepareSpriteScript( "changed" );
+                        }
                     }
                 }
             }
-
-            // Save the key binding changes to file
-            ActionMgr.saveToFile();
         }
     }
 
@@ -122,17 +125,15 @@ void KeyBindBtn_bindButtonPress( uiControl & control, uint type, int deviceId, i
 
 //
 //  Handle resettings of key bind buttons, run by the confirmation
-//  menu's yes button after its back action
+//  menu's yes button's keybindReset script
 //
-void KeyBindBtn_reset( uiControl & control )
+void Control_OnKeybindReset( uiControl & control )
 {
     // Reset the key bindings for all controls and save
     ActionMgr.resetKeyBindingsToDefault();
 
     // Since the above reset all the keybinding to the default value,
     // Need to do the below to reload the data into the scroll box
-
-    // Get the scroll box control and the number of controls it contains
     uiControl @scrollBoxCtrl = MenuMgr.getMenu( "key_bindings_menu" ).getControl( "key_binding_scroll_box" );
     uint size = scrollBoxCtrl.size();
 
@@ -142,4 +143,6 @@ void KeyBindBtn_reset( uiControl & control )
         if( scrollCtrl.getFaction() == "key_binding_btn" )
             KeyBindBtn_init( scrollCtrl );
     }
+
+    DispatchEvent( NMenuEvent::BACK_ACTION );
 }

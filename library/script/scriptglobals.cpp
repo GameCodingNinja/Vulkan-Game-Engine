@@ -111,6 +111,14 @@ namespace NScriptGlobals
     }
 
     //
+    //  DESC: Calculate the CRC16 of a string (menu action/event convention)
+    //
+    int CalcCRC16Script( const std::string & str )
+    {
+        return static_cast<int>(NGenFunc::CalcCRC16( str ));
+    }
+
+    //
     //  DESC: Register the global functions. Register the string add-on first.
     //
     void Register()
@@ -126,5 +134,6 @@ namespace NScriptGlobals
         Throw( pEngine->RegisterGlobalFunction("void Spawn(string &in, string &in = '')", asFUNCTION(Spawn), asCALL_GENERIC) );
         Throw( pEngine->RegisterGlobalFunction("void SpawnByThread(string &in, string &in = '')", asFUNCTION(SpawnByThread), asCALL_GENERIC) );
         Throw( pEngine->RegisterGlobalFunction("int GetLoadCount()", WRAP_FN(NGenFunc::GetLoadCount), asCALL_GENERIC) );
+        Throw( pEngine->RegisterGlobalFunction("int CalcCRC16(string &in)", WRAP_FN(CalcCRC16Script), asCALL_GENERIC) );
     }
 }

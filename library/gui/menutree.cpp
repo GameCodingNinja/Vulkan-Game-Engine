@@ -146,16 +146,15 @@ void CMenuTree::handleEvent( const CEvent & rEvent )
     if( !m_pMenuPathVec.empty() )
         m_pMenuPathVec.back()->handleEvent( rEvent );
 
-    // A modal menu can't be closed with the user's Escape, Toggle, or Back.
-    // A control's close action is a toggle with code -1 and still closes it.
-    if( (m_state == EMenuState::IDLE) && !m_pMenuPathVec.empty() && m_pMenuPathVec.back()->isModal() )
+    // A modal menu can't be closed with the user's Escape, Toggle, or Back
+    // while the menu is idle. A control's own action leaves the menu in its
+    // active state, so it still closes the menu, as in the JavaScript engine.
+    if( (m_state == EMenuState::IDLE) && !m_pMenuPathVec.empty() &&
+        m_pMenuPathVec.back()->isModal() && m_pMenuPathVec.back()->isIdle() )
     {
-        const bool userAction =
-            (rEvent.type == NMenuEvent::BACK_ACTION) ||
-            (((rEvent.type == NMenuEvent::ESCAPE_ACTION) || (rEvent.type == NMenuEvent::TOGGLE_ACTION)) &&
-             (rEvent.user.code >= 0));
-
-        if( userAction )
+        if( (rEvent.type == NMenuEvent::ESCAPE_ACTION) ||
+            (rEvent.type == NMenuEvent::TOGGLE_ACTION) ||
+            (rEvent.type == NMenuEvent::BACK_ACTION) )
             return;
     }
 

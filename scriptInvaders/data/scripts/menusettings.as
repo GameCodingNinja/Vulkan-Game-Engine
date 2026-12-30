@@ -23,7 +23,6 @@ void SoundCheckBox_execute( uiControl &control )
 
     Settings.setSoundEnabled( enabled );
     Settings.saveSettings();
-    SoundMgr.setEnabled( enabled );
 
     CMenu @menu = MenuMgr.getMenu( "settings_menu" );
 
@@ -33,6 +32,9 @@ void SoundCheckBox_execute( uiControl &control )
         menu.getControl( "sound_music_check_box" ).changeState( NControlState::INACTIVE );
         menu.getControl( "sound_dialog_check_box" ).changeState( NControlState::INACTIVE );
 
+        // The engine sound manager has explicit switches where JavaScript
+        // reads the saved sound settings each time it plays.
+        SoundMgr.setEnabled( true );
         SoundMgr.play( "(music)", "LOOP_Synthetic_Humanity", true );
     }
     else
@@ -41,6 +43,7 @@ void SoundCheckBox_execute( uiControl &control )
         menu.getControl( "sound_music_check_box" ).changeState( NControlState::DISABLE );
         menu.getControl( "sound_dialog_check_box" ).changeState( NControlState::DISABLE );
 
+        SoundMgr.setEnabled( false );
         SoundMgr.stopGroup( "(music)" );
     }
 }

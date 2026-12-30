@@ -38,8 +38,8 @@ same repository. Data and script groups for the level are named `(run)`.
     Vulkan. Scripts free only what their states loaded.
 - **`data/scripts/`** — The game. The `(main)` group, built at
   startup, holds `main.as`, `game.as`, `igamestate.as`, the two states
-  (`startupstate.as`, `runstate.as`), the fades and state defines
-  (`state.as`, `state_defs.as`), the shared utilities, and
+  (`startupstate.as`, `runstate.as`), the fades, state and menu event defines
+  (`state.as`, `state_defs.as`, `uidefs.as`), the shared utilities, and
   `run/game_defs.as`. The `(run)` script group holds the level's sprite
   and AI scripts (`run/`): the player ship (including its looping 24 fps
   fire-tail animation script), shot and explosion, the AI data, the
@@ -212,8 +212,9 @@ same repository. Data and script groups for the level are named `(run)`.
     The fade utilities (`NSpriteUtils::ColorTo`/`AlphaTo`,
     `NVisualUtils::ColorTo`, and `ScreenFade`) are coroutine forms of the JS
     script objects that step/order values like JS and set the final value
-    before returning without an extra suspend; `Hold` remains for menu and
-    startup delays.
+    before returning without an extra suspend. `Hold` remains for the startup
+    delay; the menu `Control_Fast_*` scripts use a frame-exact 80 ms wait so
+    they finish on the same frame as JS.
     It transforms menus, then cameras, then strategies,
     and draws the world,
     the wrap-around pass (`_buildings_`, `_forground_`, and the active
@@ -240,7 +241,8 @@ same repository. Data and script groups for the level are named `(run)`.
     enabled only when that reward is picked. The port runs that reset inline
     in the fade coroutine rather than on the fade-out complete event (a
     `PORT` note in the handler); the fade events still carry the JS fade
-    type. Only the first `EGE_RESTART` pick is
+    type. Only the first `restart_game` menu action event
+    (`NMenuEvent::ACTION_EVENT`, matched with `CalcCRC16( "restart_game" )`) is
     accepted (`mRestartPicked`, reset when the game over menu opens). Opening
     a menu drops `mShootHeld`/shield state and pauses timers/looping sounds;
     music crossfades to ambient only if music is enabled and ambient is paused,
@@ -282,15 +284,41 @@ same repository. Data and script groups for the level are named `(run)`.
   `data/objects/2d/menu/` holds the menu list table, tree files, `.menu`
   and `.ctrl` files, and `menu_action.json`. `main_menu.cfg` has three
   trees: `pause_tree` (pause, settings, key bindings, confirmation),
-  `game_start_tree`, and `game_over_tree`. `game_start.menu` and
-  `game_over.menu` are modal (`<menu type="modal">`): while idle they
-  ignore the user's Escape, Toggle, and Back actions, and a control's own
-  close action still closes them. The `(menu)` script group holds
-  `defs.as`, `uidefs.as`, `menu.as`, `menusettings.as`, `confirmbtn.as`,
-  and the settings and key binding control scripts. The key binding
-  scroll box rows must match the `playerVisible` actions in
-  `controllerMapping.json`. Player choices go in the save file
-  `data/settings/usersettings.json`, never in `settings.json`.
+  `game_start_tree`, and `game_over_tree`. `game_start.menu`,
+  `game_over.menu`, and `confirmation.menu` are modal (`<menu type="modal">`):
+  while the active menu is idle it ignores the user's Escape, Toggle, and Back
+  actions, while a control's own Back/Close action still runs (the menu stays
+  active during its action). The `(menu)` script group holds `defs.as`,
+  `uidefs.as`, `menu.as`, `menusettings.as`, `confirmbtn.as`, and the settings
+  and key binding control scripts; `uidefs.as` is also in `(main)` for
+  `NMenuEvent::ACTION_EVENT` in `CRunState`.
+  Menu script behavior follows JS: `Menu_TransIn` fades 0 to 1 and
+  `Menu_TransOut` keeps the menu visible, fades from its current alpha to 0,
+  and dispatches `TRANS_OUT END` on completion; `Menu_Show`/`Menu_Hide` finish
+  at once; control active/selected color tweens and the 80 ms fast-selected
+  scripts step like JS (`Control_Fast_Face_Selected_Exe_Act` included). The
+  game-over Ok button is `action_event`/`restart_game`, and `CRunState` handles
+  `NMenuEvent::ACTION_EVENT` by `CalcCRC16`. `ConfirmBtn_execute` sets the
+  confirmation Yes action to `script_execute`/`keybindReset` for
+  `Key_Binding_reset_btn` (port exit buttons use `quit_game`) and the Yes
+  button loads the custom `keybindReset="Control_OnKeybindReset"` script;
+  that resets/saves bindings, re-inits the key-binding rows, and dispatches
+  `BACK_ACTION`. Key-binding capture ignores keyboard Enter and Escape,
+  `key_binding_button_label.ctrl` has the `changed` script, and
+  `KeyBindBtn_bindButtonPress` prepares it for updated and unbound labels;
+  `KeyBindBtn_init` only disables nonconfigurable device labels. The desktop
+  fullscreen checkbox/Apply controls are the port's fullscreen UI (OQ3), so
+  the JS `fullscreen_toggle` key-binding row and action are intentionally
+  omitted from `key_binding_scroll_box.ctrl` and `controllerMapping.json`.
+  The settings dead-zone slider uses JS `DeadZoneSlider_InitStatus`/`execute`
+  names and saves immediately (engine Settings stores the 0-70 percent integer
+  instead of JS's 0-1 fraction, and the label uses printf `%d%%`); the port's
+  resolution/fullscreen/apply controls remain for resolution/fullscreen, while
+  sound check boxes keep the engine `SoundMgr` enable/type calls around the JS
+  control-state and music order. The key binding scroll box rows must match
+  the `playerVisible` actions in `controllerMapping.json`. Player choices go
+  in the save file `data/settings/usersettings.json`, never in
+  `settings.json`.
 - **`data/`** — Runtime assets: `objects/`, `settings/`,
   `sound/`, `textures/`.
 - The game has no physics scene. A state that uses physics loads its

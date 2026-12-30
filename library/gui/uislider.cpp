@@ -199,12 +199,16 @@ void CUISlider::onLeftAction( const CEvent & rEvent )
 {
     if( isPress( rEvent ) )
         handleSliderChange( -m_incValue, true );
+    else if( rEvent.user.code == NDefs::EAP_UP )
+        prepareControlScript( EControlState::EXECUTE );
 }
 
 void CUISlider::onRightAction( const CEvent & rEvent )
 {
     if( isPress( rEvent ) )
         handleSliderChange( m_incValue, true );
+    else if( rEvent.user.code == NDefs::EAP_UP )
+        prepareControlScript( EControlState::EXECUTE );
 }
 
 void CUISlider::onLeftScroll( const CEvent & rEvent )
@@ -281,6 +285,10 @@ bool CUISlider::handleSelectAction( const CSelectMsgCracker & msgCracker )
     }
     else if( msgCracker.getPressType() != getMouseSelectType() )
     {
+        // A mouse release after a drag executes the slider, as in JavaScript
+        if( m_pressType == NDefs::EAP_DOWN )
+            prepareControlScript( EControlState::EXECUTE );
+
         m_pressType = NDefs::EAP_IDLE;
     }
 
@@ -289,11 +297,28 @@ bool CUISlider::handleSelectAction( const CSelectMsgCracker & msgCracker )
 
 
 //
-//  DESC: Deactivate the control
+//  DESC: Deactivate the control, ending a drag whose release may not come
 //
 void CUISlider::deactivateControl()
 {
     CUISubControl::deactivateControl();
+
+    if( m_pressType == NDefs::EAP_DOWN )
+        prepareControlScript( EControlState::EXECUTE );
+
+    m_pressType = NDefs::EAP_IDLE;
+}
+
+
+//
+//  DESC: Reset the control, ending a drag whose release won't come
+//
+void CUISlider::reset( bool complete )
+{
+    CUISubControl::reset( complete );
+
+    if( m_pressType == NDefs::EAP_DOWN )
+        prepareControlScript( EControlState::EXECUTE );
 
     m_pressType = NDefs::EAP_IDLE;
 }

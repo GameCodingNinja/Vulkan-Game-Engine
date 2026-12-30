@@ -6,7 +6,7 @@ final class CDeadZoneSlider
 {
     // control handle
     uiControl @mControl;
-    
+
     //
     //  Constructor
     //
@@ -35,36 +35,25 @@ final class CDeadZoneSlider
 CDeadZoneSlider @gDeadZoneSlider;
 
 //
-//  Handle init
+//  Handle init status of dead zone slider
 //
-void DeadZoneSlider_init( uiControl & control )
+void DeadZoneSlider_InitStatus( uiControl & control )
 {
     @gDeadZoneSlider = CDeadZoneSlider( control );
+
+    // JavaScript stores stickDeadZone as a 0-1 fraction and sets the slider
+    // to stickDeadZone * 100. This engine's Settings stores the 0-70 percent.
+    control.setSliderPosValue( float(Settings.getGamePadStickDeadZone()) );
 }
 
 //
-//  Handle trans-in event
+//  Handle execute of dead zone slider
 //
-void DeadZoneSlider_transIn( uiControl & control )
+void DeadZoneSlider_execute( uiControl & control )
 {
-    control.setSliderPosValue( Settings.getGamePadStickDeadZone() );
-}
-
-
-//
-//  Handle select event
-//
-void DeadZoneSlider_select( uiControl & control )
-{
-    SoundMgr.play( "(menu)", "select" );
-
-    gApplyBtn.enableIfChanged();
-}
-
-//
-//  Handle change event
-//
-void DeadZoneSlider_change( uiControl & control )
-{
+    // JavaScript truncates the slider value and stores it as a 0-1 fraction.
+    // This engine's Settings stores the truncated 0-70 percent.
+    Settings.setGamePadStickDeadZone( int(control.getSliderPosValue()) );
+    Settings.saveSettings();
     gApplyBtn.enableIfChanged();
 }

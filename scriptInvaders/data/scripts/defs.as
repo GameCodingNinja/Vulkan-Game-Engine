@@ -46,6 +46,7 @@ namespace NKeyCodes
 {
     shared enum EKeyCodes
     {
+        KEYCODE_RETURN = 0x0D,
         KEYCODE_ESCAPE = 0x1B
     }
 }

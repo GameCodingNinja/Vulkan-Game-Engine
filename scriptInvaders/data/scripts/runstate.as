@@ -648,11 +648,11 @@ final class CRunState : iGameState
             if( SoundMgr.isPlaying( "(run)", "boss_alarm" ) )
                 SoundMgr.fadeTo( "(run)", "boss_alarm", 0.0, 2000, NDefs::ESND_FADE_STOP );
         }
-        else if( event.type == NGameDefs::EGE_RESTART )
+        else if( event.type == NMenuEvent::ACTION_EVENT )
         {
             // Only the first restart pick of a game over counts: a second
             // press during the fade would start another fade and restart twice
-            if( !mRestartPicked )
+            if( (event.getCode() == CalcCRC16( "restart_game" )) && !mRestartPicked )
             {
                 mRestartPicked = true;
                 Spawn( "runRestartFade" );

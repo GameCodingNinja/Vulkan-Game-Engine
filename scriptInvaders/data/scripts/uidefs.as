@@ -34,6 +34,9 @@ namespace NMenuEvent
         SCROLL_RIGHT,
         TAB_LEFT,
         TAB_RIGHT,
+        USER_FOCUS_LOST,
+        USER_FOCUS_GAINED,
+        ACTION_EVENT,
     }
 }
 

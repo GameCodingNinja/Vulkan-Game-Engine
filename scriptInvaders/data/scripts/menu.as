@@ -24,12 +24,10 @@ void Menu_TransIn( CMenu & menu )
 ************************************************************************/
 void Menu_TransOut( CMenu & menu )
 {
-    menu.setAlpha( 1.f );
-    
+    menu.setVisible( true );
+
     AlphaTo( 250, 0.f, menu );
-    
-    menu.setVisible( false );
-    
+
     DispatchEvent( NMenuEvent::TRANS_OUT, NTransCode::END, menu );
 }
 
@@ -42,23 +40,20 @@ void AlphaTo( float time, float final, CMenu & menu )
     float current = menu.getAlpha();
     float inc = (final - current) / time;
 
-    do
+    while( true )
     {
         time -= HighResTimer.getElapsedTime();
 
         if( time < 0 )
         {
             menu.setAlpha( final );
-        }
-        else
-        {
-            current += inc * HighResTimer.getElapsedTime();
-            menu.setAlpha( current );
+            break;
         }
 
+        current += inc * HighResTimer.getElapsedTime();
+        menu.setAlpha( current );
         Suspend();
     }
-    while( time > 0 );
 }
 
 
@@ -85,14 +80,6 @@ void Menu_Hide( CMenu & menu )
     DispatchEvent( NMenuEvent::TRANS_OUT, NTransCode::END, menu );
 }
 
-
-/************************************************************************
-*    DESC:  The game over menu's Ok: the run state restarts the game
-************************************************************************/
-void GameOver_Ok_execute( uiControl & control )
-{
-    DispatchEvent( NGameDefs::EGE_RESTART );
-}
 
 
 /************************************************************************
@@ -159,7 +146,9 @@ void Ctrl_Active( CSprite & sprite, float hiHSV, float lowHSV )
     while(true)
     {
         NSpriteUtils::ColorTo( 500, hiColor, sprite );
+        Suspend();
         NSpriteUtils::ColorTo( 500, lowColor, sprite );
+        Suspend();
     }
 }
 
@@ -190,6 +179,7 @@ void Ctrl_Selected( CSprite & sprite, float hiHSV, float lowHSV )
     sprite.setColor( hiColor );
 
     NSpriteUtils::ColorTo( 120, lowColor, sprite );
+    Suspend();
     NSpriteUtils::ColorTo( 100, hiColor, sprite );
 }
 
@@ -273,31 +263,60 @@ void Ctrl_Fast_Selected( CSprite & sprite, float hiHSV )
     sprite.setColor( hiColor );
 }
 
+// The JavaScript fast-selected scripts decrement 80 ms on each update and
+// finish on the frame it drops below zero, without an extra frame like Hold.
+void FastSelectedHold()
+{
+    float time = 80;
+
+    while( true )
+    {
+        time -= HighResTimer.getElapsedTime();
+
+        if( time < 0 )
+            return;
+
+        Suspend();
+    }
+}
+
 void Control_Fast_Face_Selected_Act( CSprite & sprite )
 {
     Ctrl_Fast_Selected( sprite, 1.7 );
 
-    Hold( 80 );
+    FastSelectedHold();
 
     sprite.setDefaultColor();
 
     DispatchEvent( NMenuEvent::REACTIVATE );
 }
 
+void Control_Fast_Face_Selected_Exe_Act( CSprite & sprite )
+{
+    Ctrl_Fast_Selected( sprite, 1.7 );
+
+    FastSelectedHold();
+
+    sprite.setDefaultColor();
+
+    DispatchEvent( NMenuEvent::SELECT_EXECUTE );
+    DispatchEvent( NMenuEvent::REACTIVATE );
+}
+
 void Control_Fast_Selected( CSprite & sprite )
 {
-    Ctrl_Fast_Selected( sprite, 1.5 );
+    Ctrl_Fast_Selected( sprite, 1.7 );
 
-    Hold( 80 );
+    FastSelectedHold();
 
     sprite.setVisible( false );
 }
 
 void Control_Fast_Solid_Selected( CSprite & sprite )
 {
-    Ctrl_Fast_Selected( sprite, 1.3 );
+    Ctrl_Fast_Selected( sprite, 1.7 );
 
-    Hold( 80 );
+    FastSelectedHold();
 
     sprite.setVisible( false );
 }

@@ -1,4 +1,4 @@
-<menu>
+<menu type="modal">
     
     <!-- Supports initRootMenu, rootTransIn, transIn, transOut, event -->
     <scriptList>
@@ -52,7 +52,7 @@
             <scriptList>
                 <script active="Control_OnActive"/>
                 <script select="Control_OnSelect"/>
-                <script execute="ConfirmYesBtn_execute"/>
+                <script keybindReset="Control_OnKeybindReset"/>
             </scriptList>
         </control>
 

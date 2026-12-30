@@ -74,13 +74,11 @@
             <fontStringList>
                 <string text="Ok"/>
             </fontStringList>
-            <!-- The JavaScript engine's action_event restart_game -->
-            <action actionType="to_idle"/>
+            <action actionType="action_event" executionAction="restart_game"/>
             <navigate up="battle_time_btn_lst" down="exit_btn" right="exit_btn"/>
             <scriptList>
                 <script active="Control_OnActive"/>
                 <script select="Control_OnSelect"/>
-                <script execute="GameOver_Ok_execute"/>
             </scriptList>
         </control>
 

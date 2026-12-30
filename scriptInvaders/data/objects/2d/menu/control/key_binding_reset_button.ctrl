@@ -4,7 +4,7 @@
 
         <sprite objectName="key_binding_button_solid">
             <scriptList>
-                <script disable="Control_Disabled" forceUpdate="true"/>
+                <script disable="Control_Hidden" forceUpdate="true"/>
                 <script inactive="Control_Hidden" forceUpdate="true"/>
                 <script active="Control_Solid_Active"/>
                 <script select="Control_Solid_Selected"/>
@@ -16,7 +16,7 @@
                 <script disable="Control_Disabled" forceUpdate="true"/>
                 <script inactive="Control_Inactive" forceUpdate="true"/>
                 <script active="Control_Active"/>
-                <script select="Control_Selected_frame_highlight"/>
+                <script select="Control_Selected"/>
             </scriptList>
         </sprite>
 
@@ -28,7 +28,7 @@
                 <script disable="Control_Disabled" forceUpdate="true"/>
                 <script inactive="Control_Inactive" forceUpdate="true"/>
                 <script active="Control_Active"/>
-                <script select="Control_Selected_Dispatch_Exe"/>
+                <script select="Control_Selected_Dispatch_Exe_Act"/>
             </scriptList>
         </sprite>
 

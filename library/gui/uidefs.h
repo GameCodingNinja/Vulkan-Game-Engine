@@ -88,7 +88,9 @@ enum class EControlActionType
     CLOSE,
     CHANGE_FOCUS,
     GAME_STATE_CHANGE,
-    QUIT_GAME
+    QUIT_GAME,
+    ACTION_EVENT,
+    SCRIPT_EXECUTE
 };
 
 enum class EMenuState
@@ -131,6 +133,9 @@ namespace NMenuEvent
     constexpr int SCROLL_RIGHT = 0x8016;
     constexpr int TAB_LEFT = 0x8017;                // code: EActionPress
     constexpr int TAB_RIGHT = 0x8018;               // code: EActionPress
+    constexpr int USER_FOCUS_LOST = 0x8019;
+    constexpr int USER_FOCUS_GAINED = 0x801A;
+    constexpr int ACTION_EVENT = 0x801B;            // code: CRC16 of the execution action, data1: the control
 }
 
 #endif

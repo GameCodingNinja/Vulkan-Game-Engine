@@ -35,8 +35,9 @@ public:
     // Is the mouse holding the slider
     bool isSliderMouseDown() const;
 
-    // Deactivate the control
+    // Deactivate and reset the control, ending any drag
     void deactivateControl() override;
+    void reset( bool complete = false ) override;
 
     // Handle the mouse move, dragging the button while the mouse holds it
     bool onMouseMove( const CEvent & rEvent ) override;

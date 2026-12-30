@@ -163,7 +163,7 @@
                 <string text="Dialog"/>
                 <string text="x"/>
             </fontStringList>
-            <navigate up="sound_music_check_box" down="settings_dead_zone_slider"/>
+            <navigate up="sound_music_check_box" down="dead_zone_slider"/>
             <scriptList>
                 <script init="SoundDialogCheckBox_InitStatus" prepareOnInit="true" forceUpdate="true"/>
                 <script active="Control_OnActive"/>
@@ -173,7 +173,7 @@
         </control>
 
         <!-- slider Control -->
-        <control name="settings_dead_zone_slider" controlType="slider" defaultState="inactive" mouseSelectDown="true">
+        <control name="dead_zone_slider" controlType="slider" defaultState="inactive" mouseSelectDown="true">
             <filePath file="data/objects/2d/menu/control/deadzone_slider.ctrl"/>
             <position x="0" y="-235" z="0"/>
             <settings orientation="HORZ" minValue="0" maxValue="70" defValue="0" incValue="1" displayValueAsInt="true"/>
@@ -183,11 +183,10 @@
             <navigate up="sound_dialog_check_box" down="resolution_btn_lst"/>
             <scroll startDelay="750" scrollDelay="100" left="true" right="true"/>
             <scriptList>
-                <script init="DeadZoneSlider_init" prepareOnInit="true" forceUpdate="true"/>
-                <script transIn="DeadZoneSlider_transIn"/>
+                <script init="DeadZoneSlider_InitStatus" prepareOnInit="true" forceUpdate="true"/>
                 <script active="Control_OnActive"/>
-                <script select="DeadZoneSlider_select"/>
-                <script change="DeadZoneSlider_change"/>
+                <script select="Control_OnSelect"/>
+                <script execute="DeadZoneSlider_execute"/>
             </scriptList>
         </control>
     

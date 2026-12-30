@@ -4,9 +4,9 @@
 
         <sprite objectName="arrow_button_solid">
             <scriptList>
-                <script disable="Control_Disabled" forceUpdate="true"/>
+                <script disable="Control_Hidden" forceUpdate="true"/>
                 <script inactive="Control_Hidden" forceUpdate="true"/>
-                <script active="Control_Hidden"/>
+                <script active="Control_Hidden" forceUpdate="true"/>
                 <script select="Control_Fast_Solid_Selected"/>
             </scriptList>
         </sprite>

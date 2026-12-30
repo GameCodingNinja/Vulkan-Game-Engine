@@ -488,7 +488,7 @@ void CMenuMgr::handleEvent( const CEvent & rEvent )
             }
         }
     }
-    else if( (rEvent.type > NMenuEvent::USER_EVENTS) && (rEvent.type <= NMenuEvent::TAB_RIGHT) )
+    else if( (rEvent.type > NMenuEvent::USER_EVENTS) && (rEvent.type <= NMenuEvent::ACTION_EVENT) )
     {
         // Any action press or release stops the scroll repeat; a press may start it again
         if( (rEvent.type >= NMenuEvent::UP_ACTION) && (rEvent.type <= NMenuEvent::RIGHT_ACTION) )

@@ -1,10 +1,10 @@
 Full parity audit summary: scriptInvaders/data/scripts vs
 javajcript-webgl-game-engine/invaders/source
 
-Status: Audit complete. All open questions OQ1-OQ8 are resolved. Phases 1-4
-and the approved dead-code cleanup are committed. Phase 5 (sprite/AI script
-structure and remaining behavior parity) is implemented in the working tree
-and awaiting Howard's review/commit (no commits made).
+Status: Audit complete. All open questions OQ1-OQ8 are resolved. Phases 1-5
+and the approved dead-code cleanup are committed. Phase 6 (menu/settings/key
+binding scripts and wiring parity) is implemented in the working tree and
+awaiting Howard's review/commit (no commits made).
 
 The AngelScript port is already close in many gameplay areas:
 - runstate update order, boost/shield, camera brake, boss screen lock,
@@ -206,6 +206,26 @@ Phase 6 - Menu/settings/keybinding scripts, menu data, and library/gui actions
   keybind capture Enter/Escape/mouse/gamepad, unbound action, reset
   confirmation, deadzone/fullscreen/resolution, action_event restart,
   Menu_TransOut visuals/no stuck alpha.
+- Implemented notes: library adds action_event/SCRIPT_EXECUTE onSelectExecute
+  (CRC16 ACTION_EVENT 0x801B, arbitrary control script key prepare),
+  uiControl.prepareSpriteScript(string), global CalcCRC16, modal top-menu idle
+  check, and slider execute on release/drag-end; menu.as adds
+  Control_Fast_Face_Selected_Exe_Act, HSV 1.7 + exact 80 ms fast-selected
+  timing, JS selected/active step timing, Menu_TransOut visible/current-alpha/
+  END dispatch, AlphaTo final-without-extra-suspend, removes
+  GameOver_Ok_execute; confirmation is modal with ConfirmBtn_execute
+  script_execute/keybindReset and Control_OnKeybindReset flow (old workarounds
+  removed); keybindbtn.as adds Enter/Escape ignore (KEYCODE_RETURN restored),
+  label changed prepare, unbound row changed prepare, JS reset flow and data
+  script wiring (button_arrow/key label/reset button); game over Ok uses
+  action_event/restart_game handled in CRunState with CalcCRC16 (uidefs.as in
+  (main), EGE_RESTART removed); deadzone uses JS InitStatus/execute names and
+  immediate save in engine percent units (Apply kept for resolution/
+  fullscreen; printf %d%% label); menusettings keeps JS control-state/music
+  order with SoundMgr enable/type calls; fullscreen_toggle key row/mapping
+  remains intentionally omitted for OQ3 desktop fullscreen checkbox; focused
+  Xvfb tests passed for transitions/restart/confirmation/key capture/binding/
+  unbound/reset/mouse/gamepad/deadzone/sound/fullscreen/quit.
 
 Phase 7 - Final wiring, documentation, and verification
 - Scope: A10 wiring alignment, final docs, verification; all OQ1-OQ8 resolved
@@ -252,7 +272,7 @@ OQ4 resolution (Phase 6, extend library/gui):
   confirmbtn.as/confirmation.menu to ConfirmBtn_execute ECAT_SCRIPT_EXECUTE +
   keybindReset/Control_OnKeybindReset; keep the old AS workaround functions
   (GameOver_Ok_execute, ConfirmYesBtn_execute/keybind_reset) until this flow
-  replaces them (OQ5 amended).
+  replaces them (OQ5 amended; both were replaced and removed in Phase 6).
 - Update library/AGENTS.md and scriptInvaders/AGENTS.md; test all menus.
 
 OQ5 dead assets - amended: Howard originally kept all, then approved removing
@@ -266,7 +286,8 @@ AS-only menu controls (button_capture_label, button_interface_275x55,
 button_spin_275x55, meter_label), and template physics files (gamePhysics.cfg,
 physicsListTable.json). destroyHealthCharacter was removed with Phase 4 health
 behavior. Retained until future phases: GameOver_Ok_execute/ConfirmYesBtn_execute/
-keybind_reset workarounds (Phase 6), and the used OQ3 desktop controls.
+keybind_reset workarounds (replaced and removed in Phase 6), and the used OQ3
+desktop controls.
 
 OQ7 resolution (health Y offsets):
 Keep the existing fixed gBuildingTypeOrder/parallel gBuildingYOffset table in

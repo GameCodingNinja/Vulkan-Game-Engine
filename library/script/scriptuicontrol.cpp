@@ -68,6 +68,7 @@ namespace NScriptUIControl
     //
     void ChangeState( int state, CObjectRef & ref )                { Ctl( ref ).changeState( static_cast<EControlState>(state) ); }
     void SetActionType( const std::string & type, CObjectRef & ref ) { Ctl( ref ).setActionType( type ); }
+    void PrepareSpriteScript( const std::string & key, CObjectRef & ref ) { Ctl( ref ).prepareSpriteScript( key ); }
     CObjectRef * FindControl( const std::string & name, CObjectRef & ref ) { return NScriptObject::ToRef( Ctl( ref ).findControl( name ) ); }
     uint Size( CObjectRef & ref )                                  { return (uint)Ctl( ref ).size(); }
 
@@ -123,6 +124,7 @@ namespace NScriptUIControl
         Throw( pEngine->RegisterObjectMethod("uiControl", "void createFontString(int stringIndex = 0, int spriteIndex = 0)", WRAP_REF(CUIControl, static_cast<void (CUIControl::*)(int, int)>(&CUIControl::createFontString)),                 asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("uiControl", "void setActionType(string &in)",                                  WRAP_OBJ_LAST(SetActionType),          asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("uiControl", "void setExecutionAction(string &in)",                             WRAP_REF(CUIControl, &CUIControl::setExecutionAction), asCALL_GENERIC) );
+        Throw( pEngine->RegisterObjectMethod("uiControl", "void prepareSpriteScript(string &in)",                            WRAP_OBJ_LAST(PrepareSpriteScript),    asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("uiControl", "void changeState(int)",                                           WRAP_OBJ_LAST(ChangeState),            asCALL_GENERIC) );
         Throw( pEngine->RegisterObjectMethod("uiControl", "uiControl @ findControl(string &in)",                             WRAP_OBJ_LAST(FindControl),            asCALL_GENERIC) );
 

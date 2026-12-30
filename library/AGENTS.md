@@ -130,12 +130,13 @@ deliberately differs from them.
   `CScriptTable` resolves each function pointer once at load and throws on
   bad data. Keys the owner passes as fixed keys take the index of their
   position, so a control can prepare a state's script by index with no
-  string or map lookup; other keys follow in file order. All script code
-  lives in `CObject`, as in Vulkan: it owns the table and a
-  `CScriptComponent`, prepares a script by index or key (passing itself,
-  plus the type and code for an event), and `CObject::update()` runs them.
-  `CSprite`, `CUIControl`, and `CMenu` inherit it; a script receives the
-  object as its first argument, typed as the script class (`CSprite &`,
+  string or map lookup; other keys follow in file order and can be prepared
+  by key, such as a control's `keybindReset` script or a sprite's `changed`
+  script. All script code lives in `CObject`, as in Vulkan: it owns the
+  table and a `CScriptComponent`, prepares a script by index or key (passing
+  itself, plus the type and code for an event), and `CObject::update()` runs
+  them. `CSprite`, `CUIControl`, and `CMenu` inherit it; a script receives
+  the object as its first argument, typed as the script class (`CSprite &`,
   `uiControl &`, `CMenu &`, or `CObject &` for an object node).
 - `scriptstrategy.cpp` binds object behavior only: `CNode` (`getSprite`,
   `getObject`, `getControl`, `getType` with the `ENodeType` enum, `getId`,
@@ -326,12 +327,26 @@ deliberately differs from them.
   JavaScript engine, so a heal past full shows the damage that follows.
 - Controls and their sprites take the fixed script keys
   `CUIControl::SCRIPT_KEYS`, in `EControlState` order, so a state change
-  prepares its script by index.
+  prepares its script by index. Other `<script key="..."/>` entries follow in
+  file order: `uiControl.prepareSpriteScript(key)` prepares a non-state
+  sprite script (such as `changed`) on every sprite, and `CUIControl` callers
+  can prepare an arbitrary control script key by name.
+- `CUIControl` action types include the XML `action_event` and the
+  script-set `script_execute` strings, as in the JavaScript engine's
+  `ECAT_ACTION_EVENT`/`ECAT_SCRIPT_EXECUTE`. `ACTION_EVENT` dispatches
+  `NMenuEvent::ACTION_EVENT` with the CRC16 of the control's
+  `executionAction` in the code and the control in `data1`; `SCRIPT_EXECUTE`
+  prepares `executionAction` as a script key on the control (such as
+  `keybindReset`) before its `execute` state script.
 - Menu events (`NMenuEvent`, from 0x8000) carry no string pointers: a tree or
   menu target is the CRC16 of its name, transition events carry their
   `CMenu *` (null from a script means any menu), and control events carry the
-  control, which is only compared. Game state events start at 0x9000, and
-  game gameplay events start at 0x9100.
+  control, which is only compared. `ACTION_EVENT` (0x801B) carries the
+  execution action's CRC16; the global `CalcCRC16(string)` lets scripts match
+  action names such as `restart_game`. `USER_FOCUS_LOST`/`USER_FOCUS_GAINED`
+  (0x8019/0x801A) are defined for parity; native window focus remains an
+  engine event. Game state events start at 0x9000, and game gameplay events
+  start at 0x9100.
 - The menu routes `CONTROL_STATE_CHANGE` to its controls' `onStateChange()`;
   a sub control routes it on to its children.
 - Collision quads are in world coordinates, Y up. Hit tests convert window
@@ -365,8 +380,9 @@ deliberately differs from them.
 - Interface (HUD) trees are not ported; a tree with `interfaceTree="true"`
   throws.
 - A `<menu type="modal">` menu ignores the user's Escape, Toggle, and Back
-  actions while it is idle, so it only closes through its own controls (a
-  control's close action is a toggle with code -1 and still closes it). Any
+  actions while the top menu is idle, so it only closes through its own
+  controls. A control action leaves the menu active while it runs, so the
+  control's own Back or Close action still closes it, as in JavaScript. Any
   other menu type throws at load.
 - Script bindings (`uiControl`, `CMenu`, the `MenuMgr` global) keep Vulkan's
   names. Calls that may find no control return a handle (`uiControl@`):
@@ -375,8 +391,12 @@ deliberately differs from them.
   `CMenu.getName()` returns the menu's name for state event handling.
   `MenuMgr` binds only what menu scripts use; the game's C++ loads, updates,
   and draws the menus. Scripts end a menu transition with
-  `DispatchEvent( NMenuEvent::TRANS_IN, NTransCode::END )`, which carries no
-  menu, so it ends the transition of every tree's top menu.
+  `DispatchEvent( NMenuEvent::TRANS_IN, NTransCode::END, menu )` (the `CMenu@`
+  overload) so only that menu's tree sees it; the binding without a menu
+  carries no menu, so it ends the transition of every tree's top menu.
+- A slider prepares its `execute` script on a left/right action release, on
+  mouse release after a drag, and when a drag ends by deactivation or reset,
+  matching the JavaScript slider, as well as its `select`/`change` scripts.
 
 ## Node Architecture
 

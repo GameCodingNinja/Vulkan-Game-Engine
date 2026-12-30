@@ -163,6 +163,9 @@ public:
     // Is this a sub control (a container of controls)
     bool isSubControl() const;
 
+    // Prepare a script key on all the control's sprites, such as "changed"
+    void prepareSpriteScript( const std::string & scriptKey );
+
     // Set the position from the dynamic offset, if there is one
     virtual void setDynamicPos();
 

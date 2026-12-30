@@ -419,6 +419,12 @@ void CUIControl::onSelectExecute( const CEvent & rEvent )
         else if( m_actionType == EControlActionType::QUIT_GAME )
             NGenFunc::DispatchEvent( EVENT_QUIT );
 
+        else if( m_actionType == EControlActionType::ACTION_EVENT )
+            NGenFunc::DispatchEvent( NMenuEvent::ACTION_EVENT, m_executionActionCrc, this );
+
+        else if( m_actionType == EControlActionType::SCRIPT_EXECUTE )
+            prepare( m_executionAction );
+
         prepareControlScript( EControlState::EXECUTE );
     }
 }
@@ -603,6 +609,16 @@ void CUIControl::prepareSpriteScript( EControlState controlState )
 
     for( auto & upSprite : m_spriteVec )
         upSprite->prepare( (size_t)controlState );
+}
+
+
+//
+//  DESC: Prepare a script key on all the control's sprites, such as "changed"
+//
+void CUIControl::prepareSpriteScript( const std::string & scriptKey )
+{
+    for( auto & upSprite : m_spriteVec )
+        upSprite->prepare( scriptKey );
 }
 
 
@@ -835,6 +851,10 @@ void CUIControl::setActionType( const std::string & value )
         m_actionType = EControlActionType::GAME_STATE_CHANGE;
     else if( value == "quit_game" )
         m_actionType = EControlActionType::QUIT_GAME;
+    else if( value == "action_event" )
+        m_actionType = EControlActionType::ACTION_EVENT;
+    else if( value == "script_execute" )
+        m_actionType = EControlActionType::SCRIPT_EXECUTE;
     else
     {
         throw NExcept::CCriticalException( "Control Action Error!",

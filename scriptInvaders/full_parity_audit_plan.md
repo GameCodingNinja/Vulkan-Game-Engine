@@ -2,9 +2,9 @@
 
 ## Status
 Audit complete. All open questions OQ1-OQ8 are resolved.
-**Phases 1-4 and the approved dead-code cleanup are committed. Phase 5
-(sprite/AI script structure and remaining behavior parity) is implemented in
-the working tree and awaiting Howard's review/commit (no commits made).**
+**Phases 1-5 and the approved dead-code cleanup are committed. Phase 6
+(menu/settings/key binding scripts and wiring parity) is implemented in the
+working tree and awaiting Howard's review/commit (no commits made).**
 Prior runstate work (`runstate_match_plan.md`) is treated as already committed and
 verified; this audit covers every remaining script and the wiring that affects
 script behavior.
@@ -27,9 +27,9 @@ script behavior.
 5. **OQ5 (dead assets):** Originally keep all listed assets; Howard later
    approved removing everything not needed by a future phase. Items needed
    only until future phases (`GameOver_Ok_execute`/`ConfirmYesBtn_execute`/
-   `keybind_reset` workarounds until Phase 6) remain in place; the rest are
-   removed (`destroyHealthCharacter` was removed with Phase 4 health
-   behavior).
+   `keybind_reset` workarounds until Phase 6, now replaced and removed in
+   Phase 6); the rest are removed (`destroyHealthCharacter` was removed with
+   Phase 4 health behavior).
 6. **OQ6 (`mGodMode`):** Keep the mutable `mGodMode` developer switch; document
    it as a port-only developer control.
 7. **OQ7 (health Y offsets):** Keep the existing fixed `gBuildingTypeOrder`
@@ -1336,7 +1336,8 @@ Removed with Phase 4:
 
 Retained because a future phase depends on them:
 - `GameOver_Ok_execute`, `ConfirmYesBtn_execute`, and the `keybind_reset`
-  workaround until Phase 6 adopts the JS menu action/script-key behavior.
+  workaround until Phase 6 adopted the JS menu action/script-key behavior;
+  Phase 6 replaced and removed them.
 - Used OQ3 desktop controls (`button_145x55.ctrl`, `button_list_275x55.ctrl`,
   `button_list_400x55.ctrl`, `check_box_200x55.ctrl`).
 
@@ -1652,6 +1653,58 @@ keybind capture (Enter/Escape, mouse, gamepad), unbound-action update, reset
 confirmation, deadzone/fullscreen/resolution controls (if kept), menu return
 flows; verify menu `Menu_TransOut` visuals and no stuck alpha/visibility.
 **Review/commit:** Howard reviews/tests/commits.
+
+**Phase 6 implementation notes (working tree):**
+- Library (`library/gui`): `EControlActionType` adds `ACTION_EVENT` and
+  `SCRIPT_EXECUTE`; XML accepts `actionType="action_event"` and script-set
+  `"script_execute"`; `onSelectExecute` dispatches `NMenuEvent::ACTION_EVENT`
+  (0x801B: code CRC16 of `executionAction`, data1 control) and `SCRIPT_EXECUTE`
+  prepares `executionAction` as an arbitrary control script key.
+  `uiControl.prepareSpriteScript(string)` prepares a non-state sprite key such
+  as `changed`; the global `CalcCRC16(string)` exposes the existing CRC16.
+  `CMenuMgr` forwards the new menu events. Modal menus check the top menu's
+  idle state (not just the tree state), matching JS so a control's own Back
+  action still closes a modal menu while idle user Back/Escape/Toggle are
+  blocked. `CUISlider` prepares its execute script on left/right action
+  release, mouse release after a drag, deactivation, and reset for JS slider
+  parity. `library/AGENTS.md` updated.
+- `menu.as`: added `Control_Fast_Face_Selected_Exe_Act`; fast-selected scripts
+  use HSV 1.7 and a frame-exact 80 ms wait (not the extra-frame `Hold`);
+  `Ctrl_Active`/`Ctrl_Selected` match the JS completion-frame timing;
+  `Menu_TransOut` keeps visible true, fades from the current alpha to 0, and
+  dispatches `TRANS_OUT END` only on completion; `AlphaTo` sets the final
+  value without an extra suspend; `GameOver_Ok_execute` removed.
+- `confirmbtn.as`/`confirmation.menu`: confirmation is modal; JS
+  `ConfirmBtn_execute` defaults to `back` and sets `script_execute`/
+  `keybindReset` for `Key_Binding_reset_btn` (port exit buttons keep
+  `quit_game`); Yes loads `keybindReset="Control_OnKeybindReset"`.
+  `ConfirmYesBtn_execute`/`keybind_reset` removed. `keybindbtn.as` removes the
+  whole-row disable, filters keyboard Enter and Escape capture
+  (`KEYCODE_RETURN` restored in `defs.as`), prepares label `changed` scripts
+  for updated and unbound rows, and implements `Control_OnKeybindReset`
+  (reset/save, re-init `key_binding_btn` rows, dispatch `BACK_ACTION`).
+  `key_binding_button_label.ctrl`, `key_binding_reset_button.ctrl`, and
+  `button_arrow.ctrl` scripts align with JS.
+- `runstate.as`/`game_over.menu`/`game_defs.as`/`scriptListTable.lst`: Ok
+  button uses `action_event`/`restart_game`; `CRunState` matches
+  `NMenuEvent::ACTION_EVENT` with `CalcCRC16("restart_game")` and the existing
+  `mRestartPicked` guard (`uidefs.as` added to `(main)`); `EGE_RESTART` and
+  the old Ok execute removed.
+- Settings: `deadzoneslider.as` uses JS `DeadZoneSlider_InitStatus`/`execute`
+  names and immediately saves the truncated 0-70 percent setting (engine
+  Settings representation; JS stores the 0-1 fraction) while Apply remains
+  for resolution/fullscreen; `settings.menu` uses `dead_zone_slider`, JS
+  script wiring, and the printf-safe `%d%%` label; `menusettings.as` keeps the
+  JS control-state/music order with engine `SoundMgr.setEnabled`/
+  `setTypeEnabled`. Port-added resolution/fullscreen/apply controls remain per
+  OQ3; JS `fullscreen_toggle` key row/action remain intentionally omitted in
+  favor of the desktop fullscreen checkbox.
+- Tests: build; Xvfb smoke; focused Xvfb tests covered menu alpha/visibility
+  transitions, game start/pause/settings/key bindings/confirmation/game over,
+  action_event restart, modal confirmation Escape/No/Yes, key capture
+  Enter/Escape cancel, binding and unbound-row updates, reset confirmation,
+  mouse/gamepad binding, deadzone save/Apply state, sound checkbox states,
+  fullscreen apply off/on, and exit-confirmation quit.
 
 ### Phase 7 — Final wiring, documentation, and verification
 **Scope:** A10 wiring alignment, final documentation, and verification. All

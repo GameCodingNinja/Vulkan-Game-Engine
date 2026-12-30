@@ -1,6 +1,7 @@
 {
     "(main)": [
         "data/scripts/state_defs.as",
+        "data/scripts/uidefs.as",
         "data/scripts/shared_utilities.as",
         "data/scripts/shared_visual_utilities.as",
         "data/scripts/state.as",
