@@ -176,14 +176,13 @@ class AI_Pest01_Group : IAIGroup
         vy = 0;
         descending = true;
         heading = -(MATH_PI / 2);
-        speed = NGameDefs::PEST01_WANDER_SPEED;
 
         const float centerMinY = NGameDefs::PEST00_MIN_Y + NGameDefs::PEST01_FLOCK_RADIUS;
         const float centerMaxY = NGameDefs::PEST00_MAX_Y - NGameDefs::PEST01_FLOCK_RADIUS;
 
         wayY = randomInt( int(centerMinY), int(centerMaxY) );
         easingY.init( y, wayY, (y - wayY) / NGameDefs::PEST01_DESCEND_SPEED, NEasing::outSine );
-
+        speed = NGameDefs::PEST01_WANDER_SPEED;
         needWaypoint = true;
         age = 0;
 
@@ -231,6 +230,9 @@ class AI_Pest01_Group : IAIGroup
 
     //
     //  DESC: A member died: its slot goes
+    //  NOTE: PORT: JS's group keeps the recycled sprite reference and checks
+    //        swarmAlive in its loops; the engine destroys the node, so clear
+    //        the slot to avoid a stale sprite handle.
     //
     void memberDied( int slot )
     {
@@ -510,6 +512,8 @@ class AI_Pest01_Group : IAIGroup
             easingY.execute();
             vx = 0;
 
+            // PORT: the elapsed > 0 guard avoids dividing by a zero frame
+            // time (JS divides directly)
             if( elapsed > 0 )
                 vy = (easingY.getValue() - y) * 1000 / elapsed;
 

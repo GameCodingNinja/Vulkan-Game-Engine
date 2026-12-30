@@ -89,7 +89,8 @@ void MiniBoss01Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
 }
 
 //
-//  DESC: Falls off the bottom of the screen spinning
+//  DESC: Falls off the bottom of the screen spinning. Its alive flag is
+//        cleared in MiniBoss01_PrepareDie() when the die script is prepared.
 //  PARAM: CSprite &sprite - the mini-boss
 //
 void MiniBoss01Ship_Die( CSprite &sprite )

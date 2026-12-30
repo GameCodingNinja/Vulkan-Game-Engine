@@ -15,6 +15,9 @@ void AI_Pest01( CSprite &sprite )
 //
 //  DESC: Start a swarm of members above the screen, away from the player.
 //        Runs in the (run) group, since the group and its members live there.
+//  NOTE: PORT: JS RunState.spawnSwarm() creates the members and calls the
+//        group's startSwarm()/addMember(); the group and its data classes are
+//        in the (run) group, so the main state calls this synchronously.
 //
 void Run_SpawnPest01Swarm()
 {
@@ -81,7 +84,9 @@ bool Pest01_Killed( int nodeId )
 
 //
 //  DESC: A swarm member died (shot or rammed): falls off the bottom of
-//        the screen spinning. The score is handled by the collision callback.
+//        the screen spinning. The swarm flag/frame/AI removal run in
+//        Pest01_Killed() when the die script is prepared, and the score is
+//        handled by the collision callback.
 //  PARAM: CSprite &sprite - the member
 //         CSprite &projectileSprite - what killed it
 //

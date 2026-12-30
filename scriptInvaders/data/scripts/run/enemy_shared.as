@@ -15,7 +15,7 @@ float MaxF( float a, float b ) { return (a > b) ? a : b; }
 //
 //  DESC: Keep an angle in the -PI..PI range
 //
-float NormalizeAngle( float angle )
+float normalizeAngle( float angle )
 {
     if( angle > MATH_PI )
         return angle - MATH_TWO_PI;
@@ -74,30 +74,31 @@ bool IsBuildingTargeted( CNode @building )
 //
 void EnemyShip_CheckForCollideWithPlayer( CSprite &sprite )
 {
+    // PORT: JS's constructor/recycle caches these on the script object; this
+    // coroutine resolves them at its start. The player strategy can be read
+    // before the AI data has been filled (the health character).
+    CStrategy @playerShipStrategy = gAIData.playerShipStrategy;
+    if( playerShipStrategy is null )
+        @playerShipStrategy = StrategyMgr.getStrategy( "_player_ship_" );
+
+    CCamera @camera = playerShipStrategy.getCamera();
+    CNode @shieldNode = playerShipStrategy.getNode( "player_ship" ).findChild( "player_shield" );
+    CSprite @shieldSprite = (shieldNode !is null) ? shieldNode.getSprite() : null;
+
     while( true )
     {
-        // Collision can be off for a while without the enemy being done (a
-        // boss descends with it off), so keep checking; a dying enemy just
-        // finds nothing until its node is freed.
-        if( sprite.isCollisionEnabled() )
+        // JS checks the camera first and calls checkForCollision every frame;
+        // the engine returns null when the checker is disabled, like JS. The
+        // shield child visibility is the AS equivalent of playerShipSprite.shieldOn.
+        if( camera.inView( sprite.getTransPos(), sprite.getNode().getRadius() ) )
         {
-            // The camera comes from the AI data, or the player strategy before
-            // the AI has filled it (the health character)
-            CStrategy @playerStrategy = gAIData.playerShipStrategy;
-            if( playerStrategy is null )
-                @playerStrategy = StrategyMgr.getStrategy( "_player_ship_" );
+            const bool checkChildren = (shieldSprite !is null) && shieldSprite.isVisible();
+            CSprite @hitSprite = sprite.checkForCollision( playerShipStrategy, checkChildren );
 
-            if( (playerStrategy !is null) &&
-                playerStrategy.getCamera().inView( sprite.getTransPos(), sprite.getNode().getRadius() ) )
-            {
-                bool checkChildren = false;
-
-                CNode @shieldNode = playerStrategy.getNode( "player_ship" ).findChild( "player_shield" );
-                if( shieldNode !is null )
-                    checkChildren = shieldNode.getSprite().isVisible();
-
-                sprite.checkForCollision( playerStrategy, checkChildren );
-            }
+            // If the collision handler disabled this sprite, JS's execute
+            // returns true to stop the script; end this coroutine instead
+            if( (hitSprite !is null) && !sprite.isCollisionEnabled() )
+                break;
         }
 
         Suspend();

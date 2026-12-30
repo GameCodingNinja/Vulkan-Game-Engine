@@ -506,6 +506,6 @@ class AI_Pest01_Calm
 
     bool check()
     {
-        return (mNode.group !is null) && !mNode.group.disturbed;
+        return !mNode.group.disturbed;
     }
 }

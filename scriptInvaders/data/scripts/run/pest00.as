@@ -85,7 +85,8 @@ bool Pest00_PrepareDie( int nodeId )
 }
 
 //
-//  DESC: Shot down: fall off the bottom of the screen spinning
+//  DESC: Shot down: fall off the bottom of the screen spinning. Its AI is
+//        removed in Pest00_PrepareDie() when the die script is prepared.
 //  PARAM: CSprite &sprite - the pest00
 //         CSprite &projectileSprite - what killed it
 //
@@ -200,7 +201,7 @@ void Pest00Shot_Fire( CSprite &sprite, CSprite &enemySprite, float angle )
                             turn = -maxTurn;
 
                         heading += turn;
-                        heading = NormalizeAngle( heading );
+                        heading = normalizeAngle( heading );
                     }
                 }
             }

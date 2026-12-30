@@ -2,10 +2,9 @@
 
 ## Status
 Audit complete. All open questions OQ1-OQ8 are resolved.
-**Phases 1-3 and the approved dead-code cleanup are committed. Phase 4
-(collision, death/spawn timing, health/building state, random helpers) is
-implemented in the working tree and awaiting Howard's review/commit (no
-commits made).**
+**Phases 1-4 and the approved dead-code cleanup are committed. Phase 5
+(sprite/AI script structure and remaining behavior parity) is implemented in
+the working tree and awaiting Howard's review/commit (no commits made).**
 Prior runstate work (`runstate_match_plan.md`) is treated as already committed and
 verified; this audit covers every remaining script and the wiring that affects
 script behavior.
@@ -1559,6 +1558,54 @@ Phase 6.
 and health hit explosion; verify fire tail animation 24 fps; verify utility
 fade/menu animations; grep function names against JS source.
 **Review/commit:** Howard reviews/tests/commits.
+
+**Phase 5 implementation notes (working tree):**
+- F5: `PlayAnim` in `runscripts.as` (file grouping retained per OQ1) now has
+  the JS fields (`sprite`, `frameCount`, `time`, `fps`, `counter`, `loop`),
+  constructor, and `init(fps, loop = false, sprite = null)` defaults; null
+  `sprite` keeps the old one. `ScreenFade`, `NVisualUtils::ColorTo`, and
+  `NSpriteUtils::ColorTo`/`AlphaTo` remain coroutines (engine script model,
+  not script objects) and now perform the JS per-frame step order and set the
+  final value before returning without an extra suspend. Dead duplicate
+  utilities remain removed per amended OQ5.
+- A2: `Explode_animation` runs its JS constructor/recycle placement under
+  `forceUpdate`, then `Suspend()`s before the follow/animation loop so the
+  first animation step runs on the explosion's next update; it keeps the JS
+  offset/follow math, active-node lookup by unique id (last position if the
+  ship node is gone), treats the health character as an ordinary enemy, and
+  documents destroy-vs-recycle. `EnemyShip_CheckForCollideWithPlayer` caches
+  player strategy/camera/shield at coroutine start, checks camera first,
+  calls `checkForCollision` every frame (engine returns null while disabled),
+  and exits when a hit disables the sprite (JS `return true`); shield child
+  visibility stays the `shieldOn` analog. `HealthCharacter_Hit`'s prepare
+  side effects remain in `collisionCallBack()` and its queued script
+  recycles the specific health/help pair. `PlayerShip_Die` precedes
+  `PlayerShip_Hit` as in JS; `PlayerShip_FireTailAnim` uses visibility as the
+  JS `pause`-flag analog. `Wreck00Shot_Hit`/`Boss00Shot_Hit` hide the shot
+  until its flight script destroys it out of view or at lifetime end (engine
+  has no node pool; documented in code/AGENTS).
+- A1/A3-A8: AI helper method names are the JS camelCase names (on `C*Node`
+  wrappers/data records where AS cannot put fields on sprites); Wreck00
+  `pathOffset()` uses tracked `mElapsed`/`mTime`, `countLocks()` filters
+  `WRECK00_SHIP_ID`, lock checks nest as in JS, `mShakeRun` uses the JS array
+  literal; MiniBoss00 random-point fallback / `Math.sign(0)` mine drop and
+  MiniBoss01 alive-helper notes match JS; Pest00/Pest01 helpers and swarm
+  start order match JS (`memberDied` only clears a destroyed node slot);
+  Boss00 `Boss00_PrepareDie` looks up `boss00_beam` at die time and the
+  `AI_Boss00_GrowBeam`/`RetractBeam` inlined `stepBeam` step is documented
+  because AS rejects passing a `CEasing` value by `&inout` (and `&out`
+  requires an unavailable opAssign). Zero-frame-time guards and `pow` for
+  `Math.exp` are documented at their sites. `AI_Enemy_Head` is a plain head
+  callback class over global `gAIData`; `initAIData`/`clearAIData` keep JS
+  names and the building arrays track JS per-sprite building fields.
+- A9/A10: `game_defs.as` keeps the JS constant names/values plus the used
+  port constants (`EGE_RESTART`, `HEALTH_HELP`, `MINI_BOSS_RAM_COOLDOWN`);
+  local runstate constants stay in `runstate.as` and `TOUCH_*` remain out of
+  scope (OQ2). `.ai` XML files remain byte-identical. Strategy XML
+  differences (removed `ai="true"`, `forceUpdate="true"` on explode,
+  `filePath` controls), loader group/order naming (`-reload-` vs
+  `-reloadrun-`), and AI load timing at run init remain documented
+  engine/wiring items for Phase 7 unless verified safe later.
 
 ### Phase 6 — Menu, settings, key binding scripts and wiring parity
 **Scope:** Findings M1-M5, plus menu data wiring changes required by them and

@@ -6,8 +6,12 @@
 
 //
 //  DESC: Animate the player ship's fire tail, looping at 24 fps while
-//        the tail sprite is visible (the JavaScript script's pause flag).
+//        the tail is visible.
 //  PARAM: CSprite &sprite - the fire tail sprite
+//  NOTE: PORT: JS stores a `pause` flag initialized true in recycle and
+//        toggled by run state together with the sprite's visibility. The
+//        engine has no script instance fields here, so visibility is the
+//        equivalent state and gates the animation directly.
 //
 void PlayerShip_FireTailAnim( CSprite &sprite )
 {
@@ -96,25 +100,12 @@ void PlayerShip_ShootLazer( CSprite &sprite, float shipVelocity )
         else
         {
             // Done: no more collision, and the node goes
+            // PORT: JS recycles the shot node; the engine destroys it.
             sprite.setCollisionEnable( false );
             playerStrategy.destroy( sprite.getNode() );
             break;
         }
     }
-}
-
-//
-//  DESC: The player ship was hit: show an explosion where the projectile hit
-//  PARAM: CSprite &sprite - the ship sprite
-//         CSprite &projectileSprite - what hit it
-//
-void PlayerShip_Hit( CSprite &sprite, CSprite &projectileSprite )
-{
-    CStrategy @playerStrategy = StrategyMgr.getStrategy( "_player_ship_" );
-
-    CNode @explodeNode = playerStrategy.create( "explode" );
-    if( explodeNode !is null )
-        explodeNode.getSprite().prepare( "explode", projectileSprite, sprite );
 }
 
 //
@@ -155,4 +146,18 @@ void PlayerShip_Die( CSprite &sprite )
 
         Suspend();
     }
+}
+
+//
+//  DESC: The player ship was hit: show an explosion where the projectile hit
+//  PARAM: CSprite &sprite - the ship sprite
+//         CSprite &projectileSprite - what hit it
+//
+void PlayerShip_Hit( CSprite &sprite, CSprite &projectileSprite )
+{
+    CStrategy @playerStrategy = StrategyMgr.getStrategy( "_player_ship_" );
+
+    CNode @explodeNode = playerStrategy.create( "explode" );
+    if( explodeNode !is null )
+        explodeNode.getSprite().prepare( "explode", projectileSprite, sprite );
 }

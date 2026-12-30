@@ -599,6 +599,8 @@ class AI_Boss00_GrowBeam
 
         if( mState == EAIS_ACTIVE )
         {
+            // PORT: JS's stepBeam() helper cannot take a CEasing value-type
+            // reference in AS; inline its execute + scale step here.
             mBeamEasing.execute();
 
             if( mNode.data.beamSprite !is null )
@@ -760,6 +762,8 @@ class AI_Boss00_RetractBeam
 
         if( mState == EAIS_ACTIVE )
         {
+            // PORT: JS's stepBeam() helper cannot take a CEasing value-type
+            // reference in AS; inline its execute + scale step here.
             mBeamEasing.execute();
 
             if( mNode.data.beamSprite !is null )

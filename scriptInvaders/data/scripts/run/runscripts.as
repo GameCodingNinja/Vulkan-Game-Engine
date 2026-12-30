@@ -1,8 +1,8 @@
 
 //
 //  FILE:  runscripts.as
-//  DESC:  Level sprite scripts: the explosion animation and the
-//         placeholder enemy until the real enemies are ported
+//  DESC:  Level sprite scripts: the animation timer, explosions, and
+//         falling buildings
 //
 
 //
@@ -12,27 +12,38 @@
 //
 class PlayAnim
 {
-    CSprite @mSprite;
-    int mFrameCount = 0;
-    float mTime = 0;
-    float mFps = 0;
-    int mCounter = 0;
-    bool mLoop = false;
+    CSprite @sprite = null;
+    int frameCount = 0;
+    float time = 0;
+    float fps = 0;
+    int counter = 0;
+    bool loop = false;
+
+    //
+    //  DESC: Construct the timer, optionally for a sprite (JS constructor)
+    //
+    PlayAnim( CSprite @inSprite = null )
+    {
+        if( inSprite !is null )
+            @sprite = inSprite;
+    }
 
     //
     //  DESC: Start the animation on a sprite
-    //  PARAM: float fps - frames per second
-    //         bool loop - start over at the end
-    //         CSprite @sprite - the animated sprite
+    //  PARAM: float inFps - frames per second
+    //         bool inLoop - start over at the end (default false)
+    //         CSprite @inSprite - the animated sprite (null keeps the old one)
     //
-    void init( float fps, bool loop, CSprite @sprite )
+    void init( float inFps, bool inLoop = false, CSprite @inSprite = null )
     {
-        @mSprite = sprite;
-        mFrameCount = int(sprite.getFrameCount());
-        mFps = fps;
-        mTime = 1000.0 / fps;
-        mLoop = loop;
-        mCounter = 0;
+        if( inSprite !is null )
+            @sprite = inSprite;
+
+        frameCount = int(sprite.getFrameCount());
+        fps = inFps;
+        time = 1000.0 / fps;
+        loop = inLoop;
+        counter = 0;
     }
 
     //
@@ -41,24 +52,24 @@ class PlayAnim
     //
     bool execute()
     {
-        if( mCounter >= mFrameCount )
+        if( counter >= frameCount )
             return true;
 
-        mTime -= HighResTimer.getElapsedTime();
+        time -= HighResTimer.getElapsedTime();
 
-        if( mTime < 0 )
+        if( time < 0 )
         {
-            mTime = 1000.0 / mFps;
-            mCounter++;
+            time = 1000.0 / fps;
+            counter++;
 
-            if( mCounter < mFrameCount )
+            if( counter < frameCount )
             {
-                mSprite.setFrame( uint(mCounter) );
+                sprite.setFrame( uint(counter) );
             }
-            else if( mLoop )
+            else if( loop )
             {
-                mCounter = 0;
-                mSprite.setFrame( 0 );
+                counter = 0;
+                sprite.setFrame( 0 );
             }
             else
                 return true;
@@ -170,10 +181,16 @@ void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shi
     CStrategy @ownerStrategy = StrategyMgr.getStrategy(
         (shipId == NGameDefs::PLAYER_SHIP_ID) ? "_player_ship_" : "_enemy_" );
 
+    // PORT: forceUpdate runs this setup immediately, as the JavaScript
+    // constructor/recycle does; the first animation step runs on the
+    // explosion's next update.
+    Suspend();
+
     while( true )
     {
-        // Look the ship up each frame so a freed ship can't leave a stale
-        // handle; it stays at its last position if it's gone
+        // PORT: JS keeps the ship sprite reference; the engine looks the ship
+        // node up each frame by unique id so a freed ship can't leave a stale
+        // handle. It stays at its last position if it's gone.
         CSprite @pShip = FindActiveSpriteByUniqueId( ownerStrategy, shipUniqueId );
 
         if( pShip !is null )
@@ -185,6 +202,7 @@ void Explode_animation( CSprite &sprite, CSprite &projectileSprite, CSprite &shi
         Suspend();
     }
 
+    // PORT: JS recycles the node into the strategy pool; the engine destroys it.
     ownerStrategy.destroy( sprite.getNode() );
 }
 

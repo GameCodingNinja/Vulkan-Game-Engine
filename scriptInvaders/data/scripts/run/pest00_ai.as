@@ -149,7 +149,7 @@ class CPest00Node
     //
     void faceAngle( float angle, float turnRate )
     {
-        float turn = NormalizeAngle( angle - data.heading );
+        float turn = normalizeAngle( angle - data.heading );
         const float maxTurn = turnRate * HighResTimer.getElapsedTime();
 
         if( turn > maxTurn )
@@ -157,7 +157,7 @@ class CPest00Node
         else if( turn < -maxTurn )
             turn = -maxTurn;
 
-        data.heading = NormalizeAngle( data.heading + turn );
+        data.heading = normalizeAngle( data.heading + turn );
     }
 
     //
@@ -535,7 +535,7 @@ class AI_Pest00_Roam
         {
             // Flying a loop
             const float turn = DegPerSecToRadPerMs( NGameDefs::PEST00_LOOP_TURN_RATE ) * HighResTimer.getElapsedTime();
-            mNode.data.heading = NormalizeAngle( mNode.data.heading + (mLoopDir * turn) );
+            mNode.data.heading = normalizeAngle( mNode.data.heading + (mLoopDir * turn) );
             mLoopLeft -= turn;
             mNode.approachSpeed( NGameDefs::PEST00_ROAM_SPEED, NGameDefs::PEST00_ROAM_ACCEL );
         }
@@ -769,7 +769,7 @@ class AI_Pest00_Flee
         mSwoopAngle = (mSwoopUp ? 1 : -1) * randomInt( int(NGameDefs::PEST00_SWOOP_ANGLE_MIN), int(NGameDefs::PEST00_SWOOP_ANGLE_MAX) ) * MATH_DEG_TO_RAD;
 
         if( RandomArbitrary( 0, 1 ) < NGameDefs::PEST00_SWOOP_LONG_CHANCE )
-        mSwoopTime = randomInt( int(NGameDefs::PEST00_SWOOP_LONG_MIN), int(NGameDefs::PEST00_SWOOP_LONG_MAX) );
+            mSwoopTime = randomInt( int(NGameDefs::PEST00_SWOOP_LONG_MIN), int(NGameDefs::PEST00_SWOOP_LONG_MAX) );
         else
             mSwoopTime = randomInt( int(NGameDefs::PEST00_SWOOP_SHORT_MIN), int(NGameDefs::PEST00_SWOOP_SHORT_MAX) );
     }

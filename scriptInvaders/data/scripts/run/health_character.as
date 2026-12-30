@@ -88,7 +88,11 @@ void HealthCharacter_Animation( CSprite &sprite )
 //        prepared by the collision callback, as the JavaScript constructor
 //        does; its execute recycles only this character and its help marker
 //  PARAM: CSprite &sprite - the health character
-//         CSprite &projectileSprite - the player shot (unused)
+//         CSprite &projectileSprite - the player shot (unused; the prepare
+//         call supplies both arguments like the JS constructor)
+//  NOTE: The JS constructor/recycle runs at prepareScript time; because AS
+//        prepare queues this coroutine, collisionCallBack() performs that
+//        prepare-time part (explosion, hidden shot, target release).
 //
 void HealthCharacter_Hit( CSprite &sprite, CSprite &projectileSprite )
 {
@@ -196,6 +200,8 @@ bool IsBuildingFree( CNode @building )
 //  DESC: Spawn the health character on a random free building, if there
 //        is one. Called synchronously from the run state's spawn timer.
 //  RET: bool - true when the health character and its help marker spawned
+//  NOTE: PORT: JS RunState.handleEnemySpawn() creates and positions these;
+//        this lives in (run) because the enemy strategy and health data do.
 //
 bool Run_TrySpawnHealthCharacter()
 {

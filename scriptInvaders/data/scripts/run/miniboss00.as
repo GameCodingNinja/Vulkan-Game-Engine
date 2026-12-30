@@ -104,8 +104,9 @@ CPoint randomPointOnShip( CSprite &sprite )
     float pick = RandomArbitrary( 0, totalArea );
     uint pickedPoly = 0;
     uint pickedJ = 1;
+    bool found = false;
 
-    for( uint i = 0; i < polygonCount; ++i )
+    for( uint i = 0; (i < polygonCount) && !found; ++i )
     {
         const uint pointCount = sprite.getCollisionPolygonPointCount( i );
         for( uint j = 1; j + 1 < pointCount; ++j )
@@ -115,12 +116,17 @@ CPoint randomPointOnShip( CSprite &sprite )
             {
                 pickedPoly = i;
                 pickedJ = j;
+                found = true;
                 break;
             }
         }
+    }
 
-        if( pick <= 0 )
-            break;
+    // Fall back to the last polygon like JS if rounding didn't pick one
+    if( !found && (polygonCount > 0) )
+    {
+        pickedPoly = polygonCount - 1;
+        pickedJ = sprite.getCollisionPolygonPointCount( pickedPoly ) - 2;
     }
 
     const CPoint p0 = sprite.getCollisionPolygonPoint( pickedPoly, 0 );
@@ -235,7 +241,8 @@ void MiniBoss00Mine_Drop( CSprite &sprite, CSprite &bossSprite, float velocityX,
     float velX = velocityX;
     float velY = NGameDefs::MINI_BOSS_00_MINE_DRAG * (targetY - bossSprite.getPos().y);
 
-    sprite.setPos( bossSprite.getPos().x - (((velocityX < 0) ? -1 : 1) * NGameDefs::MINI_BOSS_00_MINE_DROP_OFFSET),
+    const int dropSign = (velocityX < 0) ? -1 : ((velocityX > 0) ? 1 : 0);
+    sprite.setPos( bossSprite.getPos().x - (dropSign * NGameDefs::MINI_BOSS_00_MINE_DROP_OFFSET),
         bossSprite.getPos().y );
 
     // Tumbles with its leading end tipping down, in radians/sec
@@ -256,7 +263,8 @@ void MiniBoss00Mine_Drop( CSprite &sprite, CSprite &bossSprite, float velocityX,
         {
             const float dt = HighResTimer.getElapsedTime() / 1000;
 
-            // e^(-drag * dt), the air drag over this frame (the math add-on has no exp())
+            // PORT: JS uses Math.exp(-drag * dt); the math add-on has no
+            // exp(), so compute e^x with pow
             const float drag = pow( 2.718281828, -NGameDefs::MINI_BOSS_00_MINE_DRAG * dt );
 
             // Air drag slows it, gravity pulls it down (with the drag it sinks slowly)

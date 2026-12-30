@@ -1,10 +1,10 @@
 Full parity audit summary: scriptInvaders/data/scripts vs
 javajcript-webgl-game-engine/invaders/source
 
-Status: Audit complete. All open questions OQ1-OQ8 are resolved. Phases 1-3
-and the approved dead-code cleanup are committed. Phase 4 (collision,
-death/spawn timing, health/building state, random helpers) is implemented in
-the working tree and awaiting Howard's review/commit (no commits made).
+Status: Audit complete. All open questions OQ1-OQ8 are resolved. Phases 1-4
+and the approved dead-code cleanup are committed. Phase 5 (sprite/AI script
+structure and remaining behavior parity) is implemented in the working tree
+and awaiting Howard's review/commit (no commits made).
 
 The AngelScript port is already close in many gameplay areas:
 - runstate update order, boost/shield, camera brake, boss screen lock,
@@ -168,6 +168,15 @@ Phase 5 - Sprite/AI script structure and remaining behavior parity
 - Tests: build; smoke; full enemy-by-enemy playthrough (AI paths/hits/deaths/
   scores/sounds); explosion follow & health hit; fire tail 24 fps; utility
   fade/menu animations; name grep against JS.
+- Implemented notes: PlayAnim fields/defaults match JS; fade utilities are
+  JS-step coroutines that set final values without an extra suspend;
+  Explode_animation forceUpdate setup is followed by Suspend and JS follow
+  math; EnemyShip collision stops when a hit disables the sprite; shot hits
+  hide until out-of-view/lifetime destroy (no node pool); AI helper names/
+  order/state records match JS except documented engine adaptations
+  (Boss00 stepBeam inlined because CEasing can't pass by reference; pow for
+  exp); AI_Enemy_Head is a plain head callback over gAIData; strategy XML/
+  loader wiring and AI load timing notes remain for Phase 7 per A10.
 
 Phase 6 - Menu/settings/keybinding scripts, menu data, and library/gui actions
 - Scope: M1-M5, menu data wiring, OQ4 library/gui work; keep port-added

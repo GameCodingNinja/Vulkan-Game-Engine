@@ -149,11 +149,17 @@ class AI_Wreck00_Group : IAIGroup
         {
             for( uint i = 0; i < gAIData.enemyStrategy.getActiveCount(); ++i )
             {
-                CSprite @sprite = gAIData.enemyStrategy.getActiveNode( i ).getSprite();
-                CWreck00Data @data = (sprite !is null) ? WreckData( sprite ) : null;
+                CNode @node = gAIData.enemyStrategy.getActiveNode( i );
+                CSprite @sprite = node.getSprite();
 
-                if( (data !is null) && (data.targetBuilding !is null) && sprite.isCollisionEnabled() )
-                    count++;
+                if( (node.getId() == NGameDefs::WRECK00_SHIP_ID) && (sprite !is null) &&
+                    sprite.isCollisionEnabled() )
+                {
+                    CWreck00Data @data = WreckData( sprite );
+
+                    if( (data !is null) && (data.targetBuilding !is null) )
+                        count++;
+                }
             }
         }
 
@@ -359,6 +365,7 @@ class AI_Wreck00_Roam
 
         const float deltaX = targetX - sprite.getPos().x;
         mTime = abs(deltaX) / (NGameDefs::pixel_per_sec_100 * (speedMin + (RandomArbitrary( 0, 1 ) * (speedMax - speedMin))));
+        mElapsed = 0;
 
         mSettleDX = 0;
         if( (abs(deltaX) > NGameDefs::WRECK00_OVERSHOOT_MIN_LEG) && (RandomArbitrary( 0, 1 ) < NGameDefs::WRECK00_OVERSHOOT_CHANCE) )
@@ -404,11 +411,14 @@ class AI_Wreck00_Roam
     //
     //  DESC: Y offset of the leg's path shape, 0 at both ends of the leg
     //
-    float pathOffset( float t )
+    float pathOffset()
     {
         if( (mPathShape == WRECK00_PATH_STRAIGHT) || (mTime <= 0) )
             return 0;
 
+        // PORT: JS reads easingX.time / easingX.totalTime; CEasing doesn't
+        // bind those, so track the leg's elapsed time and total time here
+        float t = mElapsed / (mTime * 1000);
         if( t > 1 )
             t = 1;
 
@@ -444,13 +454,13 @@ class AI_Wreck00_Roam
 
         if( (mState == EAIS_ACTIVE) && (gAIData.buildings.length() > 0) )
         {
-            mElapsed += HighResTimer.getElapsedTime();
             mEasingY.execute();
             mEasingX.execute();
+            mElapsed += HighResTimer.getElapsedTime();
 
             if( mEasingY.isInitialized() )
             {
-                sprite.setPos( mEasingX.getValue(), mEasingY.getValue() + hover() + pathOffset( getLegT() ) );
+                sprite.setPos( mEasingX.getValue(), mEasingY.getValue() + hover() + pathOffset() );
 
                 if( sprite.getPos().x < -NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST )
                     sprite.incPos( NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
@@ -476,19 +486,27 @@ class AI_Wreck00_Roam
                     const int index = randomInt( 0, int(gAIData.buildings.length()) - 1 );
                     CNode @targetBuilding = gAIData.buildings[index];
 
-                    // Free unless it's destroyed or another enemy targets it
+                    // Find a building that's not destroyed or already targeted
                     const bool freeBuildingFound = !IsBuildingTargeted( targetBuilding );
 
-                    if( !IsBuildingDestroyed( targetBuilding ) && freeBuildingFound &&
-                        (mNode.group !is null) && mNode.group.canLock() && (RandomArbitrary( 0, 1 ) < NGameDefs::WRECK00_LOCK_CHANCE) )
+                    if( !IsBuildingDestroyed( targetBuilding ) && freeBuildingFound )
                     {
-                        @data.targetBuilding = targetBuilding;
+                        // Should we target lock on a building? Capped, so a crowd of wreck00 doesn't attack the
+                        // buildings all at once
+                        if( (mNode.group !is null) && mNode.group.canLock() &&
+                            (RandomArbitrary( 0, 1 ) < NGameDefs::WRECK00_LOCK_CHANCE) )
+                        {
+                            // Set the target building
+                            @data.targetBuilding = targetBuilding;
 
-                        if( mNode.group.countLocks() >= NGameDefs::WRECK00_MAX_LOCKS )
-                            mNode.group.capReached = true;
+                            // Reached the cap: no more locks until they've all cleared, then the cooldown
+                            if( mNode.group.countLocks() >= NGameDefs::WRECK00_MAX_LOCKS )
+                                mNode.group.capReached = true;
 
-                        const float deltaX = WrapDelta( targetBuilding.getObject().getPos().x - sprite.getPos().x, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
-                        startLeg( sprite.getPos().x + deltaX, NGameDefs::WRECK00_LOCK_SPEED_MIN, NGameDefs::WRECK00_LOCK_SPEED_MAX );
+                            // Use shortest path considering map wrapping
+                            const float deltaX = WrapDelta( targetBuilding.getObject().getPos().x - sprite.getPos().x, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+                            startLeg( sprite.getPos().x + deltaX, NGameDefs::WRECK00_LOCK_SPEED_MIN, NGameDefs::WRECK00_LOCK_SPEED_MAX );
+                        }
                     }
 
                     if( data.targetBuilding is null )
@@ -517,16 +535,6 @@ class AI_Wreck00_Roam
 
         return mState;
     }
-
-    //
-    //  DESC: How far along the current leg is, 0 to 1. The easing's elapsed
-    //        time over its total.
-    //
-    float getLegT()
-    {
-        // PORT: JS reads this inline from easingX.time / easingX.totalTime
-        return mEasingX.isFinished() ? 1 : ((mTime > 0) ? (mElapsed / (mTime * 1000)) : 0);
-    }
 }
 
 //
@@ -553,14 +561,16 @@ class AI_Wreck00_DescendToBuilding
     {
         CSprite @sprite = mNode.sprite;
         CWreck00Data @data = mNode.data;
-        CNode @building = data.targetBuilding;
 
-        // Shot down: the die script let go of the building
-        if( !sprite.isCollisionEnabled() || building is null )
+        // Shot down: the die script let go of the building, and this AI is
+        // removed at the end of the update
+        if( !sprite.isCollisionEnabled() )
             return mState;
 
         if( mState == EAIS_ACTIVE )
         {
+            CNode @building = data.targetBuilding;
+
             if( !mEasingY.isInitialized() )
             {
                 const float offsetY = building.getObject().getPos().y + (building.getSprite().getSize().h / 2) +
@@ -597,24 +607,18 @@ class AI_Wreck00_DestroyBuilding
     int mShakeTimeout = 40;
     int mIndexX = 0;
     int mIndexY = 2;
-    array<array<int>> mShakeLevel;
+    array<array<int>> mShakeRun = {
+        { -1, 1, 0, 1, -1 },
+        { -2, 2, 0, 2, -2 },
+        { -3, 3, 0, 3, -3 },
+        { -4, 4, 0, 4, -4 },
+        { -5, 5, 0, 5, -5 }
+    };
     array<int> @mOffset;
 
     AI_Wreck00_DestroyBuilding( AINodeData @nodeData, AIHead @head, CSprite @sprite )
     {
         mNode.setup( nodeData, head, sprite );
-
-        mShakeLevel.insertLast( createShakeLevel( 1 ) );
-        mShakeLevel.insertLast( createShakeLevel( 2 ) );
-        mShakeLevel.insertLast( createShakeLevel( 3 ) );
-        mShakeLevel.insertLast( createShakeLevel( 4 ) );
-        mShakeLevel.insertLast( createShakeLevel( 5 ) );
-    }
-
-    array<int> createShakeLevel( int amp )
-    {
-        array<int> level = { -amp, amp, 0, amp, -amp };
-        return level;
     }
 
     void reset()
@@ -624,21 +628,23 @@ class AI_Wreck00_DestroyBuilding
         mShakeTimeout = 40;
         mIndexX = 0;
         mIndexY = 2;
-        @mOffset = mShakeLevel[0];
+        @mOffset = mShakeRun[0];
     }
 
     int evaluate()
     {
         CSprite @sprite = mNode.sprite;
         CWreck00Data @data = mNode.data;
-        CNode @building = data.targetBuilding;
 
-        // Shot down: the die script let go of the building
-        if( !sprite.isCollisionEnabled() || building is null )
+        // Shot down: the die script let go of the building, and this AI is
+        // removed at the end of the update
+        if( !sprite.isCollisionEnabled() )
             return mState;
 
         if( mState == EAIS_ACTIVE )
         {
+            CNode @building = data.targetBuilding;
+
             mShakeTime -= HighResTimer.getElapsedTime();
 
             // Cache the building's resting position before shaking it
@@ -669,13 +675,13 @@ class AI_Wreck00_DestroyBuilding
                     mShakeTimeout--;
 
                     if( mShakeTimeout == 30 )
-                        @mOffset = mShakeLevel[1];
+                        @mOffset = mShakeRun[1];
                     else if( mShakeTimeout == 20 )
-                        @mOffset = mShakeLevel[2];
+                        @mOffset = mShakeRun[2];
                     else if( mShakeTimeout == 10 )
-                        @mOffset = mShakeLevel[3];
+                        @mOffset = mShakeRun[3];
                     else if( mShakeTimeout == 0 )
-                        @mOffset = mShakeLevel[4];
+                        @mOffset = mShakeRun[4];
                     else if( mShakeTimeout == -10 )
                     {
                         building.getObject().setPos( data.buildingBaseX, data.buildingBaseY );

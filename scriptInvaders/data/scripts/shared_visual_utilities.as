@@ -9,29 +9,27 @@
 namespace NVisualUtils
 {
     //
-    //  DESC: Color to the final color in time
+    //  DESC: Color to the final color in time (coroutine form of the
+    //        JavaScript ColorTo/FadeTo script object)
     //
     shared void ColorTo( float time, CColor &in final, CVisual &in visual )
     {
         CColor current = visual.getAdditiveColor();
         CColor inc = (final - current) / time;
 
-        do
+        while( true )
         {
             time -= HighResTimer.getElapsedTime();
 
             if( time < 0 )
             {
                 visual.setAdditiveColor( final );
-            }
-            else
-            {
-                current += inc * HighResTimer.getElapsedTime();
-                visual.setAdditiveColor( current );
+                break;
             }
 
+            current += inc * HighResTimer.getElapsedTime();
+            visual.setAdditiveColor( current );
             Suspend();
         }
-        while( time > 0 );
     }
 }

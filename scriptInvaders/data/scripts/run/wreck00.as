@@ -42,9 +42,9 @@ void Wreck00Ship_Shoot( CSprite &sprite, CSprite &enemySprite )
     const float moveY = deltaY / length;
     const float rotSpeed = (moveX < 0) ? WRECK00_SHOT_ROT_SPEED : -WRECK00_SHOT_ROT_SPEED;
 
-    sprite.transform();
-
     float distTraveled = 0;
+
+    sprite.transform();
 
     while( true )
     {
@@ -83,6 +83,9 @@ void Wreck00Ship_Shoot( CSprite &sprite, CSprite &enemySprite )
 //        free it when it leaves the view: the hit's explosion (and the
 //        ship's hit script) still read it this frame, and the JavaScript
 //        engine's recycled sprites stay valid for them.
+//  NOTE: PORT: JS's hit recycle removes the shot node at once; the engine
+//        has no node pool, so the shot stays hidden until its shoot script
+//        destroys it out of view or at its lifetime end.
 //
 void Wreck00Shot_Hit( CSprite &sprite )
 {
@@ -98,9 +101,10 @@ void Wreck00Shot_Hit( CSprite &sprite )
 //
 void Wreck00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
 {
+    CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
+
     if( projectileSprite.getNode().getId() != NGameDefs::PLAYER_SHIP_ID )
     {
-        CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
         CNode @explodeNode = enemyStrategy.create( "explode" );
         if( explodeNode !is null )
             explodeNode.getSprite().prepare( "explode", projectileSprite, sprite );
@@ -202,7 +206,9 @@ bool Wreck00_PrepareDie( int nodeId )
 }
 
 //
-//  DESC: The wreck00 was shot down: fall off screen, then free its node
+//  DESC: The wreck00 was shot down: fall off screen, then free its node.
+//        Its AI removal, building restore, and lock release run in
+//        Wreck00_PrepareDie() when the die script is prepared.
 //  PARAM: CSprite &sprite - the wreck00
 //         CSprite &projectileSprite - what killed it
 //

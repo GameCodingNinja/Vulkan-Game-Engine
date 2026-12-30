@@ -8,7 +8,15 @@
 //
 //  DESC: The game objects the AI scripts use, filled the first time an AI
 //        head runs. Only references go here: state that changes lives in
-//        CWreck00Data (per enemy) or in the group (per enemy type).
+//        per-enemy data (the JavaScript game puts it on the sprite) or in
+//        the group (per enemy type).
+//  NOTE: PORT: JS gAIData also has `enemy` (the strategy's active node list)
+//        and `groupPlayer` (the run sound group). The engine exposes active
+//        nodes through enemyStrategy and plays sounds through SoundMgr, so
+//        those references aren't stored. buildingsStrategy is the
+//        `_buildings_` reference (gAIData.buildings holds its nodes); the
+//        parallel arrays below track the engine-side state JS keeps on each
+//        building sprite.
 //
 class CAIData
 {
@@ -24,8 +32,6 @@ class CAIData
 }
 
 CAIData gAIData;
-
-bool gAIHeadFilled = false;
 
 // The health character's Y offset on each building type (building01 to
 // building08), from the JavaScript game's level state
@@ -106,8 +112,6 @@ void initAIData()
         gAIData.minX = gAIData.buildings[0].getObject().getPos().x;
         gAIData.maxX = gAIData.buildings[gAIData.buildings.length() - 1].getObject().getPos().x;
     }
-
-    gAIHeadFilled = true;
 }
 
 //
@@ -129,8 +133,6 @@ void clearAIData()
     @gAIData.enemyStrategy = null;
     @gAIData.enemyShotStrategy = null;
     @gAIData.buildingsStrategy = null;
-
-    gAIHeadFilled = false;
 }
 
 //
@@ -371,6 +373,9 @@ void RunAIScript( CSprite &sprite, const string &in treeName )
 //
 //  DESC: The head (root) node of every enemy AI tree: fills the shared
 //        AI data the first time it runs
+//  NOTE: PORT: JS's AI_Enemy_Head extends AIHead and passes gAIData to it.
+//        Script AI heads here share the gAIData global, so the class just
+//        supplies the engine head init() callback.
 //
 class AI_Enemy_Head
 {

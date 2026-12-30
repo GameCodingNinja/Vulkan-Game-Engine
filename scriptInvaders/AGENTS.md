@@ -181,11 +181,39 @@ same repository. Data and script groups for the level are named `(run)`.
     checks thresholds in JS order (mini-boss, pest, health, wreck).
     `init()` and restart keep the JS constructor/callback order where the
     engine allows, and document the engine camera reset and strategy
-    activation adaptations. The player's
-    fire tail runs its `PlayerShip_FireTailAnim` script on the
-    `player_fire_tail` sprite, prepared in `initPlayerShip()`; it loops at
-    24 fps with `PlayAnim` while the tail sprite is visible, matching the
-    JS script's pause flag (the state toggles visibility and pause together).
+    activation adaptations. `PlayAnim` keeps the JS fields (`sprite`,
+    `frameCount`, `time`, `fps`, `counter`, `loop`), constructor, and
+    `init(fps, loop = false, sprite = null)` defaults (null `sprite` keeps
+    the old one); the player fire tail runs `PlayerShip_FireTailAnim` on
+    `player_fire_tail`, prepared in `initPlayerShip()`, looping at 24 fps
+    while the tail sprite is visible. Visibility is the AS analog of JS's
+    `pause` flag; runstate toggles visibility where JS toggles visibility
+    and pause together. `Explode_animation` runs its JS constructor/recycle
+    setup immediately under `forceUpdate` and `Suspend()`s before the
+    follow/animation loop so the first animation step waits for the next
+    update. It keeps the JS position/offset/follow math, looks the hit ship
+    up by unique id each frame (holding its last position if freed), treats
+    the health character as an ordinary enemy, and destroys the node instead
+    of recycling it. `EnemyShip_CheckForCollideWithPlayer` caches the player
+    strategy/camera/shield at its start, checks the camera first, calls
+    collision every frame (the engine returns null while disabled), and ends
+    the coroutine when a hit disables the sprite, matching JS's `return
+    true`; shield child visibility is the `shieldOn` equivalent. One-shot hit
+    scripts (`Wreck00Shot_Hit`, `Boss00Shot_Hit`) hide their shot and let its
+    flight script destroy it out of view or at lifetime end because the
+    engine has no node pool (JS recycles the hit shot at once); the health
+    shot and explosion prepare side effects still run synchronously in
+    `collisionCallBack()`. The AI scripts use JS camelCase helper names on
+    `C*Node` wrappers and per-enemy data records; `CBoss00Node.stepBeam` is
+    inlined in Grow/Retract because AS rejects `&inout` for a non-handle
+    value type such as `CEasing` (and `&out` needs an unavailable opAssign),
+    and `MiniBoss00Mine_Drop` uses `pow` for JS `Math.exp` because the math
+    addon lacks `exp`; zero-frame-time guards are documented at their sites.
+    The fade utilities (`NSpriteUtils::ColorTo`/`AlphaTo`,
+    `NVisualUtils::ColorTo`, and `ScreenFade`) are coroutine forms of the JS
+    script objects that step/order values like JS and set the final value
+    before returning without an extra suspend; `Hold` remains for menu and
+    startup delays.
     It transforms menus, then cameras, then strategies,
     and draws the world,
     the wrap-around pass (`_buildings_`, `_forground_`, and the active

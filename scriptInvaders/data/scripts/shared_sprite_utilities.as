@@ -10,35 +10,34 @@
 namespace NSpriteUtils
 {
     /************************************************************************
-    *    DESC:  Color to the final color in time
+    *    DESC:  Color to the final color in time (coroutine form of the
+    *           JavaScript ColorTo/FadeTo script object)
     ************************************************************************/
     shared void ColorTo( float time, CColor &in final, CSprite & sprite )
     {
         CColor current = sprite.getColor();
         CColor inc = (final - current) / time;
 
-        do
+        while( true )
         {
             time -= HighResTimer.getElapsedTime();
 
             if( time < 0 )
             {
                 sprite.setColor( final );
-            }
-            else
-            {
-                current += inc * HighResTimer.getElapsedTime();
-                sprite.setColor( current );
+                break;
             }
 
+            current += inc * HighResTimer.getElapsedTime();
+            sprite.setColor( current );
             Suspend();
         }
-        while( time > 0 );
     }
 
 
     /************************************************************************
-    *    DESC:  Alpha to the final alpha
+    *    DESC:  Alpha to the final alpha (coroutine form of the JavaScript
+    *           fade timer)
     ************************************************************************/
     shared void AlphaTo( float time, float final, CSprite & sprite )
     {
@@ -49,22 +48,19 @@ namespace NSpriteUtils
         float current = sprite.getAlpha();
         float inc = (final - current) / time;
 
-        do
+        while( true )
         {
             time -= HighResTimer.getElapsedTime();
 
             if( time < 0 )
             {
                 sprite.setAlpha( final );
-            }
-            else
-            {
-                current += inc * HighResTimer.getElapsedTime();
-                sprite.setAlpha( current );
+                break;
             }
 
+            current += inc * HighResTimer.getElapsedTime();
+            sprite.setAlpha( current );
             Suspend();
         }
-        while( time > 0 );
     }
 }

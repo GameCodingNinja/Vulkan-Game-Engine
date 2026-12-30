@@ -188,7 +188,9 @@ class AI_MiniBoss00_DropMines
         CSprite @playerShipSprite = gAIData.playerShipSprite;
         const float elapsed = HighResTimer.getElapsedTime();
 
-        // Track the player ship's vertical speed (px/s, smoothed)
+        // Track the player ship's vertical speed (px/s, smoothed).
+        // PORT: the elapsed > 0 guard avoids dividing by a zero frame time
+        // (JS divides directly).
         if( mHasLastY && (elapsed > 0) )
             mPlayerVelY = (mPlayerVelY * 0.8) + (0.2 * (playerShipSprite.getPos().y - mPlayerLastY) * 1000 / elapsed);
 

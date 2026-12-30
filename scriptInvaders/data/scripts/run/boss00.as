@@ -84,12 +84,23 @@ bool Boss00_PrepareDie( int nodeId )
     DispatchEvent( NGameDefs::EGE_BOSS_DEFEATED );
 
     CBossData @data = BossDataById( id );
+    CSprite @beamSprite = (data !is null) ? data.beamSprite : null;
+
+    // JS looks the beam child up at die time, so do the same when the boss
+    // node is available
+    if( sprite !is null )
+    {
+        CNode @beamNode = sprite.getNode().findChild( "boss00_beam" );
+        if( beamNode !is null )
+            @beamSprite = beamNode.getSprite();
+    }
+
+    // Hide the beam and the progress bars
+    if( beamSprite !is null )
+        beamSprite.setVisible( false );
+
     if( data !is null )
     {
-        // Hide the beam and the progress bars
-        if( data.beamSprite !is null )
-            data.beamSprite.setVisible( false );
-
         if( data.healthBarCtrl !is null )
             data.healthBarCtrl.setVisible( false );
 
@@ -116,10 +127,10 @@ bool Boss00_PrepareDie( int nodeId )
 //
 void Boss00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
 {
+    CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
+
     if( projectileSprite.getNode().getId() != NGameDefs::PLAYER_SHIP_ID )
     {
-        CStrategy @enemyStrategy = StrategyMgr.getStrategy( "_enemy_" );
-
         CNode @explodeNode = enemyStrategy.create( "explode" );
         if( explodeNode !is null )
             explodeNode.getSprite().prepare( "explode", projectileSprite, sprite );
@@ -132,7 +143,9 @@ void Boss00Ship_Hit( CSprite &sprite, CSprite &projectileSprite )
 
 //
 //  DESC: The boss died: falls off the screen spinning, with staggered bursts
-//        of explosions on the way. Tells the level the battle is over.
+//        of explosions on the way. Its AI removal, defeated event, beam/bar
+//        hiding, and building restore run in Boss00_PrepareDie() when the
+//        die script is prepared.
 //  PARAM: CSprite &sprite - the boss
 //
 void Boss00Ship_Die( CSprite &sprite )
@@ -279,7 +292,7 @@ void Boss00Shot_Fire( CSprite &sprite, CSprite &bossSprite )
                     heading += turn;
                 }
 
-                heading = NormalizeAngle( heading );
+                heading = normalizeAngle( heading );
             }
 
             // Fly along the heading with the nose facing the flight direction
@@ -322,6 +335,9 @@ void Boss00Shot_Fire( CSprite &sprite, CSprite &bossSprite )
 
 //
 //  DESC: The boss missile hit the player: hide it, its flight script frees it
+//  NOTE: PORT: JS's hit recycle removes the shot node at once; the engine has
+//        no node pool, so it stays hidden until the flight script destroys it
+//        at the end of its lifetime or view.
 //
 void Boss00Shot_Hit( CSprite &sprite )
 {
