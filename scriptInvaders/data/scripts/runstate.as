@@ -149,7 +149,7 @@ final class CRunState : iGameState
     // The game over menu's picks: rewards and battle time
     // PORT: mutable developer switch (OQ6); JS uses the GOD_MODE = false
     // constant. When true, the player takes no damage and has unlimited boost.
-    bool mGodMode = true;
+    bool mGodMode = false;
     bool mUnlimitedBoost = mGodMode;
     bool mRapidFire = false;
     bool mShieldOverdrive = false;

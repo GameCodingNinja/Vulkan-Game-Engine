@@ -193,6 +193,9 @@ private:
         // Changes each time the channel is allocated; not cleared by reset()
         uint16_t generation  = 0;
 
+        // Allocation serial: older active channels are replaced first
+        uint64_t startOrder  = 0;
+
         void reset()
         {
             // Hand a stream back to the stream thread, which frees its decoder
@@ -218,8 +221,10 @@ private:
     // Get the start index and channel count for a bus pool
     void getBusPool( NDefs::EMixBus bus, uint16_t & start, uint16_t & count ) const;
 
-    // Allocate the next channel on a bus (round-robin)
-    int allocateChannel( NDefs::EMixBus bus );
+    // Acquire a channel on a bus: a free one, else replace the oldest
+    // active non-looping, unpaused channel. Loops and paused channels are
+    // kept so persistent sounds aren't stolen by one-shots.
+    int acquireChannel( NDefs::EMixBus bus );
 
     // Get the channel a handle refers to, or nullptr if the handle is stale.
     // Caller must hold m_mutex.
@@ -279,8 +284,11 @@ private:
     std::array<SBusState, NDefs::MIX_BUS_MAX> m_busState;
     float m_masterVolume;
 
-    // Round-robin counters per bus
+    // Round-robin start counters per bus for free-channel allocation
     uint16_t m_nextChannel[NDefs::MIX_BUS_MAX];
+
+    // Counts channel allocations, to order active channels
+    uint64_t m_playSerial;
 
     // One stream slot per channel (slot i belongs to channel i), and the
     // thread that decodes them

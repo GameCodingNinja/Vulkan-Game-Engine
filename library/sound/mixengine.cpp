@@ -40,6 +40,7 @@ CMixEngine::CMixEngine() :
     m_busCount{},
     m_masterVolume( 1.0f ),
     m_nextChannel{},
+    m_playSerial( 0 ),
     m_streamThreadRunning( false ),
     m_globalPaused( false )
 {
@@ -72,9 +73,11 @@ void CMixEngine::getBusPool( NDefs::EMixBus bus, uint16_t & start, uint16_t & co
 
 
 //
-//  DESC: Allocate the next channel on a bus (round-robin)
+//  DESC: Acquire a channel on a bus: a free one, else replace the oldest
+//        active non-looping, unpaused channel. Looping and paused channels
+//        are not stolen while any non-looping channel can be replaced.
 //
-int CMixEngine::allocateChannel( NDefs::EMixBus bus )
+int CMixEngine::acquireChannel( NDefs::EMixBus bus )
 {
     uint16_t start, count;
     getBusPool( bus, start, count );
@@ -82,15 +85,55 @@ int CMixEngine::allocateChannel( NDefs::EMixBus bus )
     if( count == 0 )
         return -1;
 
-    // Round-robin: pick next channel, wrapping around
+    // Prefer a free channel, scanning from the next round-robin slot
+    int channel = -1;
     const uint16_t offset = m_nextChannel[bus] % count;
-    m_nextChannel[bus] = (offset + 1) % count;
 
-    const int channel = start + offset;
+    for( uint16_t i = 0; i < count; ++i )
+    {
+        const uint16_t candidate = (offset + i) % count;
+        if( !m_channels[start + candidate].playing )
+        {
+            channel = start + candidate;
+            break;
+        }
+    }
+
+    // All channels are active: replace the oldest one-shot, never a loop
+    // or a paused sound (such as the primed player thrust loop or a paused
+    // looping sound) while one-shots remain.
+    if( channel < 0 )
+    {
+        uint64_t oldestOrder = 0;
+        bool found = false;
+
+        for( uint16_t i = 0; i < count; ++i )
+        {
+            const int candidate = start + i;
+            const SMixChannel & ch = m_channels[candidate];
+
+            if( !ch.paused && (ch.loopCount == 0) &&
+                (!found || (ch.startOrder < oldestOrder)) )
+            {
+                channel = candidate;
+                oldestOrder = ch.startOrder;
+                found = true;
+            }
+        }
+    }
+
+    // Every channel is looping or paused; leave those persistent sounds
+    // alone rather than silently cutting them off.
+    if( channel < 0 )
+        return -1;
+
+    m_nextChannel[bus] = static_cast<uint16_t>( (channel - start + 1) % count );
 
     // Stop whatever was playing on this channel and invalidate its handles
-    m_channels[channel].reset();
-    m_channels[channel].generation++;
+    SMixChannel & ch = m_channels[channel];
+    ch.reset();
+    ch.generation++;
+    ch.startOrder = ++m_playSerial;
 
     return channel;
 }
@@ -153,6 +196,7 @@ void CMixEngine::init( uint32_t sampleRate, uint16_t channels, uint16_t bufferFr
         bs = SBusState{};
     m_masterVolume = 1.0f;
     m_globalPaused = false;
+    m_playSerial = 0;
     std::memset( m_nextChannel, 0, sizeof(m_nextChannel) );
 
     // One stream slot per channel. Ring buffers are allocated the first time
@@ -225,7 +269,7 @@ SSoundHandle CMixEngine::playSound( const SWavData & wavData, NDefs::EMixBus bus
     {
         std::lock_guard<std::mutex> lock( m_mutex );
 
-        const int channel = allocateChannel( bus );
+        const int channel = acquireChannel( bus );
         if( channel >= 0 )
         {
             SMixChannel & ch = m_channels[channel];
@@ -269,7 +313,7 @@ SSoundHandle CMixEngine::playStream( std::unique_ptr<IStreamDecoder> upDecoder, 
         uint16_t generation = 0;
         {
             std::lock_guard<std::mutex> lock( m_mutex );
-            channel = allocateChannel( bus );
+            channel = acquireChannel( bus );
             if( channel >= 0 )
                 generation = m_channels[channel].generation;
         }

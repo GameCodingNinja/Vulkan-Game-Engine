@@ -1141,7 +1141,11 @@ itself belongs to the GPU; the CPU's job per draw is to stay small.
   0.0–1.0 floats in XML and in the API.
 - `CMixEngine::playSound()` returns an `SSoundHandle` (channel plus
   generation). Per-channel calls ignore a handle whose channel has since been
-  given to another sound; never control mixer channels by raw index.
+  given to another sound; never control mixer channels by raw index. Channel
+  acquisition prefers a free channel; when a bus is full it replaces the
+  oldest active non-looping, unpaused channel, so persistent loops (player
+  thrust, mini-boss loops, boss alarm) and paused sounds aren't stolen by
+  one-shots.
 - Sound XML follows the JavaScript engine's format: `<load>` with `type`
   (`music`, `ambient`, `dialog`, `effect`), `stream`, `defaultVolume`,
   `initVolume`, `playOnLoad`, `loop`, `maxVoices`, `pitchRange`, and
