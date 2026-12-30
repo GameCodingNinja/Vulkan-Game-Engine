@@ -19,18 +19,6 @@ void ConfirmBtn_execute( uiControl & control )
         actionType = "quit_game";
         conformationMsg = "Do you want to\nquit the game?";
     }
-    else if( control.getName() == "continue_btn" )
-    {
-        actionType = "game_state_change";
-        conformationMsg = "Are you sure you\nwant to continue\non to the next state?";
-        executionAction = "level_1_state";
-    }
-    else if( control.getName() == "main_menu_btn" )
-    {
-        actionType = "game_state_change";
-        conformationMsg = "Are you sure you\nwant to go back to\nthe main menu?";
-        executionAction = "title_screen_state";
-    }
     else if( control.getName() == "Key_Binding_reset_btn" )
     {
         actionType = "back";
