@@ -371,5 +371,4 @@ namespace NGameDefs
     const int MINI_BOSS_01_SHIP_ID = -5;
     const int MINI_BOSS_00_MINE_ID = -8;
     const int HEALTH_CHARACTER = -50;
-    const int HEALTH_HELP = -51;
 }

@@ -230,7 +230,9 @@ deliberately differs from them.
   tree instances are main-thread only, and `CAIMgr` records the thread that
   first constructs the singleton, so a game that registers `NScriptAI` on
   its load thread must construct `CAIMgr::Instance()` on the main thread
-  first. `CScriptMgr::cleanup()` calls `CAIMgr::cleanup()` before the script
+  first. There is no script-table `ai` option: an AI script is a normal
+  script function or method that creates its tree through `AIMgr`.
+  `CScriptMgr::cleanup()` calls `CAIMgr::cleanup()` before the script
   engine shuts down.
 - `CSprite` and `CObject` share the `CObject` visibility and transform
   calls through `NScriptObject::Register()`.

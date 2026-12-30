@@ -313,9 +313,10 @@ void ClearAIHeads()
 }
 
 //
-//  DESC: Register every enemy AI's scripts and load its trees. Runs in the
-//        (run) script group on the main thread at level start; each enemy's
-//        own file registers its own.
+//  DESC: Register every enemy AI's scripts and load its trees. Called
+//        synchronously from CRunState.init() on the main thread before the
+//        strategies activate (JavaScript loads the AI XML before the strategy
+//        loader); each enemy's file registers its own scripts.
 //
 void Run_RegisterAndLoadAI()
 {
@@ -335,7 +336,8 @@ void Run_RegisterAndLoadAI()
 
 //
 //  DESC: Clear the run's AI state before its strategies reload (on
-//        restart). Spawned in the (run) group, since its state lives here.
+//        restart). Called through scriptCleanupCallback from
+//        CRunState.restartGame(); the state lives in the (run) group.
 //
 void Run_ClearRunAI()
 {

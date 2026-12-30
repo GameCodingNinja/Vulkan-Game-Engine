@@ -1,9 +1,9 @@
 Full parity audit summary: scriptInvaders/data/scripts vs
 javajcript-webgl-game-engine/invaders/source
 
-Status: Audit complete. All open questions OQ1-OQ8 are resolved. Phases 1-5
-and the approved dead-code cleanup are committed. Phase 6 (menu/settings/key
-binding scripts and wiring parity) is implemented in the working tree and
+Status: Audit complete. All open questions OQ1-OQ8 are resolved. Phases 1-6
+and the approved dead-code cleanup are committed. Phase 7 (final wiring,
+documentation, and verification) is implemented in the working tree and
 awaiting Howard's review/commit (no commits made).
 
 The AngelScript port is already close in many gameplay areas:
@@ -243,6 +243,18 @@ Phase 7 - Final wiring, documentation, and verification
   enemy types, rewards, restart, menus/settings/keybindings, quit); script
   error/validation check; grep for stale names/dead references (kept dead
   items may remain by design).
+- Implemented notes: renamed loader group -reload- to -reloadrun- and aligned
+  -run-/run.loader/strategyListTable order with JS as closely as bundled
+  run.loader allows; CRunState.init calls Run_RegisterAndLoadAI synchronously
+  on the main thread before strategy activation (load-thread/startup-count
+  adaptation); restored mGodMode=false (OQ6), used MOVE_LEFT_RIGHT, removed
+  unused HEALTH_HELP/ESE_USER_EVENTS; documented loader/AI/XML adaptations,
+  OQ2/OQ3/OQ6/OQ7/OQ8 decisions and retained adaptations in
+  scriptInvaders/AGENTS.md; library/AGENTS.md notes no script-table ai option
+  (AI scripts create trees through AIMgr). Verification passed: build, Xvfb
+  smoke, full playthrough with all enemy types/rewards/restart/pause/quit,
+  rerun menu/key-binding/settings focused tests, script/loader/reference and
+  stale-name/dead-constant grep audits.
 
 Excluded: touch/mobile parity (OQ2 out of scope; documented as engine
 limitation/exclusion).

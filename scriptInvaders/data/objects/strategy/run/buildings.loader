@@ -1,6 +1,6 @@
 <loader>
 
-    <!-- The buildings; also reloaded on restart (-reload-) -->
+    <!-- The buildings; also reloaded on restart (-reloadrun-) -->
 
     <strategy name="_buildings_" defaultGroup="(run)">
 

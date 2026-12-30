@@ -213,17 +213,17 @@
 
     <!-- The HUD above the world -->
 
+    <strategy name="_lower_hud_" defaultGroup="(run)">
+        <node name="hud_frame" instance="hud_frame"/>
+        <node name="hud_background" instance="hud_background"/>
+    </strategy>
+
     <strategy name="_upper_hud_" defaultGroup="(run)">
         <node name="hud_screen_frame" instance="hud_screen_frame"/>
         <node name="run_background" instance="run_background"/>
         <node name="run_frame" instance="run_frame"/>
         <node name="run_font" instance="run_font"/>
         <node name="run_progress_bar" instance="run_progress_bar"/>
-    </strategy>
-
-    <strategy name="_lower_hud_" defaultGroup="(run)">
-        <node name="hud_frame" instance="hud_frame"/>
-        <node name="hud_background" instance="hud_background"/>
     </strategy>
 
 </loader>

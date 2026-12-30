@@ -2,9 +2,9 @@
 
 ## Status
 Audit complete. All open questions OQ1-OQ8 are resolved.
-**Phases 1-5 and the approved dead-code cleanup are committed. Phase 6
-(menu/settings/key binding scripts and wiring parity) is implemented in the
-working tree and awaiting Howard's review/commit (no commits made).**
+**Phases 1-6 and the approved dead-code cleanup are committed. Phase 7
+(final wiring, documentation, and verification) is implemented in the working
+tree and awaiting Howard's review/commit (no commits made).**
 Prior runstate work (`runstate_match_plan.md`) is treated as already committed and
 verified; this audit covers every remaining script and the wiring that affects
 script behavior.
@@ -1728,6 +1728,40 @@ already removed).
 all enemy types, rewards, restart, menus/settings/keybindings, quit), script
 error/validation check, grep audit for stale names/dead references.
 **Review/commit:** Howard reviews/tests/commits.
+
+**Phase 7 implementation notes (working tree):**
+- Wiring/data: renamed the reload loader group from `-reload-` to the JS name
+  `-reloadrun-` in `loaderListTable.json`, `runstate.as`, and loader comments;
+  reordered the `-run-` loader list (`run.loader`, `buildings`, `enemy`,
+  `enemyshot`, `playership`, `train`) and `run.loader`'s strategies (lower HUD
+  before upper HUD) to follow JS strategy order as closely as the bundled
+  non-reloaded loader allows; aligned `strategyListTable.json` order and
+  documented the remaining bundled-loader adaptation. `CRunState.init()` now
+  calls `Run_RegisterAndLoadAI` synchronously on the main thread before
+  strategy activation (JS loads AI XML before the strategy loader; the startup
+  load thread and startup load count OQ8 cannot register AI there).
+- Final cleanup: restored `mGodMode = false` (OQ6 default documented in AGENTS;
+  the Phase 5 commit had left it true), used `MOVE_LEFT_RIGHT` for the
+  left/right movement check, removed the unused `HEALTH_HELP` and
+  `ESE_USER_EVENTS` constants, and corrected AGENTS load notes (no light list
+  load; OQ8 load count wording). `Control_Fast_Face_Selected_Exe_Act` remains
+  as an intentionally unused JS-parity menu script function.
+- Docs: `scriptInvaders/AGENTS.md` now documents the loader layout/order, AI
+  main-thread load order, engine-required strategy XML differences (omitted
+  `ai="true"` option, `forceUpdate` explode setup, `filePath` progress-bar
+  controls), all OQ2/OQ3/OQ6/OQ7/OQ8 exclusions/decisions, and retained engine
+  adaptations; `library/AGENTS.md` notes that the script table has no `ai`
+  option and AI scripts create trees through `AIMgr`.
+- Verification: debug build succeeded; Xvfb smoke passed (timeout exit 124, no
+  script/runtime errors); the focused playthrough test covered startup, start
+  menu, gameplay movement/shoot/boost/shield input, all enemy types (wreck00,
+  pest00, pest01 swarm, mini-boss 00/01, boss00, health character), game-over
+  Rapid Fire/Night reward selection, restart applying rewards/train/background
+  frames, second run start, pause/exit confirmation and clean quit. The Phase
+  6 menu/key-binding/settings focused tests were rerun and passed. Script
+  compile/load, loader/strategy reference, and stale-name/dead-constant grep
+  audits passed (only intentional historical plan references and the retained
+  JS-parity function remain).
 
 ### Excluded from this plan — Touch/mobile parity (OQ2 resolved: out of scope)
 JS touch callbacks/fields, mobile startup menus/counts, `TOUCH_*` constants,

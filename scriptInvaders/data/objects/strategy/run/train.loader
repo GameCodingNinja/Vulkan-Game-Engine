@@ -1,6 +1,6 @@
 <loader>
 
-    <!-- The train; also reloaded on restart (-reload-) -->
+    <!-- The train; also reloaded on restart (-reloadrun-) -->
     <strategy defaultGroup="(run)" name="_train_">
         <node name="train" instance="train"/>
     </strategy>

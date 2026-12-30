@@ -186,9 +186,13 @@ final class CRunState : iGameState
         MenuMgr.transitionMenu( "game_start_tree" );
         MenuMgr.allow();
 
-        // Register the AI scripts and load the enemy AI trees (on the main
-        // thread, in the (run) script group where the AI classes live)
-        Spawn( "Run_RegisterAndLoadAI", "(run)" );
+        // Register the AI scripts and load the enemy AI trees in the (run)
+        // group on the main thread before the strategies activate. PORT:
+        // JavaScript loads the AI XML in runState.load() before the strategy
+        // loader; this engine's startup load thread (and OQ8 startup count)
+        // can't register AI, so it runs synchronously here before any enemy
+        // node is active.
+        ScriptMgr.call( "(run)", "Run_RegisterAndLoadAI" );
 
         // Prepare the strategies to run
         initLevel();
@@ -771,7 +775,7 @@ final class CRunState : iGameState
 
             if( actionResult != EAP_IDLE )
             {
-                if( i < 2 )
+                if( i < MOVE_LEFT_RIGHT )
                 {
                     // Only act on the release of the last button that went down
                     if( actionResult == EAP_UP && i != mLastMoveDirX )
@@ -2119,7 +2123,7 @@ final class CRunState : iGameState
         releaseLevelHandles();
         StrategyMgr.deleteStrategyLst( {"_buildings_", "_enemy_", "_enemy_shot_", "_player_ship_", "_train_"} );
 
-        StrategyLoader.loadGroup( "-reload-" );
+        StrategyLoader.loadGroup( "-reloadrun-" );
 
         // Reactivate strategies and acquire their handles
         initLevel( true );

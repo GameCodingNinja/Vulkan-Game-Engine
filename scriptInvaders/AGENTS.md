@@ -73,9 +73,9 @@ same repository. Data and script groups for the level are named `(run)`.
     OQ8, then 500 ms fade in). On `ESE_FADE_IN_COMPLETE` with
     `ESE_FADE_GAME_STATE_CHANGE` it starts `LoadStartUpAssets()` with
     `SpawnByThread`. Each frame it sets the bar to `GetLoadCount()` since
-    its `init()`, out of `LOAD_FILE_COUNT`. The load logs the real count
-    ("StartUp State load complete!: N files"); update `LOAD_FILE_COUNT`
-    when assets change. On `ESE_ASSET_LOAD_COMPLETE` (0x9007, sent at
+    its `init()`, out of `LOAD_FILE_COUNT` (kept at 184 per OQ8). The load
+    logs the real count ("StartUp State load complete!: N files"). On
+    `ESE_ASSET_LOAD_COMPLETE` (0x9007, sent at
     the end of the thread function) it loads the sounds on the main
     thread, turns actions on, and schedules the fade-out for max(now +
     500 ms post-load hold, load start + 1500 ms `MIN_LOAD_TIME`), with
@@ -86,20 +86,20 @@ same repository. Data and script groups for the level are named `(run)`.
     during the load skips its `destroy()` frees, since `~CGame()` waits
     for the thread before it frees the managers; `CGame` stops passing
     events to the state after a quit.
-  - `LoadStartUpAssets()` loads the fonts, bindings, light and menu list
-    tables, builds the `(menu)` and `(run)` script groups, calls
-    `loadRunAssets()` (`runstate.as`: the `(run)` and `(menu)` object data,
-    the lights, and the `-run-` strategies), then loads the menu actions
-    and the `(menu)` menus. Add run assets to `loadRunAssets()` and their
-    sprites to its strategies in XML.
+  - `LoadStartUpAssets()` loads the fonts, bindings, and menu list table,
+    builds the `(menu)` and `(run)` script groups, calls `loadRunAssets()`
+    (`runstate.as`: the `(run)` and `(menu)` object data and the `-run-`
+    strategies), then loads the menu actions and the `(menu)` menus. Add
+    run assets to `loadRunAssets()` and their sprites to its strategies in
+    XML.
   - `CRunState` (`runstate.as`) is the level. Its `init()` sets the
     collision signal, spawns `State_FadeIn` (fade type
     `ESE_FADE_GAME_STATE_CHANGE`), clears the event queue and last device,
     activates the menu trees (`pause_tree`, `game_start_tree`,
-    `game_over_tree`) with `MenuMgr.allow()`, spawns
-    `Run_RegisterAndLoadAI` (the `(run)` group registers the AI scripts and
-    loads the enemy trees on the main thread), activates the world
-    strategies, places the clouds (once, on the initial load), resets the
+    `game_over_tree`) with `MenuMgr.allow()`, calls `Run_RegisterAndLoadAI`
+    synchronously (the `(run)` group registers the AI scripts and loads the
+    enemy trees on the main thread before the strategies activate), activates
+    the world strategies, places the clouds (once, on the initial load), resets the
     cameras, moves the buildings into the active list, initializes the
     player ship and timers/state, sets up the HUD, initializes the reward
     flags and easings, primes `player_thrust` paused, and shuffles/selects
@@ -331,16 +331,52 @@ same repository. Data and script groups for the level are named `(run)`.
   `loaderListTable.json` maps a load group to `.loader` files.
   `state/startup.loader` (loaded by file on the main thread, and the only
   loader that activates) builds `_startup_`. The `-run-` group's loader
-  files, loaded on the load thread by `loadRunAssets()`, build the
-  level's strategies: the background and clouds, the buildings back and
-  front, the buildings, the foreground, the train, the player ship, the
-  upper and lower HUD, and the enemies and enemy shots. The `-reload-`
-  group lists the five level strategies that a restart deletes and reloads
-  in JavaScript `-reloadrun-` order (enemy, enemy shot, buildings, player
-  ship, train). A loader on the load thread must not use `activate="true"`.
+  files, loaded on the load thread by `loadRunAssets()`, build the level's
+  strategies in JavaScript strategy order as closely as the bundled loader
+  allows: `run.loader` holds the non-reloaded strategies (background,
+  buildings back and front, foreground, lower HUD, upper HUD, in JavaScript
+  relative order), followed by the per-strategy loaders for buildings,
+  enemy, enemy shots, player ship, and train. The `-reloadrun-` group lists
+  the five level strategies that a restart deletes and reloads in JavaScript
+  order (enemy, enemy shot, buildings, player ship, train). A loader on the
+  load thread must not use `activate="true"`.
+- Engine-required strategy XML differences: `enemy.strategy` omits the
+  JavaScript `ai="true"` script option (the engine script table has no AI
+  option; each AI script is a normal script function that creates its tree
+  through `AIMgr`), and `enemy.strategy`/`playerShip.strategy` mark the
+  `explode` scripts `forceUpdate="true"` so their setup runs when prepared,
+  as JavaScript constructors do. `playerShip.strategy` and
+  `upper_hud.strategy` use `<filePath>` progress-bar control files
+  (`shieldbar.ctrl`, `boostbar.ctrl`, `healthbar.ctrl`,
+  `runprogressbar.ctrl`) instead of JavaScript's inline sprite lists and
+  stencil masks. AI XML trees load in `CRunState.init()` through
+  `Run_RegisterAndLoadAI` on the main thread before strategies activate,
+  since the startup load thread and startup load count (OQ8) can't load
+  them before the strategy loader as JavaScript does.
 - The `(run)` script group holds the level's sprite and AI scripts. A
   sprite script that shouldn't act during the update that activates its
   node behind a menu `Suspend()`s once first.
+
+## Port Scope and Retained Decisions
+- Touch/mobile parity is excluded per OQ2: no touch callbacks/fields,
+  `TOUCH_*` constants, mobile menus/counts, `LeftHandedCheckBox`, or mobile
+  settings branches.
+- Port-added desktop pause/game-over/settings controls and scripts remain per
+  OQ3 (resolution, fullscreen, apply, exit buttons, confirmation flow); the
+  JavaScript `fullscreen_toggle` key-binding row/action is intentionally
+  omitted in favor of the desktop fullscreen checkbox.
+- `CRunState::mGodMode` stays mutable and defaults false per OQ6.
+- The fixed `gBuildingTypeOrder`/`gBuildingYOffset` table depends on the
+  fixed `buildings.loader` order per OQ7; don't reorder buildings.
+- Startup keeps `LOAD_FILE_COUNT = 184` and the 250 ms black hold before the
+  500 ms fade in per OQ8.
+- Other retained engine adaptations in this port: AngelScript coroutines
+  for JavaScript script objects, destroy instead of node pooling,
+  cross-group helpers through `ScriptMgr`/`scriptCleanupCallback`, engine
+  `SoundMgr` calls for sound switches and playlists, `filePath` progress-bar
+  controls, bundled non-reloaded `run.loader` strategies, startup load-thread
+  loading, main-thread AI tree loading, and the documented menu/fade/slider
+  timing conventions.
 
 ## Build
 - CMake ≥ 3.25, C++26, Linux (X11 + Wayland) and Windows.

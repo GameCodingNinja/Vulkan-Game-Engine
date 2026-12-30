@@ -7,7 +7,6 @@ namespace NStateDefs
 {
     shared enum EStateEvent
     {
-        ESE_USER_EVENTS = 0x9000,
         ESE_FADE_IN_COMPLETE = 0x9001,
         ESE_FADE_OUT_COMPLETE = 0x9002,
         ESE_SHOW_GAME_OVER_MENU = 0x9004,
