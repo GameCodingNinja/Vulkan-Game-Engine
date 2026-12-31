@@ -240,7 +240,17 @@ void CSettings::loadFromSaveFile()
 
     const NJsonParseHelper::Json * pGamepad = CUserSettings::Instance().getNode("gamepad");
     if( (pGamepad != nullptr) && pGamepad->is_object() )
-        m_gamePadStickDeadZone = GetSaveInt( *pGamepad, "stickDeadZone", m_gamePadStickDeadZone );
+    {
+        const auto iter = pGamepad->find( "stickDeadZone" );
+        if( (iter != pGamepad->end()) && iter->is_number() )
+        {
+            double fraction = iter->get<double>();
+            if( iter->is_number_integer() )
+                fraction /= 100.0;
+
+            m_gamePadStickDeadZone = (int)std::lround( std::clamp( fraction, 0.0, 1.0 ) * 100.0 );
+        }
+    }
 
     const NJsonParseHelper::Json * pSound = CUserSettings::Instance().getNode("sound");
     if( (pSound != nullptr) && pSound->is_object() )
@@ -558,7 +568,7 @@ void CSettings::saveSettings()
     displayNode["fullscreen"] = m_fullScreen;
 
     NJsonParseHelper::Json & gamepadNode = CUserSettings::Instance().replaceNode("gamepad");
-    gamepadNode["stickDeadZone"] = m_gamePadStickDeadZone;
+    gamepadNode["stickDeadZone"] = m_gamePadStickDeadZone / 100.0;
 
     NJsonParseHelper::Json & soundNode = CUserSettings::Instance().replaceNode("sound");
     soundNode["enabled"] = m_soundEnabled;

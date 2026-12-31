@@ -30,6 +30,18 @@ final class CDeadZoneSlider
     {
         Settings.setGamePadStickDeadZone( int(mControl.getSliderPosValue()) );
     }
+
+    //
+    //  Save the slider value whenever it changes
+    //
+    void applyIfChanged()
+    {
+        if( hasChanged() )
+        {
+            setGamePadStickDeadZone();
+            Settings.saveSettings();
+        }
+    }
 };
 
 CDeadZoneSlider @gDeadZoneSlider;
@@ -58,7 +70,7 @@ void DeadZoneSlider_select( uiControl & control )
 {
     SoundMgr.play( "(menu)", "select" );
 
-    gApplyBtn.enableIfChanged();
+    gDeadZoneSlider.applyIfChanged();
 }
 
 //
@@ -66,5 +78,5 @@ void DeadZoneSlider_select( uiControl & control )
 //
 void DeadZoneSlider_change( uiControl & control )
 {
-    gApplyBtn.enableIfChanged();
+    gDeadZoneSlider.applyIfChanged();
 }

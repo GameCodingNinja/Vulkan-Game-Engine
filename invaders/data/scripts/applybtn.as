@@ -26,9 +26,6 @@ final class CApplyBtn
         if( gFullScreenCheckbox.hasChanged() )
             return true;
 
-        if( gDeadZoneSlider.hasChanged() )
-            return true;
-
         return false;
     }
 
@@ -53,9 +50,6 @@ final class CApplyBtn
         
         // Change the full screen setting
         gFullScreenCheckbox.setFullScreen();
-
-        // Set the dead zone value
-        gDeadZoneSlider.setGamePadStickDeadZone();
 
         // Resolution has changed and possibly the full screen
         if( gResolutionBtn.hasChanged() )
