@@ -17,7 +17,7 @@ void Pest01_RegisterAI()
     AIMgr.registerLeaf( "AI_Pest01_Shoot" );
     AIMgr.registerCondition( "AI_Pest01_Calm" );
 
-    AIMgr.loadFromXML( "data/objects/ai/pest01.ai" );
+    AIMgr.loadFromXML( "data/ai/pest01.ai" );
 }
 
 //

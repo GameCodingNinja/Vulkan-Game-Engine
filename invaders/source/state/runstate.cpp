@@ -156,7 +156,8 @@ namespace
     constexpr float BOSS00_CAMERA_EASING_RAMP_SEC = 0.5f;
     constexpr float BOSS00_LOCK_BRAKE_SEC = 0.4f;
     constexpr float BOSS00_BRAKE_START_DIST = 640.f;
-    constexpr float BOSS00_SCREEN_LOCK_INSET = 260.f;
+    // Lock when the boss is within 200px of center, so its 668px body fits on the screen with room on both sides
+    constexpr float BOSS00_SCREEN_LOCK_INSET = 440.f;
     constexpr float BOSS00_SCREEN_LOCK_EDGE = 60.f;
 
     //
@@ -1956,16 +1957,19 @@ bool CRunState::handleBossScreenLock()
         // Coming into view: slow the ship down once, before the lock.
         // Only while the boss is over its building attacking (vulnerable),
         // not while it travels, so chasing a boss that flies off isn't
-        // interrupted. Re-armed once the boss is completely off the side of
-        // the screen.
-        if( !m_bossBrakeDone )
+        // interrupted. Re-armed for each attack and once the boss is off the
+        // side of the screen.
+        if( !bossVulnerable )
         {
-            if( bossVulnerable &&
-                (std::fabs( bossScreenX ) < BOSS00_BRAKE_START_DIST) &&
-                m_buildingsCamera->inViewY( m_bossSprite->getTransPos(), bossRadius ) )
+            m_bossBrakeDone = false;
+        }
+        else if( !m_bossBrakeDone )
+        {
+            if( (std::fabs( bossScreenX ) < BOSS00_BRAKE_START_DIST) &&
+                m_buildingsCamera->inViewY( m_bossSprite->getTransPos(), bossRadius ) &&
+                startBossBrake( bossScreenX ) )
             {
                 m_bossBrakeDone = true;
-                startBossBrake( bossScreenX );
             }
         }
         else if( std::fabs( bossScreenX ) > (halfSize.w + BOSS00_SCREEN_LOCK_INSET) )
@@ -1980,9 +1984,40 @@ bool CRunState::handleBossScreenLock()
         // off the side of the screen.
         if( !m_bossScreenLock )
         {
-            m_bossScreenLock = bossVulnerable &&
+            if( bossVulnerable &&
                 (std::fabs( bossScreenX ) < (halfSize.w - BOSS00_SCREEN_LOCK_INSET)) &&
-                m_buildingsCamera->inViewY( m_bossSprite->getTransPos(), bossRadius );
+                m_buildingsCamera->inViewY( m_bossSprite->getTransPos(), bossRadius ) )
+            {
+                m_bossScreenLock = true;
+
+                // The boss can become vulnerable while the ship is already on
+                // top of it (so the entry brake didn't stop it), or boost can
+                // be pressed again after that brake: stop the ship when the
+                // lock starts so the boost can't carry it through the boss to
+                // the far screen edge.
+                if( !m_bossBrake && (m_easingX.getValue() != 0.f) &&
+                    (!m_bossBrakeDone || (m_playerShip.boostSpeed != 0.f)) )
+                {
+                    const float shipEase = m_easingX.getValue();
+                    const float shipScreenX = m_playerShip.sprite->getPos().x + m_runCamera->getPos().x;
+                    const bool towardBoss = (shipEase > 0.f) ? (bossScreenX >= shipScreenX) :
+                                                               (bossScreenX <= shipScreenX);
+                    float stopDist;
+                    if( towardBoss )
+                    {
+                        stopDist = std::fabs( bossScreenX - shipScreenX );
+                    }
+                    else
+                    {
+                        // Moving away from the boss toward the screen edge
+                        const float limitX = halfSize.w - PLAYER_SCREEN_EDGE;
+                        stopDist = (shipEase > 0.f) ? (limitX - shipScreenX) : (limitX + shipScreenX);
+                    }
+                    stopShipForBoss( stopDist );
+                }
+
+                m_bossBrakeDone = true;
+            }
         }
         else if( !bossVulnerable ||
             (std::fabs( bossScreenX ) > (halfSize.w + BOSS00_SCREEN_LOCK_INSET)) )
@@ -2019,6 +2054,11 @@ bool CRunState::handleBossScreenLock()
         }
     }
 
+    // While locked the cameras don't move, so the ship's own easingX moves it
+    // across the screen.
+    if( m_bossScreenLock )
+        handleBossLockEdgeBrake();
+
     return m_bossScreenLock;
 
 }   // handleBossScreenLock
@@ -2026,21 +2066,124 @@ bool CRunState::handleBossScreenLock()
 
 //
 //  DESC: The boss is coming into view: slow the ship down fast (once) if it
-//        flies toward the boss
+//        flies toward the boss. Returns true when it started the slow-down.
+//  PARAM: float bossScreenX - the boss's X on the screen
+//  RET: true if the slow-down started
 //
-void CRunState::startBossBrake( float bossScreenX )
+bool CRunState::startBossBrake( float bossScreenX )
 {
     const float shipScreenX = m_playerShip.sprite->getPos().x + m_runCamera->getPos().x;
+    const float shipEase = m_easingX.getValue();
 
-    if( (m_easingX.getValue() != 0.f) &&
-        ((m_easingX.getValue() > 0.f) == (bossScreenX > shipScreenX)) )
-    {
-        m_playerShip.boostSpeed = 0;
-        m_easingX.init( m_easingX.getValue(), 0.f, BOSS00_LOCK_BRAKE_SEC, NEasing::linear );
-        m_bossBrake = true;
-    }
+    if( shipEase == 0.f )
+        return false;
+
+    const bool towardBoss = (shipEase > 0.f) ? (bossScreenX >= shipScreenX) :
+                                               (bossScreenX <= shipScreenX);
+    if( !towardBoss )
+        return false;
+
+    stopShipForBoss( std::fabs( bossScreenX - shipScreenX ) );
+    return true;
 
 }   // startBossBrake
+
+
+//
+//  DESC: Drop boost and slow the ship's horizontal movement to a stop over
+//        the lock brake time. When closer to the stop point than the normal
+//        brake distance, the slowdown is shortened so the ship stops there.
+//  PARAM: float stopDist - distance to the stop point, or < 0 for no limit
+//
+void CRunState::stopShipForBoss( float stopDist )
+{
+    if( m_bossBrake )
+        return;
+
+    const float shipEase = m_easingX.getValue();
+    if( shipEase == 0.f )
+        return;
+
+    m_playerShip.boostSpeed = 0.f;
+
+    const float absEase = std::fabs( shipEase );
+    const double timeScale = CHighResTimer::Instance().GetTimeScale();
+    if( (stopDist >= 0.f) && (stopDist <= (absEase * static_cast<float>( timeScale ))) )
+    {
+        m_easingX.init( 0.f, 0.f, 0.f, NEasing::linear );
+        m_bossBrake = true;
+        return;
+    }
+
+    float brakeTime = BOSS00_LOCK_BRAKE_SEC;
+    if( stopDist >= 0.f )
+    {
+        // This frame still moves at the current speed; cover the rest of
+        // stopDist with the linear slowdown (speed is px per target frame)
+        const double elapsed = CHighResTimer::Instance().GetElapsedTime();
+        const double targetFrameTime = elapsed / timeScale;
+        const float remaining = stopDist - (absEase * static_cast<float>( timeScale ));
+        const float stopTime = static_cast<float>(
+            (2.0 * remaining * targetFrameTime) / (absEase * 1000.0) );
+        if( stopTime < brakeTime )
+            brakeTime = stopTime;
+    }
+
+    m_easingX.init( shipEase, 0.f, brakeTime, NEasing::linear );
+    m_bossBrake = true;
+
+}   // stopShipForBoss
+
+
+//
+//  DESC: While the boss screen is locked the cameras don't move, so the ship's
+//        easingX moves it across the screen. Brake it smoothly toward the
+//        normal screen edge limit like the camera easing brake outside the
+//        lock, so it stops there instead of running into the hard clamp with
+//        full speed (which also left the outward speed stored, holding the
+//        ship at the wall when reversing). The locked hard clamp
+//        (BOSS00_SCREEN_LOCK_EDGE) stays as a safety net.
+//
+void CRunState::handleBossLockEdgeBrake()
+{
+    // A boss slow-down already controls the stop (and stops before the boss or at the edge)
+    if( m_bossBrake )
+        return;
+
+    const float shipEase = m_easingX.getValue();
+    if( shipEase == 0.f )
+        return;
+
+    const CSize<float> & halfSize = CSettings::Instance().getDeviceSizeHalf();
+    const float shipScreenX = m_playerShip.sprite->getPos().x + m_runCamera->getPos().x;
+    const float limitX = halfSize.w - PLAYER_SCREEN_EDGE;
+
+    // Distance left to the limit on the side the ship is moving toward
+    const float distLeft = (shipEase > 0.f) ? (limitX - shipScreenX) : (limitX + shipScreenX);
+    const float absEase = std::fabs( shipEase );
+    const double timeScale = CHighResTimer::Instance().GetTimeScale();
+
+    // At the limit, or about to pass it this frame: drop the speed, so
+    // reversing moves away immediately
+    if( distLeft <= (absEase * static_cast<float>( timeScale )) )
+    {
+        m_easingX.init( 0.f, 0.f, 0.f, NEasing::linear );
+        return;
+    }
+
+    // Brake when it can't stop in the remaining distance at the normal edge deceleration
+    if( distLeft < ((absEase * absEase) / (2.f * CAMERA_EASING_BRAKE_ACCEL)) )
+    {
+        // Linear slowdown to 0 over the time it takes to cover distLeft
+        // (speed is px per target frame)
+        const double elapsed = CHighResTimer::Instance().GetElapsedTime();
+        const double targetFrameTime = elapsed / timeScale;
+        const float stopTime = static_cast<float>(
+            (2.0 * distLeft * targetFrameTime) / (absEase * 1000.0) );
+        m_easingX.init( shipEase, 0.f, stopTime, NEasing::linear );
+    }
+
+}   // handleBossLockEdgeBrake
 
 
 //

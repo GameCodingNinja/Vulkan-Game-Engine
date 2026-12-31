@@ -1,0 +1,5 @@
+{
+    "_startup_": [
+        "data/strategy/state/startup.strategy"
+    ]
+}

@@ -23,7 +23,7 @@ void Boss00_RegisterAI()
     AIMgr.registerCondition( "AI_Boss00_OverBuilding" );
     AIMgr.registerCondition( "AI_Boss00_Interrupted" );
 
-    AIMgr.loadFromXML( "data/objects/ai/boss00.ai" );
+    AIMgr.loadFromXML( "data/ai/boss00.ai" );
 }
 
 //

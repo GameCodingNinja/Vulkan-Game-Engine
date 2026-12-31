@@ -11,7 +11,7 @@
 - **Strategy system:** `CStrategy`, `CStrategyMgr`, and `CStrategyLoader`
   own the node trees, give them cameras and lights, and run their scripts.
   The startup screen and run state are strategies defined in
-  `data/objects/strategy/`. A stress test of
+  `data/strategy/`. A stress test of
   1,000+ nodes with heads created and destroyed every frame runs clean
   under AddressSanitizer.
 

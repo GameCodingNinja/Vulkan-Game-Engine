@@ -99,8 +99,8 @@ void CStartUpState::Init()
     m_startupLoaded = true;
 
     // The strategy and loader list tables. The load thread only reads them.
-    CStrategyMgr::Instance().LoadListTableFromJSON( "data/objects/strategy/strategyListTable.json" );
-    CStrategyLoader::Instance().LoadListTableFromJSON( "data/objects/strategy/loaderListTable.json" );
+    CStrategyMgr::Instance().LoadListTableFromJSON( "data/strategy/strategyListTable.json" );
+    CStrategyLoader::Instance().LoadListTableFromJSON( "data/strategy/loaderListTable.json" );
 
     // Construct the AI manager on the main thread, before the load thread
     // registers the script AI bindings and checks its thread id
@@ -125,7 +125,7 @@ void CStartUpState::Init()
 
     // The startup screen is the _startup_ strategy: the logo and the loading
     // bar. Its nodes have no fonts or scripts.
-    CStrategyLoader::Instance().load( "data/objects/strategy/state/startup.loader" );
+    CStrategyLoader::Instance().load( "data/strategy/state/startup.loader" );
     m_startupStrategyLoaded = true;
 
     // The loading_bar node must hold a progress bar control

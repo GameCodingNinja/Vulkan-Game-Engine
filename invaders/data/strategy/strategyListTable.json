@@ -1,0 +1,49 @@
+{
+    "_startup_": [
+        "data/strategy/state/startup.strategy"
+    ],
+
+    "_background_": [
+        "data/strategy/run/background.strategy"
+    ],
+
+    "_buildingsback_": [
+        "data/strategy/run/buildingsback.strategy"
+    ],
+
+    "_buildingsfront_": [
+        "data/strategy/run/buildingsfront.strategy"
+    ],
+
+    "_forground_": [
+        "data/strategy/run/forground.strategy"
+    ],
+
+    "_train_": [
+        "data/strategy/run/train.strategy"
+    ],
+
+    "_buildings_": [
+        "data/strategy/run/buildings.strategy"
+    ],
+
+    "_player_ship_": [
+        "data/strategy/run/playerShip.strategy"
+    ],
+
+    "_upper_hud_": [
+        "data/strategy/run/upper_hud.strategy"
+    ],
+
+    "_lower_hud_": [
+        "data/strategy/run/lower_hud.strategy"
+    ],
+
+    "_enemy_": [
+        "data/strategy/run/enemy.strategy"
+    ],
+
+    "_enemy_shot_": [
+        "data/strategy/run/enemyshot.strategy"
+    ]
+}

@@ -1287,15 +1287,20 @@ final class CRunState : iGameState
             float bossScreenX = mBossSprite.getPos().x + mBuildingsCamera.getPos().x;
             bossScreenX = WrapDelta( bossScreenX, NGameDefs::GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
-            // Coming into view: slow the ship down once, before the lock
-            if( !mBossBrakeDone )
+            // Coming into view: slow the ship down once, before the lock.
+            // Re-armed for each attack and once the boss is off the side
+            // of the screen.
+            if( !bossVulnerable )
             {
-                if( bossVulnerable &&
-                    (abs( bossScreenX ) < NGameDefs::BOSS00_BRAKE_START_DIST) &&
-                    mBuildingsCamera.inViewY( mBossSprite.getTransPos(), mBossSprite.getNode().getRadius() ) )
+                mBossBrakeDone = false;
+            }
+            else if( !mBossBrakeDone )
+            {
+                if( (abs( bossScreenX ) < NGameDefs::BOSS00_BRAKE_START_DIST) &&
+                    mBuildingsCamera.inViewY( mBossSprite.getTransPos(), mBossSprite.getNode().getRadius() ) &&
+                    startBossBrake( bossScreenX ) )
                 {
                     mBossBrakeDone = true;
-                    startBossBrake( bossScreenX );
                 }
             }
             else if( abs( bossScreenX ) > (halfSize.w + NGameDefs::BOSS00_SCREEN_LOCK_INSET) )
@@ -1306,9 +1311,40 @@ final class CRunState : iGameState
             // Lock while it's over its building attacking, unlock when it stops
             if( !mBossScreenLock )
             {
-                mBossScreenLock = bossVulnerable &&
+                if( bossVulnerable &&
                     (abs( bossScreenX ) < (halfSize.w - NGameDefs::BOSS00_SCREEN_LOCK_INSET)) &&
-                    mBuildingsCamera.inViewY( mBossSprite.getTransPos(), mBossSprite.getNode().getRadius() );
+                    mBuildingsCamera.inViewY( mBossSprite.getTransPos(), mBossSprite.getNode().getRadius() ) )
+                {
+                    mBossScreenLock = true;
+
+                    // The boss can become vulnerable while the ship is already
+                    // on top of it (so the entry brake didn't stop it), or
+                    // boost can be pressed again after that brake: stop the
+                    // ship when the lock starts so the boost can't carry it
+                    // through the boss to the far screen edge.
+                    if( !mBossBrake && (mEasingX.getValue() != 0) &&
+                        (!mBossBrakeDone || (mBoostSpeed != 0)) )
+                    {
+                        const float shipEase = mEasingX.getValue();
+                        const float shipScreenX = mShipSprite.getPos().x + mRunCamera.getPos().x;
+                        const bool towardBoss = (shipEase > 0) ? (bossScreenX >= shipScreenX) :
+                                                                 (bossScreenX <= shipScreenX);
+                        float stopDist = 0;
+                        if( towardBoss )
+                        {
+                            stopDist = abs( bossScreenX - shipScreenX );
+                        }
+                        else
+                        {
+                            // Moving away from the boss toward the screen edge
+                            const float limitX = halfSize.w - PLAYER_SCREEN_EDGE;
+                            stopDist = (shipEase > 0) ? (limitX - shipScreenX) : (limitX + shipScreenX);
+                        }
+                        stopShipForBoss( stopDist );
+                    }
+
+                    mBossBrakeDone = true;
+                }
             }
             else if( !bossVulnerable ||
                 (abs( bossScreenX ) > (halfSize.w + NGameDefs::BOSS00_SCREEN_LOCK_INSET)) )
@@ -1343,22 +1379,124 @@ final class CRunState : iGameState
             }
         }
 
+        // While locked the cameras don't move, so the ship's own easingX moves
+        // it across the screen.
+        if( mBossScreenLock )
+            handleBossLockEdgeBrake();
+
         return mBossScreenLock;
     }
 
     //
     //  DESC: The boss is coming into view: slow the ship down fast (once) if
-    //        it flies toward the boss
+    //        it flies toward the boss. Returns true when it started the
+    //        slow-down.
     //
-    void startBossBrake( float bossScreenX )
+    bool startBossBrake( float bossScreenX )
     {
         const float shipScreenX = mShipSprite.getPos().x + mRunCamera.getPos().x;
+        const float shipEase = mEasingX.getValue();
 
-        if( (mEasingX.getValue() != 0) && ((mEasingX.getValue() > 0) == (bossScreenX > shipScreenX)) )
+        if( shipEase == 0 )
+            return false;
+
+        const bool towardBoss = (shipEase > 0) ? (bossScreenX >= shipScreenX) :
+                                                 (bossScreenX <= shipScreenX);
+        if( !towardBoss )
+            return false;
+
+        stopShipForBoss( abs( bossScreenX - shipScreenX ) );
+        return true;
+    }
+
+    //
+    //  DESC: Drop boost and slow the ship's horizontal movement to a stop over
+    //        the lock brake time. When closer to the stop point than the
+    //        normal brake distance, the slowdown is shortened so the ship
+    //        stops there.
+    //
+    void stopShipForBoss( float stopDist )
+    {
+        if( mBossBrake )
+            return;
+
+        const float shipEase = mEasingX.getValue();
+        if( shipEase == 0 )
+            return;
+
+        mBoostSpeed = 0;
+
+        const float absEase = abs( shipEase );
+        const double timeScale = HighResTimer.getTimeScale();
+        if( (stopDist >= 0) && (stopDist <= (absEase * float(timeScale))) )
         {
-            mBoostSpeed = 0;
-            mEasingX.init( mEasingX.getValue(), 0, NGameDefs::BOSS00_LOCK_BRAKE_SEC, NEasing::linear );
+            mEasingX.init( 0, 0, 0, NEasing::linear );
             mBossBrake = true;
+            return;
+        }
+
+        float brakeTime = NGameDefs::BOSS00_LOCK_BRAKE_SEC;
+        if( stopDist >= 0 )
+        {
+            // This frame still moves at the current speed; cover the rest of
+            // stopDist with the linear slowdown (speed is px per target frame)
+            const double elapsed = HighResTimer.getElapsedTime();
+            const double targetFrameTime = elapsed / timeScale;
+            const float remaining = stopDist - (absEase * float(timeScale));
+            const float stopTime = float( (2.0 * remaining * targetFrameTime) / (absEase * 1000.0) );
+            if( stopTime < brakeTime )
+                brakeTime = stopTime;
+        }
+
+        mEasingX.init( shipEase, 0, brakeTime, NEasing::linear );
+        mBossBrake = true;
+    }
+
+    //
+    //  DESC: While the boss screen is locked the cameras don't move, so the
+    //        ship's easingX moves it across the screen. Brake it smoothly
+    //        toward the normal screen edge limit like the camera easing brake
+    //        outside the lock, so it stops there instead of running into the
+    //        hard clamp with full speed (which also left the outward speed
+    //        stored, holding the ship at the wall when reversing). The locked
+    //        hard clamp (BOSS00_SCREEN_LOCK_EDGE) stays as a safety net.
+    //
+    void handleBossLockEdgeBrake()
+    {
+        // A boss slow-down already controls the stop (and stops before the boss or at the edge)
+        if( mBossBrake )
+            return;
+
+        const float shipEase = mEasingX.getValue();
+        if( shipEase == 0 )
+            return;
+
+        const CSize halfSize = Settings.getDeviceSizeHalf();
+        const float shipScreenX = mShipSprite.getPos().x + mRunCamera.getPos().x;
+        const float limitX = halfSize.w - PLAYER_SCREEN_EDGE;
+
+        // Distance left to the limit on the side the ship is moving toward
+        const float distLeft = (shipEase > 0) ? (limitX - shipScreenX) : (limitX + shipScreenX);
+        const float absEase = abs( shipEase );
+        const double timeScale = HighResTimer.getTimeScale();
+
+        // At the limit, or about to pass it this frame: drop the speed, so
+        // reversing moves away immediately
+        if( distLeft <= (absEase * float(timeScale)) )
+        {
+            mEasingX.init( 0, 0, 0, NEasing::linear );
+            return;
+        }
+
+        // Brake when it can't stop in the remaining distance at the normal edge deceleration
+        if( distLeft < ((absEase * absEase) / (2 * CAMERA_EASING_BRAKE_ACCEL)) )
+        {
+            // Linear slowdown to 0 over the time it takes to cover distLeft
+            // (speed is px per target frame)
+            const double elapsed = HighResTimer.getElapsedTime();
+            const double targetFrameTime = elapsed / timeScale;
+            const float stopTime = float( (2.0 * distLeft * targetFrameTime) / (absEase * 1000.0) );
+            mEasingX.init( shipEase, 0, stopTime, NEasing::linear );
         }
     }
 

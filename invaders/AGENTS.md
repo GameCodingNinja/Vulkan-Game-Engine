@@ -120,10 +120,13 @@ height matching the 66 px strip. Upper HUD text is `Level 1` / `Level N`.
     mini-boss/boss until `PEST_BATTLE_SPAWN_RUN`), wrecks up to
     `m_wreck00Max` (slowed during boss battles), mini-bosses (alternating
     types; after both fought spawns the boss), and health characters on free
-    buildings. `handleBossScreenLock()` locks scrolling while a vulnerable
-    boss is in view, brakes the ship once within `BOSS00_BRAKE_START_DIST`,
-    ignores left/right/boost during braking, and unlocks when the boss stops
-    attacking or leaves the side.
+    buildings. `handleBossScreenLock()` locks scrolling when a vulnerable boss
+    is within 200 px of center (`BOSS00_SCREEN_LOCK_INSET` 440), re-arms and runs
+    the entry brake each attack (and on lock start) within
+    `BOSS00_BRAKE_START_DIST` so boost stops before the boss, ignores
+    left/right/boost during braking, smooths the ship's own move to the screen
+    edge while locked (`handleBossLockEdgeBrake()`), and unlocks when the boss
+    stops attacking or leaves the side.
   - `restartGame()` stops `(run)` audio, re-primes paused `player_thrust`,
     resets the music channel, calls `Run_ClearRunAI`, releases level pointers,
     deletes `_buildings_`, `_enemy_`, `_enemy_shot_`, `_player_ship_`,
@@ -199,7 +202,7 @@ height matching the 66 px strip. Upper HUD text is `Level 1` / `Level N`.
   called by C++ run side effects before queued `prepare("die")` coroutines.
 
 ## Strategy and Menu Usage
-- Sprites live in XML under `data/objects/strategy/`; `strategyListTable.json`
+- Sprites live in XML under `data/strategy/`; `strategyListTable.json`
   maps strategy names to `.strategy` templates and `loaderListTable.json` maps
   load groups to `.loader` files. `state/startup.loader` (main thread, the only
   loader using `activate="true"`) builds `_startup_`. The `-run-` group's

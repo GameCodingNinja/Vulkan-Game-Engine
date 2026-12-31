@@ -346,7 +346,7 @@ namespace NGameDefs
     const int BOSS00_RAM_DAMAGE = 15;
     const int BOSS00_RESTING_Y = 55;
     const int BOSS00_SCREEN_LOCK_EDGE = 60;
-    const int BOSS00_SCREEN_LOCK_INSET = 260;
+    const int BOSS00_SCREEN_LOCK_INSET = 440;
     const int BOSS00_SHAKE_AMP_END = 7;
     const int BOSS00_SHAKE_AMP_START = 2;
     const int BOSS00_SHAKE_DELAY = 1000;

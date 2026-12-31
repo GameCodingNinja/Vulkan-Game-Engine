@@ -71,7 +71,7 @@ same repository; the game renders with Vulkan through the library.
   control scripts. Key binding scroll-box rows match `playerVisible` actions
   in `controllerMapping.json`. Player choices live in
   `data/settings/usersettings.json`, never `settings.json`.
-- Sprites are defined in XML under `data/objects/strategy/`.
+- Sprites are defined in XML under `data/strategy/`.
   `strategyListTable.json` maps strategies to `.strategy` templates and
   `loaderListTable.json` maps load groups to `.loader` files.
   `state/startup.loader` (main thread, the only loader using

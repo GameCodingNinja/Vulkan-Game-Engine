@@ -41,11 +41,11 @@ final class CStartUpState : iGameState
         ObjectDataMgr.loadGroup( "(startup)" );
 
         // The strategy and loader list tables. The load thread only reads them.
-        StrategyMgr.loadListTableFromJSON( "data/objects/strategy/strategyListTable.json" );
-        StrategyLoader.loadListTableFromJSON( "data/objects/strategy/loaderListTable.json" );
+        StrategyMgr.loadListTableFromJSON( "data/strategy/strategyListTable.json" );
+        StrategyLoader.loadListTableFromJSON( "data/strategy/loaderListTable.json" );
 
         // The startup screen is the _startup_ strategy: the logo and the loading bar
-        StrategyLoader.load( "data/objects/strategy/state/startup.loader" );
+        StrategyLoader.load( "data/strategy/state/startup.loader" );
 
         @mLoadBar = StrategyMgr.getStrategy( "_startup_" ).getNode( "loading_bar" ).getControl();
         mLoadBar.setProgressBarMaxValue( LOAD_FILE_COUNT );

@@ -28,7 +28,7 @@ Workspace layout:
   - `scriptInvaders/data/scripts/state.as`, `state_defs.as`, `menu.as`,
     `startupstate.as`, `shared_utilities.as`
   - `scriptInvaders/data/objects/camera.lst`,
-    `data/objects/strategy/run/`, `data/objects/2d/objectDataList/`,
+    `data/strategy/run/`, `data/objects/2d/objectDataList/`,
     `data/objects/2d/run/`, `data/sound/gameSound.lst`
   - `library/script/scriptmanager.*`, `library/script/scriptscriptmanager.cpp`
     (only for the synchronous cross-group call in Phase 2)
@@ -446,9 +446,9 @@ slow-heal, boost/shield and camera order differ.
   (runstate and scripts).
 - Rename data names to JS `run*`:
   - `data/objects/camera.lst`: `levelCamera` -> `runCamera`.
-  - `data/objects/strategy/run/playerShip.strategy`:
+  - `data/strategy/run/playerShip.strategy`:
     `defaultCamera="runCamera"`.
-  - `data/objects/strategy/run/upper_hud.strategy` and `run.loader`:
+  - `data/strategy/run/upper_hud.strategy` and `run.loader`:
     `level_background` -> `run_background`, `level_frame` -> `run_frame`,
     `level_font` -> `run_font`, `level_progress_bar` ->
     `run_progress_bar`; font string `Level 1` -> `Run 1`; filePath
@@ -868,7 +868,7 @@ camera constant follow-up.
   the coroutine calls `anim.execute()` only while `sprite.isVisible()` and
   otherwise suspends without advancing the animation.
 - Added `<script fireTailAnim="PlayerShip_FireTailAnim"/>` to
-  `data/objects/strategy/run/playerShip.strategy` under `player_fire_tail`
+  `data/strategy/run/playerShip.strategy` under `player_fire_tail`
   (matching JS data); `playership.as` is already in the `(run)` group's
   script list, so no load registration change was needed.
 - In `runstate.as`, `initPlayerShip()` prepares the script with

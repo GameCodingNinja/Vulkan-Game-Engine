@@ -13,7 +13,7 @@ void MiniBoss01_RegisterAI()
     AIMgr.registerLeaf( "AI_MiniBoss01_Descend" );
     AIMgr.registerLeaf( "AI_MiniBoss01_Seek_and_Destroy" );
 
-    AIMgr.loadFromXML( "data/objects/ai/mini_boss_01.ai" );
+    AIMgr.loadFromXML( "data/ai/mini_boss_01.ai" );
 }
 
 //

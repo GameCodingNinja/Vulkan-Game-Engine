@@ -189,7 +189,9 @@ private:
     // Camera easing and boss screen lock
     void startCameraEasing( int moveDir );
     bool handleBossScreenLock();
-    void startBossBrake( float bossScreenX );
+    bool startBossBrake( float bossScreenX );
+    void stopShipForBoss( float stopDist = -1.f );
+    void handleBossLockEdgeBrake();
     void endBossScreenLock();
 
     // The train, clouds, and radar movement

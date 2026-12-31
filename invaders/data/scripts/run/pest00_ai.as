@@ -21,7 +21,7 @@ void Pest00_RegisterAI()
     AIMgr.registerCondition( "AI_Pest00_NotCaughtUp" );
     AIMgr.registerCondition( "AI_Pest00_NotKnockedOut" );
 
-    AIMgr.loadFromXML( "data/objects/ai/pest00.ai" );
+    AIMgr.loadFromXML( "data/ai/pest00.ai" );
 }
 
 //

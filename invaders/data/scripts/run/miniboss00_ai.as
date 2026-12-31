@@ -14,7 +14,7 @@ void MiniBoss00_RegisterAI()
     AIMgr.registerLeaf( "AI_MiniBoss00_Go" );
     AIMgr.registerLeaf( "AI_MiniBoss00_DropMines" );
 
-    AIMgr.loadFromXML( "data/objects/ai/mini_boss_00.ai" );
+    AIMgr.loadFromXML( "data/ai/mini_boss_00.ai" );
 }
 
 //

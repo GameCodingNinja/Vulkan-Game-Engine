@@ -90,8 +90,8 @@ void CStartUpState::Init()
     m_startupLoaded = true;
 
     // The strategy and loader list tables. The load thread only reads them.
-    CStrategyMgr::Instance().LoadListTableFromJSON( "data/objects/strategy/strategyListTable.json" );
-    CStrategyLoader::Instance().LoadListTableFromJSON( "data/objects/strategy/loaderListTable.json" );
+    CStrategyMgr::Instance().LoadListTableFromJSON( "data/strategy/strategyListTable.json" );
+    CStrategyLoader::Instance().LoadListTableFromJSON( "data/strategy/loaderListTable.json" );
 
     // Create the script engine and register only what the fade scripts
     // use. The load thread registers the rest.
@@ -110,7 +110,7 @@ void CStartUpState::Init()
 
     // The startup screen is the _startup_ strategy: the logo and the loading
     // bar. Its nodes have no fonts or scripts.
-    CStrategyLoader::Instance().load( "data/objects/strategy/state/startup.loader" );
+    CStrategyLoader::Instance().load( "data/strategy/state/startup.loader" );
 
     // The loading_bar node must hold a progress bar control
     m_pLoadBar = dynamic_cast<CUIProgressBar *>(

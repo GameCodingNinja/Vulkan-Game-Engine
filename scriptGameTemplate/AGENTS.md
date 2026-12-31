@@ -98,7 +98,7 @@ repository; Vulkan rendering goes through the library.
   updates, and creates physics sprites after the world loads.
 
 ## Strategy and Menu Usage
-- Sprites live in XML under `data/objects/strategy/`.
+- Sprites live in XML under `data/strategy/`.
   `strategyListTable.json` maps strategies to `.strategy` templates and
   `loaderListTable.json` maps load groups to `.loader` files.
   `state/startup.loader` (main thread, the only loader using

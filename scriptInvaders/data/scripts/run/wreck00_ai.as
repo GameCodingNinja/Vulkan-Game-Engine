@@ -17,7 +17,7 @@ void Wreck00_RegisterAI()
     AIMgr.registerLeaf( "AI_Wreck00_DescendToBuilding" );
     AIMgr.registerLeaf( "AI_Wreck00_DestroyBuilding" );
 
-    AIMgr.loadFromXML( "data/objects/ai/wreck00.ai" );
+    AIMgr.loadFromXML( "data/ai/wreck00.ai" );
 }
 
 // The shapes of a roam leg's path

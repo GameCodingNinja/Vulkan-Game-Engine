@@ -125,9 +125,12 @@ are named `(run)`.
   free buildings. `spawnMiniBoss()` creates `mini_boss_00_ship`/
   `mini_boss_01_ship` above view; `spawnBoss()` creates `boss00_ship`, stores
   `mBossSprite`, starts boss music. `handleBossScreenLock()` locks scrolling
-  while a vulnerable boss is in view, brakes the ship once within
-  `BOSS00_BRAKE_START_DIST`, ignores left/right/boost while braking, and
-  unlocks when the boss stops attacking or leaves the side.
+  when a vulnerable boss is within 200 px of center (`BOSS00_SCREEN_LOCK_INSET`
+  440), re-arms and runs the entry brake each attack (and on lock start)
+  within `BOSS00_BRAKE_START_DIST` so boost stops before the boss, ignores
+  left/right/boost during braking, smooths the ship's own move to the screen
+  edge while locked (`handleBossLockEdgeBrake()`), and unlocks when the boss
+  stops attacking or leaves the side.
 - `runRestartFade()` fades out 500 ms (`ESE_GAME_RELOAD`), calls `restartGame()`,
   transitions `game_over_tree`, opens `displayGameStartMenu()`, and fades back
   in 500 ms. `restartGame()` stops `(run)` audio, re-primes `player_thrust`,
@@ -212,7 +215,7 @@ are named `(run)`.
   an 80 ms frame-exact hold for fast-selected states.
 
 ## Strategy and Menu Usage
-- Sprites live in XML under `data/objects/strategy/`.
+- Sprites live in XML under `data/strategy/`.
   `strategyListTable.json` maps strategies to `.strategy` templates and
   `loaderListTable.json` maps load groups to `.loader` files.
   `state/startup.loader` (main thread, only loader using `activate="true"`)
