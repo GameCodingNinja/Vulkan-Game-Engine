@@ -1,7 +1,6 @@
 <strategy defaultGroup="(startup)">
 
     <node name="logo">
-        
         <sprite objectName="logo">
             <position x="0" y="10" z="-20"/>
         </sprite>
