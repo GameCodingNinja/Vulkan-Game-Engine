@@ -23,7 +23,7 @@ If the game fails to start with a missing-library error, check which shared
 libraries are missing:
 
 ```bash
-ldd release/source/invaders | grep "not found"
+ldd invaders | grep "not found"
 ```
 
 No output means all libraries were found. Otherwise install the package that
@@ -38,9 +38,7 @@ Raspberry Pi Desktop using **X11** (the `rpd-x` / Openbox LXDE session).
 
 On the Pi 4B under X11, windowed gameplay shows horizontal tearing, most
 noticeably near the bottom of the window when the ship or other objects are
-moving. Frame rate is also reduced. Enabling VSync in
-`invaders/data/settings/settings.json` does not fix it, and switching Vulkan
-present modes (`FIFO`, `MAILBOX`, `IMMEDIATE`) does not fix it either.
+moving. Frame rate is also reduced.
 
 ## Cause
 
@@ -130,10 +128,17 @@ xcompmgr -aR &
 
 - This only concerns the X11 desktop session. Wayland sessions do not run
   `xcompmgr`.
-- The engine uses `VK_PRESENT_MODE_FIFO_KHR` on X11 when VSync is enabled and
-  only uses the V3DV `MAILBOX` plus software-pacing workaround on Wayland.
-  That is necessary but not sufficient on the Pi 4B while `xcompmgr -aR` is
-  compositing the desktop.
 - Tested on Raspberry Pi 4 Model B (arm64, Raspberry Pi OS/Debian 13, Mesa
   V3DV 26.2.8) at a 2560x1440 60 Hz HDMI mode with the game in its default
   1280x720 window.
+
+## Start the game
+
+The game loads its files from relative `data/` paths, so run it from the
+`invaders` folder:
+
+```bash
+cd ~/invaders
+./invaders
+```
+Or you can double click on the invaders executable in the invaders folder

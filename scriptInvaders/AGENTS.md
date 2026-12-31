@@ -3,401 +3,282 @@
 **Before doing anything, read and follow `../library/AGENTS.md`.**
 
 ## Project Overview
-This repository holds a C++26 Vulkan game written entirely in AngelScript:
-a small C++ host, the game's scripts, and its runtime assets. It is a port
-of the JavaScript Invaders game (`~/Development/javajcript-webgl-game-engine/invaders/`,
-read-only) to the library's script-only game support, following
-`invaders_port_plan.md`. The shared engine lives in `../library/`, in the
-same repository. Data and script groups for the level are named `(run)`.
+This folder holds a C++26 Vulkan Invaders game written entirely in AngelScript:
+a small C++ host, scripts, and runtime assets. The shared engine lives in
+`../library/` in the same repository. The game is desktop-only: no touch input,
+mobile menus, portal SDKs, ads, or hooks. Data and script groups for the level
+are named `(run)`.
 
 ## Architecture
-- **`source/game/`** — The C++ host: `main.cpp` and `CGame`. There are no
-  C++ states.
-  - `CGame::Create()` loads the settings and cameras, starts sound, the
-    thread pool, the window, and the gamepads, shows a black frame, calls
-    `CActionMgr::enableEventQueue()`, creates the script engine, registers
-    every binding in dependency order (`RegisterScripts()`), builds the
-    `(main)` script group, and prepares the script's `main()` in its own
-    context list.
-  - It binds `PollEvents()` for script. That clears the action queue,
-    polls the window and gamepads, and per event: keeps the newest resize
-    for after the loop, answers focus loss and gain (`pauseAll()`/
-    `resumeAll()`, `CGamepadMgr::setFocus()`), and calls
-    `CActionMgr::handleEvent()`, which queues it for script, then
-    `CMenuMgr::handleEvent()`. Then it calls `CSoundMgr::update()` once.
-    Menus see every event in order; they ignore raw input until the run
-    state calls `MenuMgr.allow()`. `MenuMgr.handleEvent` and
-    `SoundMgr.update` aren't bound, and scripts must not do this work.
-  - `CGame::GameLoop()` runs `CScriptMgr::update()` (spawned scripts; it
-    also rethrows a load thread's error), then the script's `main()` up to
-    its next `Suspend()`. The loop ends when the script's `main()`
-    returns, even while spawned scripts still run.
-  - `~CGame()` calls `CScriptMgr::waitForThreads()`, aborts a `main()`
-    an error stopped, then frees the strategies, menus, and physics
-    worlds before `CScriptMgr::cleanup()`, then sound, gamepads, and
-    Vulkan. Scripts free only what their states loaded.
-- **`data/scripts/`** — The game. The `(main)` group, built at
-  startup, holds `main.as`, `game.as`, `igamestate.as`, the two states
-  (`startupstate.as`, `runstate.as`), the fades, state and menu event defines
-  (`state.as`, `state_defs.as`, `uidefs.as`), the shared utilities, and
-  `run/game_defs.as`. The `(run)` script group holds the level's sprite
-  and AI scripts (`run/`): the player ship (including its looping 24 fps
-  fire-tail animation script), shot and explosion, the AI data, the
-  wreck00, mini-boss, pest, and boss AI and scripts, the health character,
-  and the shared utilities. The `(menu)` group holds the menu scripts.
-  - `main()` makes a `CGame` (`game.as`) and calls `gameLoop()` once a
-    frame, with a `Suspend()` between frames. `gameLoop()` changes state
-    (a state-change frame returns immediately so the new state starts on
-    the next frame), calls `PollEvents()`, reads the frame's events with
-    `ActionMgr.pollEvent()` (a quit event hides the window and ends the
-    loop), restarts the frame timer with `HighResTimer.restart()` on the
-    first frame and the first frame after a state change, calls
-    `HighResTimer.calcElapsedTime()`, the state's `update()` and
-    `transform()`, then `Device.beginFrame()`, the state's `render()`
-    and `Device.endFrame()` (a state's default `render()` draws the
-    strategies, then the menus), and `StatCounter.incCycle()`.
-  - States derive from `iGameState` (`init`, `destroy`, `handleEvent`,
-    `update`, `transform`, `doStateChange`, `getNextState`). A state
-    names the one that follows; the startup state's change to the run
-    state is the only one. `CGame::doStateChange()` returns true when it
-    swapped states, which ends that game-loop frame.
-  - `ScreenFade()` in `state.as` fades the screen and dispatches the
-    `ESE_FADE_IN_START`/`ESE_FADE_OUT_START` and
-    `ESE_FADE_IN_COMPLETE`/`ESE_FADE_OUT_COMPLETE` events with the fade
-    type as the event code, as the JavaScript `ScreenFade` does. The
-    state event IDs and values are in `state_defs.as`.
-  - `CStartUpState` (`startupstate.as`) loads `(startup)` and the
-    strategy and loader list tables, loads `state/startup.loader` (the
-    `_startup_` logo and loading bar), starts faded to black, turns
-    actions off, and spawns `State_StartUpFadeIn` (250 ms black hold per
-    OQ8, then 500 ms fade in). On `ESE_FADE_IN_COMPLETE` with
-    `ESE_FADE_GAME_STATE_CHANGE` it starts `LoadStartUpAssets()` with
-    `SpawnByThread`. Each frame it sets the bar to `GetLoadCount()` since
-    its `init()`, out of `LOAD_FILE_COUNT` (kept at 184 per OQ8). The load
-    logs the real count ("StartUp State load complete!: N files"). On
-    `ESE_ASSET_LOAD_COMPLETE` (0x9007, sent at
-    the end of the thread function) it loads the sounds on the main
-    thread, turns actions on, and schedules the fade-out for max(now +
-    500 ms post-load hold, load start + 1500 ms `MIN_LOAD_TIME`), with
-    the hold measured after those sound loads finish; `update()` spawns
-    `State_FadeOut` when that time arrives. On `ESE_FADE_OUT_COMPLETE`
-    with `ESE_FADE_GAME_STATE_CHANGE` it changes to the run state. It
-    overrides `render()` to draw strategies only, as JS does. A quit
-    during the load skips its `destroy()` frees, since `~CGame()` waits
-    for the thread before it frees the managers; `CGame` stops passing
-    events to the state after a quit.
-  - `LoadStartUpAssets()` loads the fonts, bindings, and menu list table,
-    builds the `(menu)` and `(run)` script groups, calls `loadRunAssets()`
-    (`runstate.as`: the `(run)` and `(menu)` object data and the `-run-`
-    strategies), then loads the menu actions and the `(menu)` menus. Add
-    run assets to `loadRunAssets()` and their sprites to its strategies in
-    XML.
-  - `CRunState` (`runstate.as`) is the level. Its `init()` sets the
-    collision signal, spawns `State_FadeIn` (fade type
-    `ESE_FADE_GAME_STATE_CHANGE`), clears the event queue and last device,
-    activates the menu trees (`pause_tree`, `game_start_tree`,
-    `game_over_tree`) with `MenuMgr.allow()`, calls `Run_RegisterAndLoadAI`
-    synchronously (the `(run)` group registers the AI scripts and loads the
-    enemy trees on the main thread before the strategies activate), activates
-    the world strategies, places the clouds (once, on the initial load), resets the
-    cameras, moves the buildings into the active list, initializes the
-    player ship and timers/state, sets up the HUD, initializes the reward
-    flags and easings, primes `player_thrust` paused, and shuffles/selects
-    the music rotation. Its `ESE_FADE_IN_START` handler pre-updates
-    `StrategyMgr`, the lower and upper HUD, enemy, and player strategies for
-    the game start menu, as JS does. Each frame it updates the menus, and
-    while no menu is active it runs the JS update order: easings and camera
-    brake, `handleBossScreenLock()`, `handleEnemySpawn()`, Rapid Fire,
-    train, clouds, radar, music, slow-heal, boost/shield bars, camera/ship
-    moves and wraps, then the strategy updates (manager, upper/lower HUD,
-    enemy, enemy shot, player). Gameplay input matches JS: shoot and shield
-    releases are always processed, the menu-active/alive branches preserve
-    the JS movement/shoot/boost/shield ordering, and user events are not
-    input. `handleEnemySpawn()` does the swarm-gone Pest timer reset and Pest
-    spawn timer, then one of wreck00, mini-boss, or health character. Enemy
-    collision hit/death scoring is in the run state's `collisionCallBack()`,
-    as in the JavaScript game: `wreck00Hit()` handles passive/aggressive
-    kills, `buildingSaveBonus()` (heal/bonus with the shaking state queried
-    through `ScriptMgr.callBool("(run)", "Wreck00_IsShaking", id)`), and one
-    combined `updateHudProgress()`; `pest01Killed()` disturbs the
-    swarm/removes the member (through `Pest01_Killed`) and scores
-    member/bonus; the pest00 branch calls `Pest00_ApplyShotHit` for the
-    spin/hit count, then kills, scores and resets the Pest spawn timer; the
-    boss branch checks `Boss00_IsVulnerable` and calls
-    `Boss00_ApplyShotHit` for the hit bar/health/interrupt state, then kills
-    and scores. The `(run)` helper calls only read/mutate the `(run)` AI state
-    synchronously; the screen lock also reads boss vulnerability directly
-    through `Boss00_IsVulnerable`. Per-enemy state lives in `(run)` data
-    records (wreck `hitCount`/`ramTime`/`targetBuilding`/`shakingBuilding`,
-    pest00 `hitCount`/`ramTime`, pest01 data, mini-boss `moveX`/`hitCount`/
-    `alive`, boss controls/health/target, and health character
-    `targetBuilding` plus its pair's help-node id); mini-boss hit thresholds
-    live with the mini-boss data and reset in `Run_ClearRunAI`/restart
-    cleanup, along with all enemy and health data. Because AS `prepare()`
-    queues a coroutine, JS die/building constructor/recycle side effects run
-    synchronously before `prepare("die")` through `(run)` helpers:
-    `Wreck00_ApplyHit`/`Wreck00_PrepareDie`/`Wreck00_TryRam`,
-    `Pest00_ApplyShotHit`/`Pest00_PrepareDie`/`Pest00_TryRam`,
-    `Pest01_Killed`, `MiniBoss00_ApplyShotHit`/`MiniBoss01_ApplyShotHit`/
-    `MiniBoss01_PrepareDie`, `Boss00_PrepareDie`, and
-    `Building_PrepareDie`. The Pest00/Pest01/Boss hit/death scripts only
-    show hit effects and fall; death spin directions match JS and the
-    mini-boss/boss deaths have no extra hold. The `(run)` scripts call
-    `DispatchEvent` only where the matching JavaScript script does
-    (`Building_Die`, `Boss00_PrepareDie` for `Boss00Ship_Die`, and
-    `PlayerShip_Die`).
-    The health character's target building is included in
-    `IsBuildingTargeted()`/`IsBuildingFree()` (which also rejects destroyed
-    buildings); health pickup/shot recycle only that character and its own
-    help marker (`HealthCharacter_Pickup`/`HealthCharacter_Hit`), clear its
-    target at collision, and the shot's explosion/hidden-shot prepare side
-    effects run in `collisionCallBack()` while the queued hit recycles the
-    pair. `Explode_animation` treats the health character as an ordinary
-    enemy. Building destruction follows JS's `destroyed`/`toBeDeleted`
-    model: `Building_PrepareDie()` sets `destroyed` and the fall spin,
-    buildings stay in `gAIData.buildings` while falling, `Building_Die`
-    marks `toBeDeleted`, destroys its node, dispatches
-    `EGE_BUILDING_DESTROYED` without a payload, and removes it from the
-    list; `Run_AllBuildingsToBeDeleted()` scans the buildings strategy's
-    active nodes for the `toBeDeleted` ids. The fixed `gBuildingTypeOrder`/
-    `gBuildingYOffset` table follows the fixed `buildings.loader` order
-    (OQ7). The `(run)` scripts use `randomInt` at JS integer-random sites
-    and `RandomArbitrary` where JS uses `Math.random`/`randomArbitrary`;
-    shot scripts use `Settings.getDeviceSize().w` and the shield child's
-    visibility for `checkChildren`.
-    Health character and pest01 swarm creation call the
-    `(run)` helpers synchronously through `ScriptMgr.callBool`/
-    `ScriptMgr.call`, so they start in the same frame. It uses `CTimer` (the library script timer
-    matching JS `Timer`) for the music, wreck spawn/max, mini-boss, train,
-    health, pest, slow-heal, and shared mini-boss/boss collision timers;
-    menus pause the seven JS-paused timers through
-    `pauseGameTimers()`/`resumeGameTimers()`, while slow-heal and
-    collision/ram timing stay wall-clock; per-enemy ram times use
-    `HighResTimer.getTime()` in the enemy data records. Menu pause/resume, crossfades, and the
-    shoot/shield reset are driven by edge-detecting `MenuMgr.isActive()` in
-    `update()` because the engine has no script-facing menu transition event
-    with the menu pointer; the state caches the active menu's name for the
-    close crossfade. `updateHudProgress()` adds integral score values and
-    checks thresholds in JS order (mini-boss, pest, health, wreck).
-    `init()` and restart keep the JS constructor/callback order where the
-    engine allows, and document the engine camera reset and strategy
-    activation adaptations. `PlayAnim` keeps the JS fields (`sprite`,
-    `frameCount`, `time`, `fps`, `counter`, `loop`), constructor, and
-    `init(fps, loop = false, sprite = null)` defaults (null `sprite` keeps
-    the old one); the player fire tail runs `PlayerShip_FireTailAnim` on
-    `player_fire_tail`, prepared in `initPlayerShip()`, looping at 24 fps
-    while the tail sprite is visible. Visibility is the AS analog of JS's
-    `pause` flag; runstate toggles visibility where JS toggles visibility
-    and pause together. `Explode_animation` runs its JS constructor/recycle
-    setup immediately under `forceUpdate` and `Suspend()`s before the
-    follow/animation loop so the first animation step waits for the next
-    update. It keeps the JS position/offset/follow math, looks the hit ship
-    up by unique id each frame (holding its last position if freed), treats
-    the health character as an ordinary enemy, and destroys the node instead
-    of recycling it. `EnemyShip_CheckForCollideWithPlayer` caches the player
-    strategy/camera/shield at its start, checks the camera first, calls
-    collision every frame (the engine returns null while disabled), and ends
-    the coroutine when a hit disables the sprite, matching JS's `return
-    true`; shield child visibility is the `shieldOn` equivalent. One-shot hit
-    scripts (`Wreck00Shot_Hit`, `Boss00Shot_Hit`) hide their shot and let its
-    flight script destroy it out of view or at lifetime end because the
-    engine has no node pool (JS recycles the hit shot at once); the health
-    shot and explosion prepare side effects still run synchronously in
-    `collisionCallBack()`. The AI scripts use JS camelCase helper names on
-    `C*Node` wrappers and per-enemy data records; `CBoss00Node.stepBeam` is
-    inlined in Grow/Retract because AS rejects `&inout` for a non-handle
-    value type such as `CEasing` (and `&out` needs an unavailable opAssign),
-    and `MiniBoss00Mine_Drop` uses `pow` for JS `Math.exp` because the math
-    addon lacks `exp`; zero-frame-time guards are documented at their sites.
-    The fade utilities (`NSpriteUtils::ColorTo`/`AlphaTo`,
-    `NVisualUtils::ColorTo`, and `ScreenFade`) are coroutine forms of the JS
-    script objects that step/order values like JS and set the final value
-    before returning without an extra suspend. `Hold` remains for the startup
-    delay; the menu `Control_Fast_*` scripts use a frame-exact 80 ms wait so
-    they finish on the same frame as JS.
-    It transforms menus, then cameras, then strategies,
-    and draws the world,
-    the wrap-around pass (`_buildings_`, `_forground_`, and the active
-    train; enemies in a wider band), the player, the radar strip
-    (design-space top of the screen, fixed `radarCamera1` then
-    `radarCamera2`), the upper HUD, then the menus. It reopens the pause menu on `EVENT_WINDOW_FOCUS_LOST`, opens
-    the game over menu when the player dies or every building has finished
-    falling (`Building_Die` marks the building `toBeDeleted`, destroys its
-    node, and dispatches `EGE_BUILDING_DESTROYED`; the state scans the
-    building nodes through `Run_AllBuildingsToBeDeleted()` and opens the menu
-    when all are marked), and restarts from it through `runRestartFade`: a
-    500 ms fade out with fade type `ESE_GAME_RELOAD`, `restartGame()` stops the
-    run sounds, re-primes `player_thrust` paused, resets the music channel,
-    clears the `(run)` AI state/groups through `scriptCleanupCallback`, and
-    deletes and reloads the five level strategies in JS `-reloadrun-` order
-    (`enemy`, `enemy_shot`, `buildings`, `player_ship`, `train`); it then
-    activates the buildings and player strategy nodes for the active lists,
-    initializes the player ship and misc state, sorts strategies, resets the
-    cameras, movement/easings, HUD, rewards, and last device; `runRestartFade`
-    then closes the game over menu and opens the game start menu, followed by
-    a 500 ms fade in with `ESE_GAME_RELOAD`. `setupRewards()` reads both menu selections
-    and calls `setBattleTime(battleTimeIndex)`, which sets the train node's
-    frame directly even while inactive, as in JS; the slow-heal timer is
-    enabled only when that reward is picked. The port runs that reset inline
-    in the fade coroutine rather than on the fade-out complete event (a
-    `PORT` note in the handler); the fade events still carry the JS fade
-    type. Only the first `restart_game` menu action event
-    (`NMenuEvent::ACTION_EVENT`, matched with `CalcCRC16( "restart_game" )`) is
-    accepted (`mRestartPicked`, reset when the game over menu opens). Opening
-    a menu drops `mShootHeld`/shield state and pauses timers/looping sounds;
-    music crossfades to ambient only if music is enabled and ambient is paused,
-    and back only when a gameplay menu (game_start/pause/settings/key_bindings)
-    closes. `ActionMgr.resetLastUsedDevice()` runs on init, restart, and game
-    over show. Clouds are initialized once with `initClouds()` on the initial load and
-    kept across restarts (`releaseLevelHandles()` doesn't clear
-    `mClouds`/`mCloudSpeed`; `destroy()` does), using JS's discrete `RandInt`
-    values; train off-screen positions use `Settings.getDeviceSizeHalf().w`.
-    The camera easing brakes as it nears 400 px
-    from the screen center, like the JavaScript game, so the ship stops
-    without overshoot, and the ship stays 90 px from the screen sides (60 px
-    while the boss screen is locked). The vertical edge stop resets the Y
-    easing at once. Boost and shield buttons use JS `EAP_UP`/`EAP_DOWN`/
-    `EAP_IDLE` states; their bars recharge while the button is up, hide at
-    full, and shield recharge waits for `EAP_UP`; unlimited boost stays full
-    and hides on release. The port-only developer switch `CRunState::mGodMode`
-    (false by default, OQ6) makes the player take no damage and have unlimited
-    boost. The
-    developer-only `device.cursor` settings from
-    `data/settings/settings.json` are applied by `MenuMgr.update()`: the engine
-    hides the cursor during gameplay when `hideDuringGamePlay` is true, keeps
-    it hidden in menus while the last input device is a gamepad, and locks it
-    to the window while windowed and hidden when `lockToWindow` is true. If the
-    platform can't lock the cursor to the window, hiding happens only in full
-    screen.
-- The load thread must only load what the main thread doesn't read while
-  it runs: object data, textures, lights, script groups, menus, and
-  strategies it doesn't activate. Sound loads on the main thread because
-  `CSoundMgr::update()` walks the sound groups every frame. `CScriptMgr`
-  serializes script execution with script builds and menu init, so
-  `main()` and the startup state keep running while the load thread
-  builds scripts; the main thread can also `Spawn()` and prepare scripts.
-  Until the load completes it must not activate, deactivate, or delete
-  strategies or touch objects and managers the load thread is loading.
-- Menus load and init on the thread. Init prepares the controls' scripts.
-  A `prepareOnInit` script with `forceUpdate` runs on the load thread, so
-  it must not play sounds or touch other main-thread state.
-  `data/objects/2d/menu/` holds the menu list table, tree files, `.menu`
-  and `.ctrl` files, and `menu_action.json`. `main_menu.cfg` has three
-  trees: `pause_tree` (pause, settings, key bindings, confirmation),
-  `game_start_tree`, and `game_over_tree`. `game_start.menu`,
-  `game_over.menu`, and `confirmation.menu` are modal (`<menu type="modal">`):
-  while the active menu is idle it ignores the user's Escape, Toggle, and Back
-  actions, while a control's own Back/Close action still runs (the menu stays
-  active during its action). The `(menu)` script group holds `defs.as`,
-  `uidefs.as`, `menu.as`, `menusettings.as`, `confirmbtn.as`, and the settings
-  and key binding control scripts; `uidefs.as` is also in `(main)` for
-  `NMenuEvent::ACTION_EVENT` in `CRunState`.
-  Menu script behavior follows JS: `Menu_TransIn` fades 0 to 1 and
-  `Menu_TransOut` keeps the menu visible, fades from its current alpha to 0,
-  and dispatches `TRANS_OUT END` on completion; `Menu_Show`/`Menu_Hide` finish
-  at once; control active/selected color tweens and the 80 ms fast-selected
-  scripts step like JS (`Control_Fast_Face_Selected_Exe_Act` included). The
-  game-over Ok button is `action_event`/`restart_game`, and `CRunState` handles
-  `NMenuEvent::ACTION_EVENT` by `CalcCRC16`. `ConfirmBtn_execute` sets the
-  confirmation Yes action to `script_execute`/`keybindReset` for
-  `Key_Binding_reset_btn` (port exit buttons use `quit_game`) and the Yes
-  button loads the custom `keybindReset="Control_OnKeybindReset"` script;
-  that resets/saves bindings, re-inits the key-binding rows, and dispatches
-  `BACK_ACTION`. Key-binding capture ignores keyboard Enter and Escape,
-  `key_binding_button_label.ctrl` has the `changed` script, and
-  `KeyBindBtn_bindButtonPress` prepares it for updated and unbound labels;
-  `KeyBindBtn_init` only disables nonconfigurable device labels. The desktop
-  fullscreen checkbox/Apply controls are the port's fullscreen UI (OQ3), so
-  the JS `fullscreen_toggle` key-binding row and action are intentionally
-  omitted from `key_binding_scroll_box.ctrl` and `controllerMapping.json`.
-  The settings dead-zone slider uses JS `DeadZoneSlider_InitStatus`/`execute`
-  names and saves immediately (engine Settings stores the 0-70 percent integer
-  instead of JS's 0-1 fraction, and the label uses printf `%d%%`); the port's
-  resolution/fullscreen/apply controls remain for resolution/fullscreen, while
-  sound check boxes keep the engine `SoundMgr` enable/type calls around the JS
-  control-state and music order. The key binding scroll box rows must match
-  the `playerVisible` actions in `controllerMapping.json`. Player choices go
-  in the save file `data/settings/usersettings.json`, never in
-  `settings.json`.
-- **`data/`** — Runtime assets: `objects/`, `settings/`,
-  `sound/`, `textures/`.
-- The game has no physics scene. A state that uses physics loads its
-  world group, steps it before its strategy updates, and creates its
-  physics sprites after the world loads.
+- **`source/game/`** — C++ host `CGame` (`main.cpp` and `game.cpp`); there are no
+  C++ states. `Create()` loads settings/cameras, starts sound, thread pool,
+  window, and gamepads, polls the first configure, shows a black frame, enables
+  the action event queue, creates the script engine, registers all bindings in
+  dependency order (`RegisterScripts()`, including AI, `NScriptCleanup`, and
+  global `scriptCleanupCallback`), builds `(main)`, prepares `main()` in its
+  own context list, and initializes elapsed time.
+- `PollEvents()` (bound for script) clears the action queue, polls window and
+  gamepads, keeps the newest resize for after the loop, answers focus
+  loss/gain (`pauseAll()`/`resumeAll()`, `CGamepadMgr::setFocus()`), calls
+  `CActionMgr::handleEvent()` then `CMenuMgr::handleEvent()`, and calls
+  `CSoundMgr::update()` once. Menus see every event in order and ignore raw
+  input until `MenuMgr.allow()`; `MenuMgr.handleEvent`/`SoundMgr.update` aren't
+  bound. `GameLoop()` runs `CScriptMgr::update()` (spawned scripts and
+  load-thread errors), then `main()` to its next `Suspend()`; it ends when
+  `main()` returns even if spawned scripts run. `~CGame()` calls
+  `waitForThreads()`, aborts errored main contexts, frees strategies, menus,
+  and physics worlds before `CScriptMgr::cleanup()`, then sound, gamepads, and
+  Vulkan. Scripts free only what their states loaded.
+- **`data/scripts/`** — `(main)` holds `state_defs.as`, `uidefs.as`,
+  `shared_utilities.as`, `shared_visual_utilities.as`, `state.as`,
+  `igamestate.as`, `startupstate.as`, `run/game_defs.as`, `runstate.as`,
+  `game.as`, `main.as`. `(menu)` holds `defs.as`, `uidefs.as`, shared
+  utilities, `run/game_defs.as`, `menu.as`, `menusettings.as`, `confirmbtn.as`,
+  resolution/fullscreen/dead-zone/apply controls, and `keybindbtn.as`. `(run)`
+  holds shared utilities, state/game defines, and the gameplay/AI scripts.
+- `main()` creates `CGame` and calls `gameLoop()` once per frame with
+  `Suspend()` between. `gameLoop()` changes state (a state-change frame returns
+  immediately), calls `PollEvents()`, reads events with `ActionMgr.pollEvent()`
+  (quit hides the window and ends the loop), restarts the frame timer via
+  `HighResTimer.restart()` on the first frame and after state changes, calls
+  `calcElapsedTime()`, state `update()`/`transform()`, `Device.beginFrame()`,
+  state `render()` (default draws strategies then menus), `Device.endFrame()`,
+  and `StatCounter.incCycle()`.
+- States derive from `iGameState` (`init`, `destroy`, `handleEvent`, `update`,
+  `transform`, `render`, `doStateChange`, `getNextState`); a state names its
+  successor and startup→run is the only change. `ScreenFade(current, final,
+  time, fadeType)` in `state.as` sets `CVisual` additive color and dispatches
+  `ESE_FADE_IN_START`/`ESE_FADE_OUT_START`/`ESE_FADE_IN_COMPLETE`/
+  `ESE_FADE_OUT_COMPLETE` with fadeType as code. `State_StartUpFadeIn` holds
+  250 ms black then fades 0→1 over 500 ms; `State_FadeIn` 500 ms in;
+  `State_FadeOut` 500 ms out. State IDs are in `state_defs.as` (example values:
+  `ESE_ASSET_LOAD_COMPLETE` 0x9007, `ESE_FADE_GAME_STATE_CHANGE` 0x9008,
+  `ESE_GAME_RELOAD` 0x9009).
+- `CStartUpState` (`startupstate.as`) loads `(startup)` and strategy/loader
+  list tables, `state/startup.loader` (`_startup_` logo/loading bar), sets
+  additive color black, disables actions, records load-count start, and spawns
+  `State_StartUpFadeIn`. On `ESE_FADE_IN_COMPLETE` with state-change code it
+  records load start and calls `LoadStartUpAssets()` via `SpawnByThread`. Each
+  frame it sets the bar to `GetLoadCount()` since `init()`, out of
+  `LOAD_FILE_COUNT` (184; update when assets change); the load logs the real
+  count ("StartUp State load complete!: N files"). On `ESE_ASSET_LOAD_COMPLETE`
+  (0x9007, sent at thread end) it loads sounds on the main thread, enables
+  actions, and schedules fade-out for max(now + 500 ms after sounds, load
+  start + 1500 ms `MIN_LOAD_TIME`); `update()` spawns `State_FadeOut` when due.
+  `ESE_FADE_OUT_COMPLETE` with that code changes to the run state. It
+  overrides `render()` to draw strategies only. A quit during load leaves
+  `_startup_`/`(startup)` frees to the host because `CGame` waits for the
+  thread; `CGame` stops passing events after quit.
+- `LoadStartUpAssets()` loads fonts, `controllerMapping.json`, the menu list
+  table, builds `(menu)`/`(run)` groups, calls `loadRunAssets()` (`runstate.as`:
+  object data groups `(run)`/`(menu)` and `-run-` strategies), loads menu
+  actions, and loads `(menu)`. Add run assets to `loadRunAssets()` and their
+  sprites to its strategies in XML.
+- `CRunState` (`runstate.as`): `init()` sets `gRunState` and collision signal
+  `runCollisionCallback`, spawns `State_FadeIn`, clears event queue, resets
+  last device, activates `pause_tree`/`game_start_tree`/`game_over_tree`,
+  transitions `game_start_tree`, calls `MenuMgr.allow()`, calls
+  `Run_RegisterAndLoadAI` synchronously, activates world strategies via
+  `initLevel()`, `initClouds()`, `initCameras()`, updates `_buildings_`,
+  initializes player ship, resets level state, initializes HUD (`Run 1`, bar
+  max 10/value 0), rewards, and easings, primes paused `player_thrust`, clears
+  `mRestartPicked`, and shuffles music. Clouds persist across restarts;
+  `destroy()` clears strategy handles, clouds, collision signal, and
+  `gRunState`.
+- `initPlayerShip()` prepares `fireTailAnim`, resets ship transform, collision
+  enable, bars, shield/fire-tail visibility, speed/boost/shield state, and
+  `mCollisionTimer`. `resetLevelState()` resets train, wreck spawn/max,
+  mini-boss, pest, boss, health, slow-heal, music, easings, and menu-paused
+  timers (`pauseGameTimers()`/`resumeGameTimers()` cover music, wreck spawn/
+  max, mini-boss, train, health, pest; slow-heal and ram timing stay
+  wall-clock). `initHud()` sets bar max 10/value 0 and `Run 1`;
+  `updateHudProgress()` updates bar/run text and enables pest spawns at run 2,
+  mini-bosses at run 3, health at run 3, and faster wreck spawns at runs
+  5/10/20/40.
+- `handleEvent`: focus loss opens `pause_tree` if no menu active;
+  `ESE_FADE_IN_START` pre-updates strategies/HUD/enemy/player for the game
+  start menu; `EGE_BUILDING_DESTROYED` dispatches `ESE_SHOW_GAME_OVER_MENU` when
+  `Run_AllBuildingsToBeDeleted()` is true; `EGE_BOSS_DEFEATED` ends boss music,
+  clears `mBossSprite`, resets `mMiniBossSpawnTimer`, and clears fought flags;
+  `ESE_SHOW_GAME_OVER_MENU` resets `mRestartPicked`/queue/last device,
+  transitions `game_over_tree`, crossfades to ambient, and fades mini-boss
+  loops/boss alarm; `NMenuEvent::ACTION_EVENT` accepts the first `restart_game`
+  match (`CalcCRC16`) guarded by `mRestartPicked` and spawns `runRestartFade`;
+  `ESE_FADE_OUT_COMPLETE` does nothing (reload runs inline in
+  `runRestartFade`). Raw events (`type < EVENT_USER`) handle shoot/shield
+  releases even in menus, then movement/shoot/rapid-fire/boost/shield while no
+  menu is active and the ship is alive, else release-only movement/boost in a
+  menu.
+- `update()` updates menus, detects menu edge changes to crossfade game/ambient
+  music, drop held fire/shield state, and pause/resume timers and looping
+  `(run)` sounds. With no menu active it runs easings and camera brake (400 px
+  soft limit), `handleBossScreenLock()`, `handleEnemySpawn()`, rapid fire,
+  train, clouds, radar, music rotation, slow heal, boost/shield bars, camera
+  increments/background wraps, wrap camera, vertical bounds (0.73/-0.92 half
+  design height), ship move, X clamp (90 px edge, 60 px during boss lock),
+  player/camera wrap, then strategy updates (manager, upper/lower HUD, enemy,
+  enemy shot, player). `handleEnemySpawn()` resets pest timer when a pest01
+  swarm ends; spawns pests (swarm/pest00, streak limit, blocked during
+  mini-boss/boss until `PEST_BATTLE_SPAWN_RUN` 15), wrecks up to `mWreck00Max`
+  (every 4th tick during boss battle; max timer raises cap to 30), mini-bosses
+  (random/streak-selected; both fought spawns boss), or health characters on
+  free buildings. `spawnMiniBoss()` creates `mini_boss_00_ship`/
+  `mini_boss_01_ship` above view; `spawnBoss()` creates `boss00_ship`, stores
+  `mBossSprite`, starts boss music. `handleBossScreenLock()` locks scrolling
+  while a vulnerable boss is in view, brakes the ship once within
+  `BOSS00_BRAKE_START_DIST`, ignores left/right/boost while braking, and
+  unlocks when the boss stops attacking or leaves the side.
+- `runRestartFade()` fades out 500 ms (`ESE_GAME_RELOAD`), calls `restartGame()`,
+  transitions `game_over_tree`, opens `displayGameStartMenu()`, and fades back
+  in 500 ms. `restartGame()` stops `(run)` audio, re-primes `player_thrust`,
+  resets music, calls `scriptCleanupCallback.call()` (`Run_ClearRunAI`),
+  releases strategy handles, deletes `_buildings_`/`_enemy_`/`_enemy_shot_`/
+  `_player_ship_`/`_train_`, loads `-reloadrun-` (enemy, enemy shot, buildings,
+  player ship, train), activates/reacquires strategies, updates buildings and
+  player behind the menu, resets level state, sorts strategies, resets cameras,
+  movement/easings, HUD, calls `setupRewards()`, and resets last device.
+  `setupRewards()` applies feature/battle-time picks: unlimited boost (starts
+  from `mGodMode`), double health (bar max/value 200, scale 0.6/0.5), slow
+  heal (2 s), rapid fire, shield overdrive (bar max/value 1.5×), and
+  `setBattleTime()` (world sprite frames, train frame, HUD colors). `mGodMode`
+  is a mutable developer switch, default false, granting damage immunity and
+  unlimited boost.
+- `transform()` runs menus, cameras, then strategies. `render()` draws
+  StrategyMgr, wrap passes (buildings/foreground/train when buildings camera
+  is outside `-4900..5000`; enemy/enemy shot in the wider `±4500` band),
+  enemy/enemy-shot/player/lower HUD, radar strip via
+  `Device.setViewport(0, 0, 1280, 66)` with `radarCamera1` then `radarCamera2`
+  passes (buildings, enemies, enemy shots, player), `Device.clearViewport()`,
+  upper HUD, and menus last. Runtime assets live under `data/`; the game has no
+  physics scene.
+
+## Scripts and Gameplay
+- `Run_RegisterAndLoadAI()` registers `AI_Enemy_Head` and every enemy
+  registrar/tree and stores `@Run_ClearRunAI` in `scriptCleanupCallback`.
+  `Run_ClearRunAI()` clears AI heads, enemy/health data, groups, and AI data.
+  `RunAIScript()` runs an AI head to completion. Per-enemy state lives in
+  `(run)` data records keyed by node unique id (`CWreck00Data`,
+  `CMiniBossData`, `CPest00Data`, `CPest01Data`, `CBossData`,
+  `CHealthCharacterData`); `gBuildingTypeOrder`/`gBuildingYOffset` follow
+  fixed `buildings.loader` order.
+- `collisionCallBack` in `runstate.as` owns hit/death effects and scoring:
+  shield child detection, wreck shot/ram, boss missile/mine/pest shots/ships,
+  mini-boss/boss rams via shared 1 s `mCollisionTimer`, health pickup, player
+  death, and player-shot branches for wreck00, health character, pest00/01,
+  mini-bosses, and boss. Because `prepare("die")` queues a coroutine,
+  synchronous `(run)` helpers perform prepare-time side effects first:
+  `Wreck00_ApplyHit`/`Wreck00_PrepareDie`/`Wreck00_TryRam`,
+  `Pest00_ApplyShotHit`/`Pest00_PrepareDie`/`Pest00_TryRam`, `Pest01_Killed`,
+  `MiniBoss00_ApplyShotHit`/`MiniBoss01_ApplyShotHit`/`MiniBoss01_PrepareDie`,
+  `Boss00_PrepareDie`, `HealthCharacter_Pickup`, and `Building_PrepareDie`.
+  Scores: wreck00 1 passive or 2 + building-save bonus aggressive (shaking
+  wreck00 heals 10 and adds 2); pest01 1 (+3 when swarm empties); pest00 2;
+  mini-boss 5/3 raising future kill thresholds; boss 10.
+  `Boss00_IsVulnerable`/`Boss00_ApplyShotHit` handle the 20-point hit bar,
+  interrupts, fire-rate increase, and 5 health. `Building_Die` dispatches
+  `EGE_BUILDING_DESTROYED`; `Boss00_PrepareDie` removes AI, dispatches
+  `EGE_BOSS_DEFEATED`, hides beam/bars, and restores a mid-attacked building;
+  `Boss00Ship_Die` falls with 10 bursts; `PlayerShip_Die` dispatches
+  `ESE_SHOW_GAME_OVER_MENU`. `Explode_animation` follows its target by node
+  unique id each frame, uses `forceUpdate` setup, suspends before its first
+  animation step, and destroys its node at end;
+  `EnemyShip_CheckForCollideWithPlayer` checks camera and shield-child
+  visibility and exits when a hit disables the sprite.
+- `PlayerShip_FireTailAnim` loops 24 fps while visible. `PlayAnim` holds
+  `sprite`, `frameCount`, `time`, `fps`, `counter`, `loop` and
+  `init(fps, loop = false, sprite = null)` (null keeps current sprite).
+  `HealthCharacter_Animation` loops 1.5 fps; `HealthCharacter_Hit` recycles that
+  character and help marker; pickup/heal stay in `runstate`. Shot hit scripts
+  `Wreck00Shot_Hit`/`Boss00Shot_Hit` hide the shot and let its flight script
+  destroy it out of view or at lifetime end; health shot/explosion prepare
+  effects run synchronously in `collisionCallBack()`.
+- Boss AI (`AI_Boss00`): descend, pick/move target, start attack, grow/retract
+  beam, destroy (7 s with shake), shoot, save building, end attack, hold, and
+  conditions; targets far buildings/empty spots, grows a 33 px beam over 1 s,
+  is vulnerable only while attacking (20-point bar/5 health), interrupts on
+  depletion, and fires homing missiles. `AI_Pest01_Group : IAIGroup` is a
+  docile flock that scatters/regroups and makes angry attack runs/evasive
+  moves, with Spawn/Flock/Scatter/Regroup/Shoot/Calm member leaves; pest00 has
+  Descend/Roam/Charge/Spin/Flee/SpinControl/Volley leaves and a 5-missile ring;
+  wreck00 uses lock caps/cooldowns for path/roam/building attacks; mini-boss 00
+  descends/flies/drops mines and 01 seeks the player and wraps.
+  `MiniBoss00Mine_Drop` uses `pow` (math add-on lacks `exp`); the boss beam
+  step is inlined because AngelScript rejects `&inout` for non-handle value
+  types like `CEasing`.
+- `shared_utilities.as` provides `Hold`, `WrapDelta`, `RandomArbitrary`,
+  `randomInt`, and `ShuffleIntArray`; the sprite utility script provides
+  `ColorTo`/`AlphaTo` coroutines and the visual utility script `ColorTo`.
+  `state.as` uses `NVisualUtils::ColorTo` for fades; menus use `AlphaTo` and
+  an 80 ms frame-exact hold for fast-selected states.
 
 ## Strategy and Menu Usage
-- The game's sprites are defined in XML under `data/objects/strategy/`.
-  `strategyListTable.json` maps a strategy to its `.strategy` templates and
-  `loaderListTable.json` maps a load group to `.loader` files.
-  `state/startup.loader` (loaded by file on the main thread, and the only
-  loader that activates) builds `_startup_`. The `-run-` group's loader
-  files, loaded on the load thread by `loadRunAssets()`, build the level's
-  strategies in JavaScript strategy order as closely as the bundled loader
-  allows: `run.loader` holds the non-reloaded strategies (background,
-  buildings back and front, foreground, lower HUD, upper HUD, in JavaScript
-  relative order), followed by the per-strategy loaders for buildings,
-  enemy, enemy shots, player ship, and train. The `-reloadrun-` group lists
-  the five level strategies that a restart deletes and reloads in JavaScript
-  order (enemy, enemy shot, buildings, player ship, train). A loader on the
-  load thread must not use `activate="true"`.
-- Engine-required strategy XML differences: `enemy.strategy` omits the
-  JavaScript `ai="true"` script option (the engine script table has no AI
-  option; each AI script is a normal script function that creates its tree
-  through `AIMgr`), and `enemy.strategy`/`playerShip.strategy` mark the
-  `explode` scripts `forceUpdate="true"` so their setup runs when prepared,
-  as JavaScript constructors do. `playerShip.strategy` and
-  `upper_hud.strategy` use `<filePath>` progress-bar control files
-  (`shieldbar.ctrl`, `boostbar.ctrl`, `healthbar.ctrl`,
-  `runprogressbar.ctrl`) instead of JavaScript's inline sprite lists and
-  stencil masks. AI XML trees load in `CRunState.init()` through
-  `Run_RegisterAndLoadAI` on the main thread before strategies activate,
-  since the startup load thread and startup load count (OQ8) can't load
-  them before the strategy loader as JavaScript does.
-- The `(run)` script group holds the level's sprite and AI scripts. A
-  sprite script that shouldn't act during the update that activates its
-  node behind a menu `Suspend()`s once first.
-
-## Port Scope and Retained Decisions
-- Touch/mobile parity is excluded per OQ2: no touch callbacks/fields,
-  `TOUCH_*` constants, mobile menus/counts, `LeftHandedCheckBox`, or mobile
-  settings branches.
-- Port-added desktop pause/game-over/settings controls and scripts remain per
-  OQ3 (resolution, fullscreen, apply, exit buttons, confirmation flow); the
-  JavaScript `fullscreen_toggle` key-binding row/action is intentionally
-  omitted in favor of the desktop fullscreen checkbox.
-- `CRunState::mGodMode` stays mutable and defaults false per OQ6.
-- The fixed `gBuildingTypeOrder`/`gBuildingYOffset` table depends on the
-  fixed `buildings.loader` order per OQ7; don't reorder buildings.
-- Startup keeps `LOAD_FILE_COUNT = 184` and the 250 ms black hold before the
-  500 ms fade in per OQ8.
-- Other retained engine adaptations in this port: AngelScript coroutines
-  for JavaScript script objects, destroy instead of node pooling,
-  cross-group helpers through `ScriptMgr`/`scriptCleanupCallback`, engine
-  `SoundMgr` calls for sound switches and playlists, `filePath` progress-bar
-  controls, bundled non-reloaded `run.loader` strategies, startup load-thread
-  loading, main-thread AI tree loading, and the documented menu/fade/slider
-  timing conventions.
+- Sprites live in XML under `data/objects/strategy/`.
+  `strategyListTable.json` maps strategies to `.strategy` templates and
+  `loaderListTable.json` maps load groups to `.loader` files.
+  `state/startup.loader` (main thread, only loader using `activate="true"`)
+  builds `_startup_`. The `-run-` group (`run.loader`, `buildings.loader`,
+  `enemy.loader`, `enemyshot.loader`, `playership.loader`, `train.loader`)
+  loads on the load thread via `loadRunAssets()` and builds the level
+  strategies; `run.loader` holds non-reloaded strategies (background, buildings
+  back/front, foreground, lower/upper HUD), followed by buildings, enemy,
+  enemy shots, player ship, and train. `-reloadrun-` orders enemy, enemy shot,
+  buildings, player ship, train. Load-thread loaders must not use
+  `activate="true"`.
+- Strategy XML uses `<filePath>` progress-bar controls (`shieldbar.ctrl`,
+  `boostbar.ctrl`, `healthbar.ctrl`, `runprogressbar.ctrl`), `forceUpdate` on
+  explode scripts, and ordinary script keys `ai_enemy`/`ai_boss` (no generic
+  script-table `ai` option; AI functions create trees through `AIMgr`). AI
+  trees load in `CRunState.init()` via `Run_RegisterAndLoadAI` on the main
+  thread before strategies activate.
+- `data/objects/2d/menu/` holds `menuListTable.json`, `main_menu.cfg`, `.menu`
+  and `.ctrl` files, and `menu_action.json` (default tree `pause_tree`).
+  `main_menu.cfg` has three trees: `pause_tree` (pause, settings, key bindings,
+  confirmation), `game_start_tree` (modal `game_start_menu`), and
+  `game_over_tree` (modal `game_over_menu`); `confirmation.menu` is also modal.
+  Modal menus ignore Escape/Toggle/Back while the top menu is idle; a running
+  control action still allows its own Back/Close.
+- `(menu)` holds `defs.as`, `uidefs.as`, shared utilities, `run/game_defs.as`,
+  `menu.as`, `menusettings.as`, `confirmbtn.as`, resolution/fullscreen/
+  dead-zone/apply controls, and `keybindbtn.as`; `uidefs.as` is also in
+  `(main)` for the menu/control/transition enums. `Menu_TransIn` fades 0→1;
+  `Menu_TransOut` keeps the menu visible while fading current alpha→0 and
+  dispatches `TRANS_OUT END`; `Menu_Show`/`Menu_Hide` complete at once. The
+  game-over Ok button uses `action_event`/`restart_game`; `CRunState` matches
+  it with `CalcCRC16` and guards with `mRestartPicked`. `ConfirmBtn_execute`
+  sets the confirmation Yes action to `quit_game` for Exit or
+  `script_execute`/`keybindReset` for `Key_Binding_reset_btn`; confirmation's
+  Yes button has `keybindReset="Control_OnKeybindReset"`, which resets/saves
+  bindings, re-inits key-binding rows, and dispatches `BACK_ACTION`.
+  Key-binding capture ignores keyboard Enter and Escape;
+  `key_binding_button_label.ctrl` has the `changed` script and
+  `KeyBindBtn_bindButtonPress` prepares it for updated/unbound labels;
+  `KeyBindBtn_init` disables only non-configurable device labels.
+- Fullscreening uses the Settings menu Full Screen checkbox + Apply; no
+  `fullscreen_toggle` key binding/row exists. The dead-zone slider
+  (`DeadZoneSlider_InitStatus`/`execute`) loads the saved 0–70 percentage, and
+  execute stores/saves it and refreshes Apply; label `GPad Deadzone: %d%%`.
+  `ApplyBtn_execute` applies the dead zone plus resolution/full-screen changes
+  and saves settings. Sound checkboxes use `Settings.saveSettings()` and
+  `SoundMgr.setEnabled`/`setTypeEnabled` around control-state/music updates.
+  Key-binding rows must match `playerVisible` actions in
+  `controllerMapping.json`. Player choices live in
+  `data/settings/usersettings.json`, never `settings.json`.
 
 ## Build
-- CMake ≥ 3.25, C++26, Linux (X11 + Wayland) and Windows.
-- Vulkan 1.3 headers, loader, and `glslc` (on Windows, the Vulkan SDK).
-  The build compiles `data/shaders/` to `.spv` files, which are build
-  outputs and ignored by git.
-  `sprite2d.vert` and `sprite2d.frag` draw all 2D.
+- CMake ≥ 3.25, C++26, Linux (X11 + Wayland) and Windows; needs Vulkan 1.3
+  headers, loader, and `glslc` (Vulkan SDK on Windows). CMake compiles
+  `data/shaders/` to `.spv` outputs (git-ignored); `sprite2d.vert`/`.frag` draw
+  all 2D.
 - Debug: `mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=Debug .. && make`
 - Release: `mkdir release && cd release && cmake -DCMAKE_BUILD_TYPE=Release .. && make`
-- Raspberry Pi 5: configure `build`/`release` with `-DVULKAN_PI5=ON` (the
-  CMake Debug/Release (Raspberry Pi) tasks do this and reuse the `build` and
-  `release` folders). This builds the separate single-texture Vulkan
-  device/renderer in `../library/vulkan/pi5/` and the separate shader set in
-  `data/shaders/pi5/`, instead of the desktop bindless renderer and shaders.
-  Desktop Linux/Windows builds configure without the option and never
-  compile the Pi 5 files or shaders.
+- Raspberry Pi 5: `-DVULKAN_PI5=ON` builds `../library/vulkan/pi5/` and
+  `data/shaders/pi5/` instead of the desktop renderer/shaders; desktop builds
+  compile only desktop files/shaders.
 - Scripts are read at startup, so script changes need no rebuild.
-- Windows smoke test on Linux: cross-build with MinGW-w64 through
-  `mingw-w64.cmake`, which makes the `vulkan-1` import library and
-  copies the system Vulkan headers, then run the `.exe` under Steam's
-  Proton, whose Wine passes Vulkan to the host driver. From `scriptInvaders/`:
+- Windows smoke test on Linux: cross-build with MinGW-w64 via
+  `mingw-w64.cmake` (makes `vulkan-1` import lib and copies system Vulkan
+  headers), then run under Steam's Proton (Wine passes Vulkan to the host
+  driver). From `scriptInvaders/`:
 
   ```bash
   cmake -S . -B mingw -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake -DCMAKE_BUILD_TYPE=Debug
@@ -407,29 +288,25 @@ same repository. Data and script groups for the level are named `(run)`.
       mingw/source/scriptInvaders.exe
   ```
 
-  `WINEPATH` finds MinGW's runtime DLLs. Wine isn't Windows: Howard still
-  builds with MSVC and tests on Windows. Check validation in the Linux
-  build; it isn't confirmed to run under Wine. GCC ignores
-  `#pragma comment(lib, ...)`, so list every Windows library in
-  `source/CMakeLists.txt`.
+  `WINEPATH` finds MinGW runtime DLLs. Wine isn't Windows; Howard also builds
+  with MSVC/tests on Windows. Validation is checked in the Linux build, not
+  confirmed under Wine. GCC ignores `#pragma comment(lib, ...)`, so list every
+  Windows library in `source/CMakeLists.txt`.
 
 ## Engine Integration
-- `CGame` initializes `CSoundMgr` in `Create()` and calls its `cleanup()`
-  in `~CGame()`.
-- The load thread loads `data/settings/controllerMapping.json` into
-  `CActionMgr`. `CStartUpState` turns actions off with
-  `ActionMgr.enableAction(false)` until the load completes, because
-  `CActionMgr::handleEvent()` runs on the main thread for every event and
-  only reads the bindings while actions are on.
-- Runtime sound data lives in `data/sound/`. The startup state loads the
-  sound list table and the `(menu)`, `(music)`, and `(run)` sound groups
-  when the load thread is done.
-- `CGame` calls `CGamepadMgr::init( "data/settings/gamecontrollerdb.txt" )`
-  after the window is created, `poll()` in `PollEvents()`, `setFocus()` on
-  window focus loss and gain, and `cleanup()` in `~CGame()`.
-- Load a sound group before any group whose playlists use its sounds (for
-  example `(music)` and `(menu)` before a level group), and free them in
-  the reverse order; `freeGroup()` throws otherwise.
-- `data/settings/settings.json` `<sound><channels>` sets the mixer channels per
-  sound type. Ambient is 0 (unused); dialog has 4 for the health character's
-  sounds. Raise a count before adding sounds of that type.
+- `CGame` initializes `CSoundMgr` in `Create()` and calls `cleanup()` in
+  `~CGame()`. The load thread loads `data/settings/controllerMapping.json` into
+  `CActionMgr`; `CStartUpState` calls `ActionMgr.enableAction(false)` until load
+  completes because `CActionMgr::handleEvent()` runs on the main thread for
+  every event and only reads bindings while actions are on.
+- Runtime sound data lives in `data/sound/`. The startup state loads the sound
+  list table and `(menu)`, `(music)`, and `(run)` groups when the load thread
+  finishes.
+- `CGame` calls `CGamepadMgr::init("data/settings/gamecontrollerdb.txt")` after
+  window creation, `poll()` in `PollEvents()`, `setFocus()` on window focus
+  loss/gain, and `cleanup()` in `~CGame()`.
+- Load a sound group before any group whose playlists use its sounds (e.g.
+  `(music)`/`(menu)` before `(run)`) and free them in reverse order;
+  `freeGroup()` throws otherwise.
+- `data/settings/settings.json` `sound.channels` sets mixer channels per type
+  (music 4, ambient 0, dialog 4, effect 16).
