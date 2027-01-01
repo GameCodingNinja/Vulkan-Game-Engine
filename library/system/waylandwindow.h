@@ -145,6 +145,12 @@ private:
     bool ShowDefaultCursor();
     bool CanHideCursor() const;
 
+    // Move the window so its client area is centered on the output
+    void ApplyCenter(int width, int height);
+
+    // Center once the compositor has left full screen and the output size is known
+    void UpdatePendingCenter();
+
     // Wayland globals
     struct wl_display* m_pDisplay;
     struct wl_registry* m_pRegistry;
@@ -179,6 +185,8 @@ private:
     // Track state
     bool m_configured;
     bool m_fullscreen;
+    bool m_configuredFullscreen;
+    bool m_pendingUnsetFullscreen;
     int m_width;
     int m_height;
 
@@ -196,6 +204,11 @@ private:
     int m_desktopY;
     int m_desktopWidth;
     int m_desktopHeight;
+
+    // A center request waiting for the compositor to leave full screen
+    bool m_centerPending;
+    int m_centerWidth;
+    int m_centerHeight;
 
     // Last known mouse position (for relative motion)
     int m_lastMouseX;

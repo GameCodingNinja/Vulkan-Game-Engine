@@ -452,6 +452,8 @@ CWaylandWindow::CWaylandWindow() :
     m_pPlasmaSurface(nullptr),
     m_configured(false),
     m_fullscreen(false),
+    m_configuredFullscreen(false),
+    m_pendingUnsetFullscreen(false),
     m_width(0),
     m_height(0),
     m_reportedWidth(0),
@@ -462,6 +464,9 @@ CWaylandWindow::CWaylandWindow() :
     m_desktopY(0),
     m_desktopWidth(0),
     m_desktopHeight(0),
+    m_centerPending(false),
+    m_centerWidth(0),
+    m_centerHeight(0),
     m_lastMouseX(0),
     m_lastMouseY(0),
     m_pointerEnterSerial(0),
@@ -733,6 +738,11 @@ void CWaylandWindow::Destroy()
     m_cursorHidden = false;
     m_pointerEnterSerial = 0;
     m_pDefaultCursor = nullptr;
+    m_configuredFullscreen = false;
+    m_pendingUnsetFullscreen = false;
+    m_centerPending = false;
+    m_centerWidth = 0;
+    m_centerHeight = 0;
 
 }
 
@@ -984,9 +994,22 @@ void CWaylandWindow::SetFullScreen(bool fullscreen)
     m_fullscreen = fullscreen;
 
     if( fullscreen )
-        xdg_toplevel_set_fullscreen(m_pToplevel, nullptr);
+    {
+        m_centerPending = false;
+
+        // Cancel a windowed request that hasn't reached the compositor yet
+        if( m_pendingUnsetFullscreen )
+            m_pendingUnsetFullscreen = false;
+        else
+            xdg_toplevel_set_fullscreen(m_pToplevel, nullptr);
+    }
     else
-        xdg_toplevel_unset_fullscreen(m_pToplevel);
+    {
+        // Send the request on the next poll, after a resize queued for this
+        // frame has taken effect, so the first committed windowed frame has
+        // the picked size instead of the full screen size
+        m_pendingUnsetFullscreen = true;
+    }
 
     ApplyMouseCursor();
     ApplyMouseLock();
@@ -1022,26 +1045,62 @@ void CWaylandWindow::SetSize(int width, int height)
 
 
 //
-//  DESC: Center a windowed window of the given client size on the output.
-//        Standard xdg-shell can't position a window; KDE's plasma shell
-//        protocol supplies absolute positioning, and other compositors
+//  DESC: Move the window so its client area is centered on the output
+//
+void CWaylandWindow::ApplyCenter(int width, int height)
+{
+    if( m_pPlasmaSurface == nullptr )
+        m_pPlasmaSurface = org_kde_plasma_shell_get_surface(m_pPlasmaShell, m_pSurface);
+
+    const int x = m_desktopX + ((m_desktopWidth - width) / 2);
+    const int y = m_desktopY + ((m_desktopHeight - height) / 2);
+
+    // The position takes effect on the surface's next commit, which the
+    // next presented frame makes
+    org_kde_plasma_surface_set_position(m_pPlasmaSurface, x, y);
+
+}
+
+
+//
+//  DESC: Center once the compositor has left full screen and the output size
+//        is known. Standard xdg-shell can't position a window; KDE's plasma
+//        shell protocol supplies absolute positioning, and other compositors
 //        keep their own placement.
+//
+void CWaylandWindow::UpdatePendingCenter()
+{
+    if( !m_centerPending )
+        return;
+
+    // Wait until the compositor has finished leaving full screen and the
+    // output mode gives the area to center on
+    if( m_fullscreen || m_configuredFullscreen ||
+        (m_pPlasmaShell == nullptr) || (m_pSurface == nullptr) ||
+        (m_desktopWidth <= 0) || (m_desktopHeight <= 0) )
+        return;
+
+    ApplyCenter(m_centerWidth, m_centerHeight);
+    m_centerPending = false;
+
+}
+
+
+//
+//  DESC: Center a windowed window of the given client size on the output.
+//        A request made while leaving full screen waits for the compositor's
+//        windowed configure before positioning.
 //
 void CWaylandWindow::CenterWindow(int width, int height)
 {
-    if( (m_pPlasmaShell != nullptr) && (m_pSurface != nullptr) &&
-        (m_desktopWidth > 0) && (m_desktopHeight > 0) )
-    {
-        if( m_pPlasmaSurface == nullptr )
-            m_pPlasmaSurface = org_kde_plasma_shell_get_surface(m_pPlasmaShell, m_pSurface);
+    if( (m_pPlasmaShell == nullptr) || (m_pSurface == nullptr) )
+        return;
 
-        const int x = m_desktopX + ((m_desktopWidth - width) / 2);
-        const int y = m_desktopY + ((m_desktopHeight - height) / 2);
+    m_centerWidth = width;
+    m_centerHeight = height;
+    m_centerPending = true;
+    UpdatePendingCenter();
 
-        // The position takes effect on the surface's next commit, which the
-        // next presented frame makes
-        org_kde_plasma_surface_set_position(m_pPlasmaSurface, x, y);
-    }
 }
 
 
@@ -1064,6 +1123,12 @@ void CWaylandWindow::PollEvents()
 {
     if( m_pDisplay == nullptr )
         return;
+
+    if( m_pendingUnsetFullscreen && (m_pToplevel != nullptr) )
+    {
+        m_pendingUnsetFullscreen = false;
+        xdg_toplevel_unset_fullscreen(m_pToplevel);
+    }
 
     // Flush outgoing requests
     wl_display_flush(m_pDisplay);
@@ -1232,6 +1297,7 @@ void CWaylandWindow::OnToplevelConfigure(struct xdg_toplevel* /*toplevel*/,
     // leaving full screen sends the size it saved, not the one SetSize() set.
     bool compositorSized = false;
     bool resizing = false;
+    bool fullscreen = false;
 
     const uint32_t * pState = static_cast<const uint32_t *>(states->data);
     const size_t stateCount = states->size / sizeof(uint32_t);
@@ -1241,8 +1307,23 @@ void CWaylandWindow::OnToplevelConfigure(struct xdg_toplevel* /*toplevel*/,
         if( pState[i] == XDG_TOPLEVEL_STATE_RESIZING )
             resizing = true;
 
+        if( pState[i] == XDG_TOPLEVEL_STATE_FULLSCREEN )
+            fullscreen = true;
+
         if( (pState[i] != XDG_TOPLEVEL_STATE_ACTIVATED) && (pState[i] != XDG_TOPLEVEL_STATE_SUSPENDED) )
             compositorSized = true;
+    }
+
+    const bool wasFullscreen = m_configuredFullscreen;
+    m_configuredFullscreen = fullscreen;
+
+    // Re-center when the compositor leaves full screen, even if the request
+    // came from outside the Settings menu
+    if( wasFullscreen && !fullscreen )
+    {
+        m_centerWidth = m_windowedWidth;
+        m_centerHeight = m_windowedHeight;
+        m_centerPending = true;
     }
 
     // If width/height are 0, the compositor is letting us choose
@@ -1264,6 +1345,8 @@ void CWaylandWindow::OnToplevelConfigure(struct xdg_toplevel* /*toplevel*/,
         m_height = m_windowedHeight;
     }
 
+    UpdatePendingCenter();
+
 }
 
 
@@ -1274,6 +1357,7 @@ void CWaylandWindow::OnOutputGeometry(int32_t x, int32_t y)
 {
     m_desktopX = x;
     m_desktopY = y;
+    UpdatePendingCenter();
 
 }
 
@@ -1287,6 +1371,7 @@ void CWaylandWindow::OnOutputMode(uint32_t flags, int32_t width, int32_t height)
     {
         m_desktopWidth = width;
         m_desktopHeight = height;
+        UpdatePendingCenter();
     }
 
 }

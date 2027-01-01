@@ -78,6 +78,9 @@ private:
     // Read the frame extents the window manager publishes on the window
     bool ReadFrameExtents(long & left, long & right, long & top, long & bottom);
 
+    // Whether the window manager has the full screen state on the window
+    bool IsFullScreenState() const;
+
     // Apply the current cursor visibility and pointer confinement state
     void ApplyMouseCursor();
     void ApplyMouseLock();
