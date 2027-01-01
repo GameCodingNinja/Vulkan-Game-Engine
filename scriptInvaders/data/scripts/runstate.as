@@ -19,6 +19,7 @@ const float CAMERA_EASING_SOFT_LIMIT = 400;
 const float CAMERA_EASING_BRAKE_DIST = 120;
 const float CAMERA_EASING_BRAKE_ACCEL = (CAMERA_EASING_SPEED * CAMERA_EASING_SPEED) / (2 * CAMERA_EASING_BRAKE_DIST);
 const float PLAYER_SCREEN_EDGE = 90;
+const float BATTLE_TIME_CROSSFADE_MS = 2000;
 
 // The game's collision signal callback needs the state
 CRunState @gRunState = null;
@@ -129,6 +130,17 @@ final class CRunState : iGameState
     int mMusicCounter = 0;
     CTimer mMusicTimer;
 
+    // Battle time (0 Daytime, 1 Nighttime, 2 Dawn) and its live crossfade state
+    CTimer mBattleTimeTimer;
+    int mBattleTimeIndex = 0;
+    int mBattleTimeFromIndex = 0;
+    int mBattleTimeToIndex = 0;
+    bool mBattleTimeTransitioning = false;
+    float mBattleTimeFadeElapsed = 0;
+    float mBattleTimeFadeAlpha = 0;
+    CColor mHudBkColorLerp;
+    CColor mHudFrameColorLerp;
+
     // Cached action ids
     int mLeftId = ActionMgr.getActionId( "left" );
     int mRightId = ActionMgr.getActionId( "right" );
@@ -216,6 +228,9 @@ final class CRunState : iGameState
 
         // Set up the HUD
         initHud();
+
+        // The run starts on the default Daytime Battle (restarts apply the game over menu's picker)
+        setBattleTime( 0 );
 
         // Initial reward flags and movement easings
         mUnlimitedBoost = mGodMode;
@@ -334,6 +349,18 @@ final class CRunState : iGameState
         mMusicTimer.reset( 300000 );
         mMusicTimer.resume();
 
+        // Battle time (0 Daytime, 1 Nighttime, 2 Dawn) and its live crossfade state
+        mBattleTimeTimer.reset( 180000 );
+        mBattleTimeTimer.resume();
+        mBattleTimeIndex = 0;
+        mBattleTimeFromIndex = 0;
+        mBattleTimeToIndex = 0;
+        mBattleTimeTransitioning = false;
+        mBattleTimeFadeElapsed = 0;
+        mBattleTimeFadeAlpha = 0;
+        mHudBkColorLerp = CColor( 1, 1, 1, 1 );
+        mHudFrameColorLerp = CColor( 1, 1, 1, 1 );
+
         mShootHeld = false;
         mRapidFireTime = 0;
         mSlowHealTimer.reset( 2000 );
@@ -359,11 +386,12 @@ final class CRunState : iGameState
     }
 
     //
-    //  DESC: Pause the music change and spawn timers (a menu is up)
+    //  DESC: Pause the music/battle time change and spawn timers (a menu is up)
     //
     void pauseGameTimers()
     {
         mMusicTimer.pause();
+        mBattleTimeTimer.pause();
         mWreck00SpawnTimer.pause();
         mMiniBossSpawnTimer.pause();
         mTrainTimer.pause();
@@ -373,11 +401,12 @@ final class CRunState : iGameState
     }
 
     //
-    //  DESC: Resume the music change and spawn timers (the menus closed)
+    //  DESC: Resume the music/battle time change and spawn timers (the menus closed)
     //
     void resumeGameTimers()
     {
         mMusicTimer.resume();
+        mBattleTimeTimer.resume();
         mWreck00SpawnTimer.resume();
         mMiniBossSpawnTimer.resume();
         mTrainTimer.resume();
@@ -507,8 +536,7 @@ final class CRunState : iGameState
         mHudProgressBar.setProgressBarValue( 0 );
 
         mPlayerRun = 1;
-        mHudRunFont.createFontString( "Run 1" );
-
+        mHudRunFont.createFontString( "Level 1" );
     }
 
     //
@@ -556,6 +584,17 @@ final class CRunState : iGameState
         {
             mMusicCounter = (mMusicCounter + 1) % int(mMusicAry.length());
             SoundMgr.playOnChannel( "music", SoundMgr.getSound( "(music)", getRotationMusic() ), 500, NDefs::ESND_FADE_STOP );
+        }
+    }
+
+    //
+    //  DESC: Change the battle time every 3 minutes (also during a boss battle)
+    //
+    void handleBattleTimeChange()
+    {
+        if( mBattleTimeTimer.expired(true) )
+        {
+            startBattleTimeTransition( (mBattleTimeIndex + 1) % 3 );
         }
     }
 
@@ -1033,8 +1072,12 @@ final class CRunState : iGameState
             // Move the radar strip with the run camera
             handleRadarMovement( easingVal );
 
-            // Change the music every 5 minutes (not during the boss battle)
+            // Change the music every 5 minutes and the battle time every 3 minutes
             handleMusicChange();
+            handleBattleTimeChange();
+
+            // Step the battle time crossfade
+            updateBattleTimeTransition();
 
             // Slow Heal Over Time: a small heal every 2 seconds. At full
             // health the bar goes, as the JavaScript game hides it.
@@ -2369,36 +2412,31 @@ final class CRunState : iGameState
     }
 
     //
-    //  DESC: Set the battle time (day, night, dawn): every world sprite's
-    //        frame variant, and the HUD colors
+    //  DESC: Get the HUD background/frame color for a battle time index
     //
-    void setBattleTime( int index = 0 )
+    CColor getHudBkColor( int index )
     {
-        setStrategyFrame( StrategyMgr.getStrategy( "_background_" ), index );
-        setStrategyFrame( StrategyMgr.getStrategy( "_buildingsback_" ), index );
-        setStrategyFrame( StrategyMgr.getStrategy( "_buildingsfront_" ), index );
-        setStrategyFrame( StrategyMgr.getStrategy( "_buildings_" ), index );
-        setStrategyFrame( StrategyMgr.getStrategy( "_forground_" ), index );
-
-        // Set the train's frame directly like the JavaScript game, even while
-        // the reloaded train strategy is inactive
-        CNode @trainNode = StrategyMgr.getStrategy( "_train_" ).getNode( "train" );
-        trainNode.getSprite().setFrame( uint(index) );
-
-        CColor bkColor( 0, 150, 255, 1 );
-        CColor frameColor( 48, 97, 153, 1 );
-
         if( index == 1 )
-        {
-            bkColor = CColor( 114, 114, 216, 1 );
-            frameColor = CColor( 56, 56, 108, 1 );
-        }
-        else if( index == 2 )
-        {
-            bkColor = CColor( 255, 190, 163, 1 );
-            frameColor = CColor( 125, 83, 94, 1 );
-        }
+            return CColor( 114, 114, 216, 1 );
+        if( index == 2 )
+            return CColor( 255, 190, 163, 1 );
+        return CColor( 0, 150, 255, 1 );
+    }
 
+    CColor getHudFrameColor( int index )
+    {
+        if( index == 1 )
+            return CColor( 56, 56, 108, 1 );
+        if( index == 2 )
+            return CColor( 125, 83, 94, 1 );
+        return CColor( 48, 97, 153, 1 );
+    }
+
+    //
+    //  DESC: Set the HUD colors from a background color and a frame/font color
+    //
+    void setHudColors( CColor &in bkColor, CColor &in frameColor )
+    {
         mLowerHudStrategy.getNode( "hud_background" ).getSprite().setColor( bkColor );
         mLowerHudStrategy.getNode( "hud_frame" ).getSprite().setColor( frameColor );
         mUpperHudStrategy.getNode( "hud_screen_frame" ).getSprite().setColor( frameColor );
@@ -2408,9 +2446,137 @@ final class CRunState : iGameState
     }
 
     //
-    //  DESC: Set every sprite of a strategy to a frame variant
+    //  DESC: Set the battle time (day, night, dawn) immediately: every
+    //        environment sprite's frame variant and alpha, and the HUD colors
     //
-    void setStrategyFrame( CStrategy @strategy, int frame )
+    void setBattleTime( int index = 0 )
+    {
+        int colorIndex = index;
+        if( (colorIndex < 0) || (colorIndex >= 3) )
+            colorIndex = 0;
+
+        mBattleTimeIndex = colorIndex;
+        setEnvironmentFrameAndAlpha( colorIndex, 1 );
+
+        CColor bkColor = getHudBkColor( colorIndex );
+        CColor frameColor = getHudFrameColor( colorIndex );
+        setHudColors( bkColor, frameColor );
+    }
+
+    //
+    //  DESC: Set the frame and alpha of every environment sprite (background,
+    //        clouds, city layers, foreground and train) for a crossfade pass
+    //
+    void setEnvironmentFrameAndAlpha( int frameIndex, float alpha )
+    {
+        setStrategyFrame( StrategyMgr.getStrategy( "_background_" ), frameIndex, alpha );
+        setStrategyFrame( StrategyMgr.getStrategy( "_buildingsback_" ), frameIndex, alpha );
+        setStrategyFrame( StrategyMgr.getStrategy( "_buildingsfront_" ), frameIndex, alpha );
+        setStrategyFrame( StrategyMgr.getStrategy( "_buildings_" ), frameIndex, alpha );
+        setStrategyFrame( StrategyMgr.getStrategy( "_forground_" ), frameIndex, alpha );
+
+        // Set the train's frame and alpha directly like the JavaScript game,
+        // even while the reloaded train strategy is inactive
+        CNode @trainNode = StrategyMgr.getStrategy( "_train_" ).getNode( "train" );
+        if( trainNode !is null )
+        {
+            CSprite @trainSprite = trainNode.getSprite();
+            if( trainSprite !is null )
+            {
+                trainSprite.setFrame( uint(frameIndex) );
+                trainSprite.setAlpha( alpha, true );
+            }
+        }
+    }
+
+    //
+    //  DESC: Start crossfading to the next battle time (the new theme fades in
+    //        over the current one)
+    //
+    void startBattleTimeTransition( int nextIndex )
+    {
+        mBattleTimeFromIndex = mBattleTimeIndex;
+        mBattleTimeToIndex = nextIndex;
+        mBattleTimeFadeElapsed = 0;
+        mBattleTimeFadeAlpha = 0;
+        mBattleTimeTransitioning = true;
+        setBattleTimeHudLerp( 0 );
+    }
+
+    //
+    //  DESC: Step the battle time crossfade (menus pause it)
+    //
+    void updateBattleTimeTransition()
+    {
+        if( !mBattleTimeTransitioning )
+            return;
+
+        mBattleTimeFadeElapsed += HighResTimer.getElapsedTime();
+
+        const float t = mBattleTimeFadeElapsed / BATTLE_TIME_CROSSFADE_MS;
+        if( t >= 1 )
+        {
+            mBattleTimeTransitioning = false;
+            mBattleTimeFadeElapsed = 0;
+            mBattleTimeFadeAlpha = 1;
+            setBattleTime( mBattleTimeToIndex );
+            return;
+        }
+
+        // Smooth ease
+        mBattleTimeFadeAlpha = t * t * (3 - 2 * t);
+        setBattleTimeHudLerp( mBattleTimeFadeAlpha );
+    }
+
+    //
+    //  DESC: Interpolate the HUD colors from the old battle time to the new one
+    //
+    void setBattleTimeHudLerp( float t )
+    {
+        CColor fromBk = getHudBkColor( mBattleTimeFromIndex );
+        CColor toBk = getHudBkColor( mBattleTimeToIndex );
+        mHudBkColorLerp = CColor(
+            fromBk.r + (toBk.r - fromBk.r) * t,
+            fromBk.g + (toBk.g - fromBk.g) * t,
+            fromBk.b + (toBk.b - fromBk.b) * t,
+            fromBk.a + (toBk.a - fromBk.a) * t );
+
+        CColor fromFrame = getHudFrameColor( mBattleTimeFromIndex );
+        CColor toFrame = getHudFrameColor( mBattleTimeToIndex );
+        mHudFrameColorLerp = CColor(
+            fromFrame.r + (toFrame.r - fromFrame.r) * t,
+            fromFrame.g + (toFrame.g - fromFrame.g) * t,
+            fromFrame.b + (toFrame.b - fromFrame.b) * t,
+            fromFrame.a + (toFrame.a - fromFrame.a) * t );
+
+        setHudColors( mHudBkColorLerp, mHudFrameColorLerp );
+    }
+
+    //
+    //  DESC: Render the environment layers (background, city layers, foreground
+    //        and train), including the wrap-around copies near the wrap point
+    //
+    void renderEnvironment()
+    {
+        StrategyMgr.render();
+
+        // The wrap-around camera fills the gap at the world's edge
+        const float buildingsX = mBuildingsCamera.getPos().x;
+
+        if( (buildingsX < NGameDefs::BUILDINGS_WRAP_RENDER_MIN) || (buildingsX > NGameDefs::BUILDINGS_WRAP_RENDER_MAX) )
+        {
+            mBuildingsStrategy.render( mWrapAroundCamera );
+            mForgroundStrategy.render( mForgroundCamera );
+
+            if( mTrainStrategy !is null )
+                mTrainStrategy.render( mTrainCamera );
+        }
+    }
+
+    //
+    //  DESC: Set every sprite of a strategy to a frame variant and alpha
+    //
+    void setStrategyFrame( CStrategy @strategy, int frame, float alpha )
     {
         // As in JS, set the variant on every active node unconditionally. All
         // the world-strategy sprites have the three frame variants (day/night/
@@ -2419,7 +2585,10 @@ final class CRunState : iGameState
         {
             CSprite @sprite = strategy.getActiveNode( i ).getSprite();
             if( sprite !is null )
+            {
                 sprite.setFrame( uint(frame) );
+                sprite.setAlpha( alpha, true );
+            }
         }
     }
 
@@ -2445,21 +2614,22 @@ final class CRunState : iGameState
     //
     void render() override
     {
-        StrategyMgr.render();
-
-        // The wrap-around camera fills the gap at the world's edge
-        const float buildingsX = mBuildingsCamera.getPos().x;
-
-        if( (buildingsX < NGameDefs::BUILDINGS_WRAP_RENDER_MIN) || (buildingsX > NGameDefs::BUILDINGS_WRAP_RENDER_MAX) )
+        if( mBattleTimeTransitioning )
         {
-            mBuildingsStrategy.render( mWrapAroundCamera );
-            mForgroundStrategy.render( mForgroundCamera );
-
-            if( mTrainStrategy !is null )
-                mTrainStrategy.render( mTrainCamera );
+            // Crossfade: draw the old environment theme, then the new one fading in over it
+            setEnvironmentFrameAndAlpha( mBattleTimeFromIndex, 1 );
+            renderEnvironment();
+            setEnvironmentFrameAndAlpha( mBattleTimeToIndex, mBattleTimeFadeAlpha );
+            renderEnvironment();
+            setEnvironmentFrameAndAlpha( mBattleTimeFromIndex, 1 );
+        }
+        else
+        {
+            renderEnvironment();
         }
 
         // The enemies across the wrap point, in a wider band than the buildings
+        const float buildingsX = mBuildingsCamera.getPos().x;
         if( (buildingsX < -NGameDefs::ENEMY_WRAP_RENDER_DIST) || (buildingsX > NGameDefs::ENEMY_WRAP_RENDER_DIST) )
         {
             mEnemyStrategy.render( mWrapAroundCamera );
@@ -2477,11 +2647,26 @@ final class CRunState : iGameState
         // by viewH*RADAR_SCALE; the Vulkan engine takes a design-space rect,
         // matching the radar cameras' 1280x66 projection in camera.lst.
         Device.setViewport( 0, 0, 1280, 66 );
-        mBuildingsStrategy.render( mRadarCamera1 );
+        if( mBattleTimeTransitioning )
+        {
+            // Crossfade the radar's buildings with the main scene
+            setStrategyFrame( mBuildingsStrategy, mBattleTimeFromIndex, 1 );
+            mBuildingsStrategy.render( mRadarCamera1 );
+            mBuildingsStrategy.render( mRadarCamera2 );
+            setStrategyFrame( mBuildingsStrategy, mBattleTimeToIndex, mBattleTimeFadeAlpha );
+            mBuildingsStrategy.render( mRadarCamera1 );
+            mBuildingsStrategy.render( mRadarCamera2 );
+            setStrategyFrame( mBuildingsStrategy, mBattleTimeFromIndex, 1 );
+        }
+        else
+        {
+            mBuildingsStrategy.render( mRadarCamera1 );
+            mBuildingsStrategy.render( mRadarCamera2 );
+        }
+
         mEnemyStrategy.render( mRadarCamera1 );
         mEnemyShotStrategy.render( mRadarCamera1 );
         mPlayerStrategy.render( mRadarCamera1 );
-        mBuildingsStrategy.render( mRadarCamera2 );
         mEnemyStrategy.render( mRadarCamera2 );
         mEnemyShotStrategy.render( mRadarCamera2 );
         mPlayerStrategy.render( mRadarCamera2 );

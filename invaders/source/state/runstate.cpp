@@ -68,6 +68,7 @@ namespace
     constexpr float PLAYER_SHIP_TOP_SPEED = 12.f;
     constexpr float PLAYER_SHIP_BOOST_TOP_SPEED = 16.f;
     constexpr int MAX_CLOUDS = 8;
+    constexpr float BATTLE_TIME_CROSSFADE_MS = 2000.f;
     constexpr int WRECK00_SHOT_ID = -2;
     constexpr int HEALTH_CHARACTER = -50;
     constexpr int HEALTH_HELP = -51;
@@ -234,6 +235,7 @@ void CRunState::Load()
 CRunState::CRunState()
     : m_scriptComponent(),
       m_musicTimer(),
+      m_battleTimeTimer(),
       m_wreck00SpawnTimer(),
       m_miniBossSpawnTimer(),
       m_healthSpawnTimer(),
@@ -310,7 +312,15 @@ CRunState::CRunState()
       m_bossBrakeDone(false),
       m_wreck00BossSpawnTick(0),
       m_musicAry(),
-      m_musicCounter(0)
+      m_musicCounter(0),
+      m_battleTimeIndex(0),
+      m_battleTimeFromIndex(0),
+      m_battleTimeToIndex(0),
+      m_battleTimeTransitioning(false),
+      m_battleTimeFadeElapsed(0.f),
+      m_battleTimeFadeAlpha(0.f),
+      m_hudBkColorLerp(),
+      m_hudFrameColorLerp()
 {
 }   // Constructer
 
@@ -429,6 +439,9 @@ void CRunState::Init()
 
     // Init the misc objects
     initMiscObjects();
+
+    // The run starts on the default Daytime Battle (restarts apply the game over menu's picker)
+    setBattleTime( 0 );
 
     m_hudProgressBar->setProgressBarMaxValue( 10.f );
     m_hudProgressBar->setProgressBarValue( 0.f );
@@ -607,6 +620,17 @@ void CRunState::initMiscObjects()
     m_slowHealTimer.Reset( 2000.0 );
     m_slowHealTimer.Disable();
     m_musicTimer.Reset( 300000.0 );
+    m_battleTimeTimer.Reset( 180000.0 );
+
+    // Battle time (0 Daytime, 1 Nighttime, 2 Dawn) and its live crossfade state
+    m_battleTimeIndex = 0;
+    m_battleTimeFromIndex = 0;
+    m_battleTimeToIndex = 0;
+    m_battleTimeTransitioning = false;
+    m_battleTimeFadeElapsed = 0.f;
+    m_battleTimeFadeAlpha = 0.f;
+    m_hudBkColorLerp.reset();
+    m_hudFrameColorLerp.reset();
 
     m_wreck00SpawnTimer.Reset( 2500.0 );
     m_miniBossSpawnTimer.Reset( randomInt( 30000, 130000 ) );
@@ -732,6 +756,7 @@ void CRunState::resetMusicChannel()
 void CRunState::pauseGameTimers()
 {
     m_musicTimer.Pause();
+    m_battleTimeTimer.Pause();
     m_wreck00SpawnTimer.Pause();
     m_miniBossSpawnTimer.Pause();
     m_train.timer.Pause();
@@ -748,6 +773,7 @@ void CRunState::pauseGameTimers()
 void CRunState::resumeGameTimers()
 {
     m_musicTimer.Resume();
+    m_battleTimeTimer.Resume();
     m_wreck00SpawnTimer.Resume();
     m_miniBossSpawnTimer.Resume();
     m_train.timer.Resume();
@@ -836,68 +862,194 @@ void CRunState::setupRewards()
 
 
 //
-//  DESC: Set the battle time (day, night, dawn): every world sprite's
-//        frame variant, and the HUD colors
+//  DESC: Set the battle time (day, night, dawn) immediately: every
+//        environment sprite's frame variant and alpha, and the HUD colors
 //
 void CRunState::setBattleTime( int index )
 {
-    if( m_bkgStrategy != nullptr )
-        setStrategyFrame( *m_bkgStrategy, index );
-
-    if( m_buildingsBackStrategy != nullptr )
-        setStrategyFrame( *m_buildingsBackStrategy, index );
-
-    if( m_buildingsFrontStrategy != nullptr )
-        setStrategyFrame( *m_buildingsFrontStrategy, index );
-
-    if( m_buildingsStrategy != nullptr )
-        setStrategyFrame( *m_buildingsStrategy, index );
-
-    if( m_forgroundStrategy != nullptr )
-        setStrategyFrame( *m_forgroundStrategy, index );
-
-    // Set the train's frame directly as the JavaScript game does, even while
-    // the reloaded train strategy is inactive
-    CNode * pTrainNode = CStrategyMgr::Instance().getStrategy( "_train_" ).getNode( "train" );
-    if( (pTrainNode != nullptr) && (pTrainNode->getSprite() != nullptr) &&
-        (index >= 0) && (index < static_cast<int>(pTrainNode->getSprite()->getFrameCount())) )
-    {
-        pTrainNode->getSprite()->setFrame( static_cast<uint>( index ) );
-    }
-
     int colorIndex = index;
     if( (colorIndex < 0) || (colorIndex >= static_cast<int>(m_hudBkColor.size())) )
         colorIndex = 0;
 
-    if( m_lowerHudStrategy != nullptr )
-    {
-        m_lowerHudStrategy->getNode( "hud_background" )->getSprite()->setColor( m_hudBkColor[colorIndex] );
-        m_lowerHudStrategy->getNode( "hud_frame" )->getSprite()->setColor( m_hudFrameColor[colorIndex] );
-    }
-
-    if( m_upperHudStrategy != nullptr )
-    {
-        m_upperHudStrategy->getNode( "hud_screen_frame" )->getSprite()->setColor( m_hudFrameColor[colorIndex] );
-        m_upperHudStrategy->getNode( "run_background" )->getSprite()->setColor( m_hudBkColor[colorIndex] );
-        m_upperHudStrategy->getNode( "run_frame" )->getSprite()->setColor( m_hudFrameColor[colorIndex] );
-        m_upperHudStrategy->getNode( "run_font" )->getSprite()->setColor( m_hudFrameColor[colorIndex] );
-    }
+    m_battleTimeIndex = colorIndex;
+    setEnvironmentFrameAndAlpha( colorIndex, 1.f );
+    setHudColors( m_hudBkColor[colorIndex], m_hudFrameColor[colorIndex] );
 
 }   // setBattleTime
 
 
 //
-//  DESC: Set every active sprite of a strategy to a frame variant
+//  DESC: Set the frame and alpha of every environment sprite (background,
+//        clouds, city layers, foreground and train) for a battle time
+//        crossfade pass
 //
-void CRunState::setStrategyFrame( CStrategy & rStrategy, int frame )
+void CRunState::setEnvironmentFrameAndAlpha( int frameIndex, float alpha )
+{
+    if( m_bkgStrategy != nullptr )
+        setStrategyFrame( *m_bkgStrategy, frameIndex, alpha );
+
+    if( m_buildingsBackStrategy != nullptr )
+        setStrategyFrame( *m_buildingsBackStrategy, frameIndex, alpha );
+
+    if( m_buildingsFrontStrategy != nullptr )
+        setStrategyFrame( *m_buildingsFrontStrategy, frameIndex, alpha );
+
+    if( m_buildingsStrategy != nullptr )
+        setStrategyFrame( *m_buildingsStrategy, frameIndex, alpha );
+
+    if( m_forgroundStrategy != nullptr )
+        setStrategyFrame( *m_forgroundStrategy, frameIndex, alpha );
+
+    // Set the train's frame and alpha directly as the JavaScript game does,
+    // even while the reloaded train strategy is inactive
+    CNode * pTrainNode = CStrategyMgr::Instance().getStrategy( "_train_" ).getNode( "train" );
+    if( (pTrainNode != nullptr) && (pTrainNode->getSprite() != nullptr) )
+    {
+        CSprite * pTrainSprite = pTrainNode->getSprite();
+        if( (frameIndex >= 0) && (frameIndex < static_cast<int>(pTrainSprite->getFrameCount())) )
+            pTrainSprite->setFrame( static_cast<uint>( frameIndex ) );
+
+        pTrainSprite->setAlpha( alpha, true );
+    }
+
+}   // setEnvironmentFrameAndAlpha
+
+
+//
+//  DESC: Set the HUD colors from a background color and a frame/font color
+//
+void CRunState::setHudColors( const CColor<float> & bkColor, const CColor<float> & frameColor )
+{
+    if( m_lowerHudStrategy != nullptr )
+    {
+        m_lowerHudStrategy->getNode( "hud_background" )->getSprite()->setColor( bkColor );
+        m_lowerHudStrategy->getNode( "hud_frame" )->getSprite()->setColor( frameColor );
+    }
+
+    if( m_upperHudStrategy != nullptr )
+    {
+        m_upperHudStrategy->getNode( "hud_screen_frame" )->getSprite()->setColor( frameColor );
+        m_upperHudStrategy->getNode( "run_background" )->getSprite()->setColor( bkColor );
+        m_upperHudStrategy->getNode( "run_frame" )->getSprite()->setColor( frameColor );
+        m_upperHudStrategy->getNode( "run_font" )->getSprite()->setColor( frameColor );
+    }
+
+}   // setHudColors
+
+
+//
+//  DESC: Start crossfading to the next battle time (the new theme fades in
+//        over the current one)
+//
+void CRunState::startBattleTimeTransition( int nextIndex )
+{
+    m_battleTimeFromIndex = m_battleTimeIndex;
+    m_battleTimeToIndex = nextIndex;
+    m_battleTimeFadeElapsed = 0.f;
+    m_battleTimeFadeAlpha = 0.f;
+    m_battleTimeTransitioning = true;
+    setBattleTimeHudLerp( 0.f );
+
+}   // startBattleTimeTransition
+
+
+//
+//  DESC: Step the battle time crossfade. Runs only while gameplay is active
+//        (menus pause it)
+//
+void CRunState::updateBattleTimeTransition()
+{
+    if( !m_battleTimeTransitioning )
+        return;
+
+    m_battleTimeFadeElapsed += static_cast<float>( CHighResTimer::Instance().GetElapsedTime() );
+
+    const float t = m_battleTimeFadeElapsed / BATTLE_TIME_CROSSFADE_MS;
+    if( t >= 1.f )
+    {
+        m_battleTimeTransitioning = false;
+        m_battleTimeFadeElapsed = 0.f;
+        m_battleTimeFadeAlpha = 1.f;
+        setBattleTime( m_battleTimeToIndex );
+        return;
+    }
+
+    // Smooth ease
+    m_battleTimeFadeAlpha = t * t * (3.f - 2.f * t);
+    setBattleTimeHudLerp( m_battleTimeFadeAlpha );
+
+}   // updateBattleTimeTransition
+
+
+//
+//  DESC: Interpolate the HUD colors from the old battle time to the new one
+//        (t 0..1)
+//
+void CRunState::setBattleTimeHudLerp( float t )
+{
+    setColorLerp( m_hudBkColorLerp, m_hudBkColor[m_battleTimeFromIndex],
+        m_hudBkColor[m_battleTimeToIndex], t );
+    setColorLerp( m_hudFrameColorLerp, m_hudFrameColor[m_battleTimeFromIndex],
+        m_hudFrameColor[m_battleTimeToIndex], t );
+    setHudColors( m_hudBkColorLerp, m_hudFrameColorLerp );
+
+}   // setBattleTimeHudLerp
+
+
+//
+//  DESC: Write the color between from and to (t 0..1) into out
+//
+void CRunState::setColorLerp( CColor<float> & out, const CColor<float> & from,
+    const CColor<float> & to, float t )
+{
+    out.r = from.r + (to.r - from.r) * t;
+    out.g = from.g + (to.g - from.g) * t;
+    out.b = from.b + (to.b - from.b) * t;
+    out.a = from.a + (to.a - from.a) * t;
+
+}   // setColorLerp
+
+
+//
+//  DESC: Render the environment layers (background, city layers, foreground
+//        and train), including the wrap-around copies near the wrap point
+//
+void CRunState::renderEnvironment()
+{
+    CStrategyMgr::Instance().render();
+
+    const float buildingsX = m_buildingsCamera->getPos().x;
+
+    // Render with the wrap around camera when we exceed the range of the buildings
+    if( (buildingsX < BUILDINGS_WRAP_RENDER_MIN) || (buildingsX > BUILDINGS_WRAP_RENDER_MAX) )
+    {
+        m_buildingsStrategy->render( *m_wrapAroundCamera );
+        m_forgroundStrategy->render( *m_forgroundCamera );
+
+        if( m_train.strategy != nullptr )
+            m_train.strategy->render( *m_train.camera );
+    }
+
+}   // renderEnvironment
+
+
+//
+//  DESC: Set every active sprite of a strategy to a frame variant and alpha
+//
+void CRunState::setStrategyFrame( CStrategy & rStrategy, int frame, float alpha )
 {
     for( const auto & upNode : rStrategy.getActiveNodes() )
     {
-        if( (upNode->getType() == ENodeType::SPRITE) &&
-            (frame >= 0) &&
-            (frame < static_cast<int>(upNode->getSprite()->getFrameCount())) )
+        if( upNode->getType() == ENodeType::SPRITE )
         {
-            upNode->getSprite()->setFrame( static_cast<uint>( frame ) );
+            CSprite * pSprite = upNode->getSprite();
+            if( pSprite != nullptr )
+            {
+                if( (frame >= 0) && (frame < static_cast<int>(pSprite->getFrameCount())) )
+                    pSprite->setFrame( static_cast<uint>( frame ) );
+
+                pSprite->setAlpha( alpha, true );
+            }
         }
     }
 
@@ -1509,6 +1661,22 @@ void CRunState::handleMusicChange()
     }
 
 }   // handleMusicChange
+
+
+//
+//  DESC: Handle changing the battle time every 3 minutes (also during a
+//        boss battle)
+//
+void CRunState::handleBattleTimeChange()
+{
+    if( m_battleTimeTimer.Expired( true ) )
+    {
+        // Crossfade to the next battle time: Daytime -> Nighttime -> Dawn -> Daytime
+        startBattleTimeTransition(
+            (m_battleTimeIndex + 1) % static_cast<int>( m_hudBkColor.size() ) );
+    }
+
+}   // handleBattleTimeChange
 
 
 //
@@ -2921,8 +3089,12 @@ void CRunState::Update()
         // Handle the radar movement
         handleRadarMovement( easingVal );
 
-        // Handle changing the music every 5 minutes
+        // Handle changing the music every 5 minutes and the battle time every 3 minutes
         handleMusicChange();
+        handleBattleTimeChange();
+
+        // Step the battle time crossfade
+        updateBattleTimeTransition();
 
         if( m_slowHealTimer.Expired( true ) )
         {
@@ -3106,19 +3278,21 @@ void CRunState::Transform()
 //
 void CRunState::render()
 {
-    CStrategyMgr::Instance().render();
+    if( m_battleTimeTransitioning )
+    {
+        // Crossfade: draw the old environment theme, then the new one fading in over it
+        setEnvironmentFrameAndAlpha( m_battleTimeFromIndex, 1.f );
+        renderEnvironment();
+        setEnvironmentFrameAndAlpha( m_battleTimeToIndex, m_battleTimeFadeAlpha );
+        renderEnvironment();
+        setEnvironmentFrameAndAlpha( m_battleTimeFromIndex, 1.f );
+    }
+    else
+    {
+        renderEnvironment();
+    }
 
     const float buildingsX = m_buildingsCamera->getPos().x;
-
-    // Render with the wrap around camera when we exceed the range of the buildings
-    if( (buildingsX < BUILDINGS_WRAP_RENDER_MIN) || (buildingsX > BUILDINGS_WRAP_RENDER_MAX) )
-    {
-        m_buildingsStrategy->render( *m_wrapAroundCamera );
-        m_forgroundStrategy->render( *m_forgroundCamera );
-
-        if( m_train.strategy != nullptr )
-            m_train.strategy->render( *m_train.camera );
-    }
 
     // Render the enemies across the wrap around in a wider band than the buildings
     if( (buildingsX < -ENEMY_WRAP_RENDER_DIST) || (buildingsX > ENEMY_WRAP_RENDER_DIST) )
@@ -3139,11 +3313,26 @@ void CRunState::render()
     CDevice::Instance().setViewport(
         0.f, 0.f, deviceSize.w, RADAR_STRIP_HEIGHT );
 
-    m_buildingsStrategy->render( *m_radarCamera1 );
+    if( m_battleTimeTransitioning )
+    {
+        // Crossfade the radar's buildings with the main scene
+        setStrategyFrame( *m_buildingsStrategy, m_battleTimeFromIndex, 1.f );
+        m_buildingsStrategy->render( *m_radarCamera1 );
+        m_buildingsStrategy->render( *m_radarCamera2 );
+        setStrategyFrame( *m_buildingsStrategy, m_battleTimeToIndex, m_battleTimeFadeAlpha );
+        m_buildingsStrategy->render( *m_radarCamera1 );
+        m_buildingsStrategy->render( *m_radarCamera2 );
+        setStrategyFrame( *m_buildingsStrategy, m_battleTimeFromIndex, 1.f );
+    }
+    else
+    {
+        m_buildingsStrategy->render( *m_radarCamera1 );
+        m_buildingsStrategy->render( *m_radarCamera2 );
+    }
+
     m_enemyStrategy->render( *m_radarCamera1 );
     m_enemyShotStrategy->render( *m_radarCamera1 );
     m_playerStrategy->render( *m_radarCamera1 );
-    m_buildingsStrategy->render( *m_radarCamera2 );
     m_enemyStrategy->render( *m_radarCamera2 );
     m_enemyShotStrategy->render( *m_radarCamera2 );
     m_playerStrategy->render( *m_radarCamera2 );

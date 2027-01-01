@@ -154,6 +154,23 @@ are named `(run)`.
   passes (buildings, enemies, enemy shots, player), `Device.clearViewport()`,
   upper HUD, and menus last. Runtime assets live under `data/`; the game has no
   physics scene.
+- **Battle time cycle** — `mBattleTimeTimer` advances `mBattleTimeIndex`
+  every 3 minutes: 0 Daytime → 1 Nighttime → 2 Dawn → 0 (fresh runs start
+  Daytime; `setupRewards()` applies the game-over `battle_time_btn_lst` picker
+  as the next run's starting index). `setBattleTime()` sets the frame and alpha
+  of the environment strategies (`_background_`, `_buildingsback_`,
+  `_buildingsfront_`, `_buildings_`, `_forground_`, train) and the HUD colors;
+  the default `tintAlphaBlend` shader blends the alpha fades.
+  `handleBattleTimeChange()` starts `startBattleTimeTransition()` every
+  3 minutes, including during a boss battle; `render()` draws the old theme,
+  then the new theme at `mBattleTimeFadeAlpha` via `renderEnvironment()`,
+  restores the old frame/alpha 1 before HUD and gameplay, while the radar's
+  buildings crossfade the same way and HUD colors lerp
+  (`setBattleTimeHudLerp()`). The transition is 2 seconds with a smooth ease
+  (`BATTLE_TIME_CROSSFADE_MS`). Menus pause `mBattleTimeTimer` and the
+  transition; it resets on each run/restart. The music rotation uses the
+  5-minute `mMusicTimer` (`handleMusicChange()`); it is skipped during a boss
+  battle and `endBossMusic()` resets only `mMusicTimer`.
 
 ## Scripts and Gameplay
 - `Run_RegisterAndLoadAI()` registers `AI_Enemy_Head` and every enemy

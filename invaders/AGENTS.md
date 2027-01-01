@@ -143,6 +143,23 @@ height matching the 66 px strip. Upper HUD text is `Level 1` / `Level N`.
     `±4500` band, enemy/enemy-shot/player/lower HUD, the radar strip in a
     `deviceSize.w × 66` design-space viewport with `radarCamera1` then
     `radarCamera2` passes, `clearViewport()`, upper HUD, and menus last.
+- **Battle time cycle** — `m_battleTimeTimer` advances `m_battleTimeIndex`
+  every 3 minutes: 0 Daytime → 1 Nighttime → 2 Dawn → 0 (fresh runs start
+  Daytime; `setupRewards()` applies the game-over `battle_time_btn_lst` picker
+  as the next run's starting index). `setBattleTime()` sets the frame and alpha
+  of the environment strategies (`_background_`, `_buildingsback_`,
+  `_buildingsfront_`, `_buildings_`, `_forground_`, train) and the HUD colors;
+  the default `tintAlphaBlend` shader blends the alpha fades.
+  `handleBattleTimeChange()` starts `startBattleTimeTransition()` every
+  3 minutes, including during a boss battle; `render()` draws the old theme,
+  then the new theme at `m_battleTimeFadeAlpha` via `renderEnvironment()`,
+  restores the old frame/alpha 1 before HUD and gameplay, while the radar's
+  buildings crossfade the same way and HUD colors lerp
+  (`setBattleTimeHudLerp()`). The transition is 2 seconds with a smooth ease
+  (`BATTLE_TIME_CROSSFADE_MS`). Menus pause `m_battleTimeTimer` and the
+  transition; it resets on each run/restart. The music rotation uses the
+  5-minute `m_musicTimer` (`handleMusicChange()`); it is skipped during a boss
+  battle and `endBossMusic()` resets only `m_musicTimer`.
 - **`data/`** — Runtime assets: `objects/`, `settings/`, `sound/`, `textures/`.
   The game has no physics scene.
 

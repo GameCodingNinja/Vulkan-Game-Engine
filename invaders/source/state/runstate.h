@@ -110,10 +110,10 @@ private:
     // Reset the level's cameras to their loaded transforms
     void resetCameras();
 
-    // Pause the music change and spawn timers (a menu is up)
+    // Pause the music/battle time change and spawn timers (a menu is up)
     void pauseGameTimers();
 
-    // Resume the music change and spawn timers (the menus closed)
+    // Resume the music/battle time change and spawn timers (the menus closed)
     void resumeGameTimers();
 
     // Raise or drop the player ship shield
@@ -122,9 +122,26 @@ private:
     // Apply the game over menu's feature pick
     void setupRewards();
 
-    // Set the battle time (day, night, dawn): every world sprite's
-    // frame variant, and the HUD colors
+    // Set the battle time (day, night, dawn) immediately: every environment
+    // sprite's frame variant and alpha, and the HUD colors
     void setBattleTime( int index = 0 );
+
+    // Set the frame and alpha of every environment sprite for a battle time
+    // crossfade pass
+    void setEnvironmentFrameAndAlpha( int frameIndex, float alpha );
+
+    // Set the HUD colors from a background color and a frame/font color
+    void setHudColors( const CColor<float> & bkColor, const CColor<float> & frameColor );
+
+    // Start and step the live battle time crossfade
+    void startBattleTimeTransition( int nextIndex );
+    void updateBattleTimeTransition();
+    void setBattleTimeHudLerp( float t );
+    void setColorLerp( CColor<float> & out, const CColor<float> & from,
+        const CColor<float> & to, float t );
+
+    // Render the environment layers (main view plus the wrap-around copies)
+    void renderEnvironment();
 
     // Set the game start menu's default messages and show it
     void displayGameStartMenu();
@@ -132,8 +149,8 @@ private:
     // Restart the run after the game over menu's Ok
     void restartGame();
 
-    // Set every active sprite of a strategy to a frame variant
-    void setStrategyFrame( CStrategy & rStrategy, int frame );
+    // Set every active sprite of a strategy to a frame variant and alpha
+    void setStrategyFrame( CStrategy & rStrategy, int frame, float alpha = 1.f );
 
     // Fire a player shot
     void firePlayerShot();
@@ -166,6 +183,9 @@ private:
 
     // Handle changing the music every 5 minutes
     void handleMusicChange();
+
+    // Handle changing the battle time every 3 minutes (also during a boss battle)
+    void handleBattleTimeChange();
     const std::string & getRotationMusic() const;
 
     // Boss battle music
@@ -222,6 +242,7 @@ private:
 
     // The timers paused while a menu is up
     CTimer m_musicTimer;
+    CTimer m_battleTimeTimer;
     CTimer m_wreck00SpawnTimer;
     CTimer m_miniBossSpawnTimer;
     CTimer m_healthSpawnTimer;
@@ -336,6 +357,16 @@ private:
     // Music rotation
     std::array<std::string, 3> m_musicAry;
     int m_musicCounter;
+
+    // Battle time cycle and live crossfade state
+    int m_battleTimeIndex;
+    int m_battleTimeFromIndex;
+    int m_battleTimeToIndex;
+    bool m_battleTimeTransitioning;
+    float m_battleTimeFadeElapsed;
+    float m_battleTimeFadeAlpha;
+    CColor<float> m_hudBkColorLerp;
+    CColor<float> m_hudFrameColorLerp;
 };
 
 #endif  // __run_state_h__
