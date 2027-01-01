@@ -8,7 +8,7 @@
 // The number of files LoadStartUpAssets() loads, which fill the loading
 // bar, as the JavaScript engine's STARTUP_ASSET_COUNT does. The load logs
 // the real count when it's done; update this when it changes.
-const int LOAD_FILE_COUNT = 131;
+const int LOAD_FILE_COUNT = 130;
 
 // Minimum time the logo stays visible (ms), and the post-load progress hold
 const int MIN_LOAD_TIME = 1500;
@@ -176,7 +176,6 @@ void LoadStartUpAssets()
 
     // Build the scripts before the objects whose script lists name them
     ScriptMgr.loadGroup( "(menu)" );
-    ScriptMgr.loadGroup( "(run)" );
 
     // Load the run state assets
     LoadRunAssets();

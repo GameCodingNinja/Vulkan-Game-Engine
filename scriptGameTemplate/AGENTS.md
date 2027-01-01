@@ -33,7 +33,7 @@ repository; Vulkan rendering goes through the library.
     `shared_visual_utilities.as`, `state.as`, `igamestate.as`, `startupstate.as`,
     `runstate.as`, `game.as`, `main.as`. `(menu)`: `defs.as`, `uidefs.as`,
     shared utilities, `menu.as`, `confirmbtn.as`, and settings/key-binding
-    control scripts. `(run)`: `run.as`.
+    control scripts.
   - `main()` creates `CGame` (`game.as`) and calls `gameLoop()` once per frame
     with `Suspend()` between frames. `gameLoop()` changes state, calls
     `PollEvents()`, reads events with `ActionMgr.pollEvent()` (quit hides the
@@ -50,7 +50,7 @@ repository; Vulkan rendering goes through the library.
     additive color and dispatch `ESE_FADE_IN_COMPLETE`/`ESE_FADE_OUT_COMPLETE`).
     On `ESE_FADE_IN_COMPLETE` it starts `LoadStartUpAssets()` via
     `SpawnByThread`. Each frame it sets the bar to `GetLoadCount()` since
-    `init()`, out of `LOAD_FILE_COUNT` (131; update when assets change), and
+    `init()`, out of `LOAD_FILE_COUNT` (130; update when assets change), and
     the load logs the real count ("StartUp State load complete!: N files"). On
     `ESE_THREAD_LOAD_COMPLETE` (0x9003, sent at thread end) it loads the sound
     list table and `(menu)`/`(music)` groups on the main thread, enables
@@ -60,9 +60,9 @@ repository; Vulkan rendering goes through the library.
     skips `destroy()` frees because `~CGame()` waits for the thread before
     freeing managers; `CGame` stops passing events after quit.
   - `LoadStartUpAssets()` runs on the load thread and loads only fonts,
-    `controllerMapping.json`, the menu list table, the `(menu)` and `(run)`
-    script groups, run assets via `LoadRunAssets()` (`runstate.as`: object
-    data groups `(run)` and `(menu)`, `-run-` strategies), menu actions, and
+    `controllerMapping.json`, the menu list table, the `(menu)` script group,
+    run assets via `LoadRunAssets()` (`runstate.as`: object data groups `(run)`
+    and `(menu)`, `-run-` strategies), menu actions, and
     the `(menu)` menus. There are no light list tables or light groups. Add run
     assets to `LoadRunAssets()` and their sprites to its strategies in XML.
   - `CRunState` activates `_run_`, runs one strategy update so its nodes show
@@ -91,8 +91,7 @@ repository; Vulkan rendering goes through the library.
     `controllerMapping.json`. Player choices live in
     `data/settings/usersettings.json`, never `settings.json`.
 - **`data/`** — Runtime assets: `objects/`, `settings/`, `sound/`, `textures/`.
-  There is no physics scene. `data/objects/2d/physics/` holds an unloaded
-  example `physicsListTable.json`/`gamePhysics.cfg`; the default of
+  There is no physics scene. The default of
   `data/objects/2d/objectDataList/runData.lst` shows every `<physics>` member.
   A state using physics loads its world group, steps it before strategy
   updates, and creates physics sprites after the world loads.
@@ -106,9 +105,6 @@ repository; Vulkan rendering goes through the library.
   loads on the load thread via `LoadRunAssets()` and builds `_run_` (the
   background needs no template). A load-thread loader must not use
   `activate="true"`.
-- The `(run)` group (`run.as`) holds the run state's sprite scripts. A script
-  that must not act during the update activating its node behind the pause
-  menu `Suspend()`s once first.
 
 ## Build
 - CMake ≥ 3.25, C++26, Linux (X11 + Wayland) and Windows. Needs Vulkan 1.3
