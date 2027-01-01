@@ -71,6 +71,14 @@ void CDevice::showWindow( bool visible )
         CVulkanDevice::Instance().waitForLastPresent();
 
     m_upWindow->Show( visible );
+
+    // Center a windowed startup window once it is shown. A full screen
+    // startup fills the display instead.
+    if( visible && !CSettings::Instance().getFullScreen() )
+    {
+        const CSize<int> size( CSettings::Instance().getResolution() );
+        m_upWindow->CenterWindow( size.getW(), size.getH() );
+    }
 }
 
 //

@@ -82,6 +82,9 @@ private:
     void ApplyMouseCursor();
     void ApplyMouseLock();
 
+    // Send the window's requested full screen state to the window manager
+    void ApplyFullScreenState();
+
     // Move the window so its frame of the given client size is centered
     void ApplyCenter(int width, int height, long frameLeft, long frameRight,
         long frameTop, long frameBottom);
@@ -110,6 +113,9 @@ private:
     // The size of the last resize event, or the created size
     int m_width;
     int m_height;
+
+    // Whether the window has been mapped
+    bool m_mapped;
 
     // Track fullscreen state
     bool m_fullscreen;
