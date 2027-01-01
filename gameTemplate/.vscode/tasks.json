@@ -51,10 +51,8 @@
             "options": {
                 "cwd": "${workspaceRoot}/build"
             },
-            "problemMatcher": [],
-            "linux": {
-                "command": "cmake --build . --parallel 3"
-            }
+            "command": "cmake --build . --parallel 3",
+            "problemMatcher": []
         },
         {
             "label": "Release Build (Raspberry Pi)",
@@ -62,10 +60,8 @@
             "options": {
                 "cwd": "${workspaceRoot}"
             },
-            "problemMatcher": [],
-            "linux": {
-                "command": "cmake --build release --parallel 3"
-            }
+            "command": "cmake --build release --parallel 3",
+            "problemMatcher": []
         },
         {
             "label": "CMake Debug",
@@ -97,10 +93,8 @@
             "options": {
                 "cwd": "${workspaceRoot}"
             },
-            "problemMatcher": [],
-            "linux": {
-                "command": "rm -rfd build; mkdir build; cd build; cmake -DCMAKE_BUILD_TYPE=Debug -DVULKAN_PI5=ON .."
-            }
+            "command": "rm -rfd build; mkdir build; cd build; cmake -DCMAKE_BUILD_TYPE=Debug -DVULKAN_PI5=ON ..",
+            "problemMatcher": []
         },
         {
             "label": "CMake Release (Raspberry Pi)",
@@ -108,10 +102,8 @@
             "options": {
                 "cwd": "${workspaceRoot}"
             },
-            "problemMatcher": [],
-            "linux": {
-                "command": "cmake -S . -B release -DCMAKE_BUILD_TYPE=Release -DVULKAN_PI5=ON"
-            }
+            "command": "cmake -S . -B release -DCMAKE_BUILD_TYPE=Release -DVULKAN_PI5=ON",
+            "problemMatcher": []
         },
         {
             "label": "Clean",
