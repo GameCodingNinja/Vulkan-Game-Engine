@@ -158,6 +158,11 @@ endif()
 # Add the files to the library
 add_library(library STATIC ${LIBRARY_SOURCES})
 
+# Raspberry Pi builds use the labwc-safe Wayland fullscreen behavior
+if(VULKAN_PI5)
+    target_compile_definitions(library PRIVATE VULKAN_PI5)
+endif()
+
 # AngelScript and its add-ons, and Box2D, defined by the consuming game's
 # CMakeLists.txt, and the Vulkan loader
 target_link_libraries(library PUBLIC angelscript_addons box2d Vulkan::Vulkan)

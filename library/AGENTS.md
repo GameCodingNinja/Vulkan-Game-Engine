@@ -568,7 +568,8 @@ Reference engines for design/implementation patterns (read-only, never edit):
   uses two frames in flight. No SDL: each window supplies its surface extension
   and creates its surface with `vulkan_xlib.h`/`vulkan_wayland.h`/`vulkan_win32.h`.
 - `-DVULKAN_PI5=ON` builds `vulkan/pi5/` (same class names/API, shadowing
-  desktop headers) for GPUs without bindless (e.g. V3DV): needs Vulkan 1.3,
+  desktop headers) for GPUs without bindless (e.g. V3DV) and defines
+  `VULKAN_PI5` for the library (Pi 4 and Pi 5 builds): needs Vulkan 1.3,
   dynamic rendering, synchronization2, presenting queue; prefers hardware,
   requests no bindless. Set 0 binds one combined image sampler per draw, cached
   per texture slot/filter across frames (rewritten after `waitIdle()` when a
@@ -675,6 +676,18 @@ Reference engines for design/implementation patterns (read-only, never edit):
   rebuild projection while rendering. Windows report size only on change; a
   Wayland window configured at another size than created reports once created
   (swapchain uses created size).
+- Fullscreen transitions re-center windowed windows on X11 and KDE Wayland
+  (including compositor-initiated exits from full screen). Desktop Wayland
+  builds hide a centered windowed first frame (`wp_alpha_modifier_v1`,
+  decoration off) before requesting startup full screen so KWin has valid
+  centered restore geometry for the first exit, send
+  `xdg_toplevel_unset_fullscreen` immediately on exit, and wait for the
+  windowed configure before resizing the swapchain and applying the
+  plasma-shell center position, so the first windowed commit is acknowledged
+  in the windowed state, at the picked size and centered. Raspberry Pi builds
+  (`VULKAN_PI5`, both Pi 4 and Pi 5) defer the Wayland unset until the next
+  poll and the plasma-shell center until the windowed configure arrives,
+  matching labwc's first-frame sizing.
 - 3D uses whole-window viewport; perspective has fixed vertical FOV and derives
   horizontal FOV via aspect in `perspectiveFovRH()`. 2D uses an aspect-locked
   display rect centered in the window (`CVulkanRender::m_halfDisplay`,

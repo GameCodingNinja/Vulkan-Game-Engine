@@ -35,6 +35,74 @@
 #include <utilities/genfunc.h>
 
 
+#ifndef VULKAN_PI5
+// Minimal client side of the wp_alpha_modifier_v1 protocol, used to make the
+// startup windowed frame invisible before entering full screen
+static const struct wl_message s_alphaSurfaceRequests[] = {
+    { "destroy", "", nullptr },
+    { "set_multiplier", "u", nullptr },
+};
+
+static const struct wl_interface s_alphaSurfaceInterface = {
+    "wp_alpha_modifier_surface_v1", 1,
+    2, s_alphaSurfaceRequests,
+    0, nullptr,
+};
+
+static const struct wl_interface * s_alphaModifierCreateSurfaceTypes[] = {
+    &s_alphaSurfaceInterface,
+    &wl_surface_interface,
+};
+
+static const struct wl_message s_alphaModifierRequests[] = {
+    { "destroy", "", nullptr },
+    { "get_surface", "no", s_alphaModifierCreateSurfaceTypes },
+};
+
+static const struct wl_interface s_alphaModifierInterface = {
+    "wp_alpha_modifier_v1", 1,
+    2, s_alphaModifierRequests,
+    0, nullptr,
+};
+
+static struct wp_alpha_modifier_surface_v1 * CreateAlphaSurface(
+    struct wp_alpha_modifier_v1 * pModifier, struct wl_surface * pSurface)
+{
+    return reinterpret_cast<struct wp_alpha_modifier_surface_v1 *>(
+        wl_proxy_marshal_flags(
+            reinterpret_cast<struct wl_proxy *>(pModifier), 1,
+            &s_alphaSurfaceInterface,
+            wl_proxy_get_version(reinterpret_cast<struct wl_proxy *>(pModifier)),
+            0, nullptr, pSurface));
+}
+
+static void SetAlphaMultiplier(struct wp_alpha_modifier_surface_v1 * pSurface,
+    uint32_t factor)
+{
+    wl_proxy_marshal_flags(
+        reinterpret_cast<struct wl_proxy *>(pSurface), 1, nullptr,
+        wl_proxy_get_version(reinterpret_cast<struct wl_proxy *>(pSurface)),
+        0, factor);
+}
+
+static void DestroyAlphaSurface(struct wp_alpha_modifier_surface_v1 * pSurface)
+{
+    wl_proxy_marshal_flags(
+        reinterpret_cast<struct wl_proxy *>(pSurface), 0, nullptr,
+        wl_proxy_get_version(reinterpret_cast<struct wl_proxy *>(pSurface)),
+        WL_MARSHAL_FLAG_DESTROY);
+}
+
+static void DestroyAlphaModifier(struct wp_alpha_modifier_v1 * pModifier)
+{
+    wl_proxy_marshal_flags(
+        reinterpret_cast<struct wl_proxy *>(pModifier), 0, nullptr,
+        wl_proxy_get_version(reinterpret_cast<struct wl_proxy *>(pModifier)),
+        WL_MARSHAL_FLAG_DESTROY);
+}
+#endif
+
+
 //
 //  DESC: Translate Linux evdev key code to engine EKeyCode.
 //        Uses raw numeric evdev values to avoid #include conflicts
@@ -450,10 +518,22 @@ CWaylandWindow::CWaylandWindow() :
     m_pDecoration(nullptr),
     m_pPlasmaShell(nullptr),
     m_pPlasmaSurface(nullptr),
+#ifndef VULKAN_PI5
+    m_pAlphaModifier(nullptr),
+    m_pAlphaSurface(nullptr),
+#endif
     m_configured(false),
     m_fullscreen(false),
     m_configuredFullscreen(false),
+#ifdef VULKAN_PI5
     m_pendingUnsetFullscreen(false),
+#else
+    m_waitingWindowedConfigure(false),
+    m_shown(false),
+    m_startupFullScreenPending(false),
+    m_startupFullScreenHiding(false),
+    m_pollsSinceShow(0),
+#endif
     m_width(0),
     m_height(0),
     m_reportedWidth(0),
@@ -641,6 +721,14 @@ void CWaylandWindow::Destroy()
         m_pPlasmaSurface = nullptr;
     }
 
+#ifndef VULKAN_PI5
+    if( m_pAlphaSurface != nullptr )
+    {
+        DestroyAlphaSurface(m_pAlphaSurface);
+        m_pAlphaSurface = nullptr;
+    }
+#endif
+
     if( m_pPointer != nullptr )
     {
         wl_pointer_destroy(m_pPointer);
@@ -725,6 +813,14 @@ void CWaylandWindow::Destroy()
         m_pPlasmaShell = nullptr;
     }
 
+#ifndef VULKAN_PI5
+    if( m_pAlphaModifier != nullptr )
+    {
+        DestroyAlphaModifier(m_pAlphaModifier);
+        m_pAlphaModifier = nullptr;
+    }
+#endif
+
     if( m_pDisplay != nullptr )
     {
         wl_display_disconnect(m_pDisplay);
@@ -739,7 +835,15 @@ void CWaylandWindow::Destroy()
     m_pointerEnterSerial = 0;
     m_pDefaultCursor = nullptr;
     m_configuredFullscreen = false;
+#ifdef VULKAN_PI5
     m_pendingUnsetFullscreen = false;
+#else
+    m_waitingWindowedConfigure = false;
+    m_shown = false;
+    m_startupFullScreenPending = false;
+    m_startupFullScreenHiding = false;
+    m_pollsSinceShow = 0;
+#endif
     m_centerPending = false;
     m_centerWidth = 0;
     m_centerHeight = 0;
@@ -763,9 +867,19 @@ void CWaylandWindow::Show(bool visible)
     {
         // The window appears with the first frame Vulkan presents
         wl_display_roundtrip(m_pDisplay);
+#ifndef VULKAN_PI5
+        m_shown = true;
+        m_pollsSinceShow = 0;
+#endif
     }
     else
     {
+#ifndef VULKAN_PI5
+        m_shown = false;
+        m_startupFullScreenPending = false;
+        m_startupFullScreenHiding = false;
+        m_pollsSinceShow = 0;
+#endif
         m_mouseHidden = false;
         m_mouseLocked = false;
         m_focused = false;
@@ -993,6 +1107,7 @@ void CWaylandWindow::SetFullScreen(bool fullscreen)
 
     m_fullscreen = fullscreen;
 
+#ifdef VULKAN_PI5
     if( fullscreen )
     {
         m_centerPending = false;
@@ -1010,6 +1125,49 @@ void CWaylandWindow::SetFullScreen(bool fullscreen)
         // the picked size instead of the full screen size
         m_pendingUnsetFullscreen = true;
     }
+#else
+    // Send the unset now; the picked size and center request wait for the
+    // windowed configure so the first windowed commit is centered in the
+    // windowed state
+    if( fullscreen )
+    {
+        m_waitingWindowedConfigure = false;
+        m_centerPending = false;
+
+        if( !m_shown )
+        {
+            // Give KWin a centered windowed frame to restore from, without
+            // showing it, before requesting startup full screen
+            m_startupFullScreenPending = true;
+            m_startupFullScreenHiding = true;
+            m_pollsSinceShow = 0;
+
+            if( m_pDecoration != nullptr )
+            {
+                zxdg_toplevel_decoration_v1_set_mode(
+                    m_pDecoration, ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+            }
+
+            if( (m_pAlphaModifier != nullptr) && (m_pSurface != nullptr) &&
+                (m_pAlphaSurface == nullptr) )
+            {
+                m_pAlphaSurface = CreateAlphaSurface(m_pAlphaModifier, m_pSurface);
+                SetAlphaMultiplier(m_pAlphaSurface, 0);
+            }
+
+            CenterWindow(m_windowedWidth, m_windowedHeight);
+        }
+        else
+        {
+            xdg_toplevel_set_fullscreen(m_pToplevel, nullptr);
+        }
+    }
+    else
+    {
+        m_waitingWindowedConfigure = true;
+        xdg_toplevel_unset_fullscreen(m_pToplevel);
+    }
+#endif
 
     ApplyMouseCursor();
     ApplyMouseLock();
@@ -1026,7 +1184,15 @@ void CWaylandWindow::SetSize(int width, int height)
     m_windowedWidth = width;
     m_windowedHeight = height;
 
-    if( !m_fullscreen && ((width != m_reportedWidth) || (height != m_reportedHeight)) )
+    bool canResize = !m_fullscreen;
+#ifndef VULKAN_PI5
+    // Wait for the compositor's windowed configure before resizing the
+    // swapchain, so the first windowed buffer is acknowledged with the
+    // windowed state and centered in one commit
+    canResize = canResize && !m_waitingWindowedConfigure;
+#endif
+
+    if( canResize && ((width != m_reportedWidth) || (height != m_reportedHeight)) )
     {
         m_width = width;
         m_height = height;
@@ -1068,6 +1234,7 @@ void CWaylandWindow::ApplyCenter(int width, int height)
 //        shell protocol supplies absolute positioning, and other compositors
 //        keep their own placement.
 //
+#ifdef VULKAN_PI5
 void CWaylandWindow::UpdatePendingCenter()
 {
     if( !m_centerPending )
@@ -1084,12 +1251,14 @@ void CWaylandWindow::UpdatePendingCenter()
     m_centerPending = false;
 
 }
+#endif
 
 
 //
 //  DESC: Center a windowed window of the given client size on the output.
-//        A request made while leaving full screen waits for the compositor's
-//        windowed configure before positioning.
+//        Raspberry Pi builds wait for the compositor's windowed configure
+//        before positioning; desktop builds apply immediately unless leaving
+//        full screen, when they wait for the windowed configure.
 //
 void CWaylandWindow::CenterWindow(int width, int height)
 {
@@ -1099,7 +1268,15 @@ void CWaylandWindow::CenterWindow(int width, int height)
     m_centerWidth = width;
     m_centerHeight = height;
     m_centerPending = true;
+#ifdef VULKAN_PI5
     UpdatePendingCenter();
+#else
+    if( !m_waitingWindowedConfigure && (m_desktopWidth > 0) && (m_desktopHeight > 0) )
+    {
+        ApplyCenter(width, height);
+        m_centerPending = false;
+    }
+#endif
 
 }
 
@@ -1124,11 +1301,26 @@ void CWaylandWindow::PollEvents()
     if( m_pDisplay == nullptr )
         return;
 
+#ifdef VULKAN_PI5
     if( m_pendingUnsetFullscreen && (m_pToplevel != nullptr) )
     {
         m_pendingUnsetFullscreen = false;
         xdg_toplevel_unset_fullscreen(m_pToplevel);
     }
+#else
+    if( m_startupFullScreenPending && m_shown && (m_pToplevel != nullptr) )
+    {
+        if( m_pollsSinceShow > 0 )
+        {
+            m_startupFullScreenPending = false;
+            xdg_toplevel_set_fullscreen(m_pToplevel, nullptr);
+        }
+        else
+        {
+            ++m_pollsSinceShow;
+        }
+    }
+#endif
 
     // Flush outgoing requests
     wl_display_flush(m_pDisplay);
@@ -1246,6 +1438,13 @@ void CWaylandWindow::OnRegistryGlobal(struct wl_registry* registry,
         m_pPlasmaShell = static_cast<struct org_kde_plasma_shell*>(
             wl_registry_bind(registry, name, &org_kde_plasma_shell_interface, 1));
     }
+#ifndef VULKAN_PI5
+    else if( strcmp(interface, "wp_alpha_modifier_v1") == 0 )
+    {
+        m_pAlphaModifier = static_cast<struct wp_alpha_modifier_v1*>(
+            wl_registry_bind(registry, name, &s_alphaModifierInterface, 1));
+    }
+#endif
 
 }
 
@@ -1316,15 +1515,35 @@ void CWaylandWindow::OnToplevelConfigure(struct xdg_toplevel* /*toplevel*/,
 
     const bool wasFullscreen = m_configuredFullscreen;
     m_configuredFullscreen = fullscreen;
+    const bool leftFullscreen = wasFullscreen && !fullscreen;
 
+#ifdef VULKAN_PI5
     // Re-center when the compositor leaves full screen, even if the request
     // came from outside the Settings menu
-    if( wasFullscreen && !fullscreen )
+    if( leftFullscreen )
     {
         m_centerWidth = m_windowedWidth;
         m_centerHeight = m_windowedHeight;
         m_centerPending = true;
     }
+#else
+    if( fullscreen && m_startupFullScreenHiding )
+    {
+        m_startupFullScreenHiding = false;
+
+        if( m_pAlphaSurface != nullptr )
+            SetAlphaMultiplier(m_pAlphaSurface, 0xffffffffu);
+
+        if( m_pDecoration != nullptr )
+        {
+            zxdg_toplevel_decoration_v1_set_mode(
+                m_pDecoration, ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+        }
+    }
+
+    if( !fullscreen )
+        m_waitingWindowedConfigure = false;
+#endif
 
     // If width/height are 0, the compositor is letting us choose
     if( compositorSized && (width > 0) && (height > 0) )
@@ -1345,7 +1564,25 @@ void CWaylandWindow::OnToplevelConfigure(struct xdg_toplevel* /*toplevel*/,
         m_height = m_windowedHeight;
     }
 
+#ifdef VULKAN_PI5
     UpdatePendingCenter();
+#else
+    if( !fullscreen )
+    {
+        const bool centerPending = m_centerPending || leftFullscreen;
+        const int centerWidth = m_centerPending ? m_centerWidth : m_windowedWidth;
+        const int centerHeight = m_centerPending ? m_centerHeight : m_windowedHeight;
+        m_centerPending = false;
+
+        // Center when leaving full screen, including when the request came
+        // from outside the Settings menu
+        if( centerPending && (m_pPlasmaShell != nullptr) && (m_pSurface != nullptr) &&
+            (m_desktopWidth > 0) && (m_desktopHeight > 0) )
+        {
+            ApplyCenter(centerWidth, centerHeight);
+        }
+    }
+#endif
 
 }
 
@@ -1357,7 +1594,9 @@ void CWaylandWindow::OnOutputGeometry(int32_t x, int32_t y)
 {
     m_desktopX = x;
     m_desktopY = y;
+#ifdef VULKAN_PI5
     UpdatePendingCenter();
+#endif
 
 }
 
@@ -1371,7 +1610,9 @@ void CWaylandWindow::OnOutputMode(uint32_t flags, int32_t width, int32_t height)
     {
         m_desktopWidth = width;
         m_desktopHeight = height;
+#ifdef VULKAN_PI5
         UpdatePendingCenter();
+#endif
     }
 
 }

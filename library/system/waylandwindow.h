@@ -37,6 +37,8 @@ struct zxdg_decoration_manager_v1;
 struct zxdg_toplevel_decoration_v1;
 struct org_kde_plasma_shell;
 struct org_kde_plasma_surface;
+struct wp_alpha_modifier_v1;
+struct wp_alpha_modifier_surface_v1;
 struct zwp_pointer_constraints_v1;
 struct zwp_confined_pointer_v1;
 struct wp_cursor_shape_manager_v1;
@@ -148,8 +150,10 @@ private:
     // Move the window so its client area is centered on the output
     void ApplyCenter(int width, int height);
 
+#ifdef VULKAN_PI5
     // Center once the compositor has left full screen and the output size is known
     void UpdatePendingCenter();
+#endif
 
     // Wayland globals
     struct wl_display* m_pDisplay;
@@ -182,11 +186,25 @@ private:
     struct org_kde_plasma_shell* m_pPlasmaShell;
     struct org_kde_plasma_surface* m_pPlasmaSurface;
 
+#ifndef VULKAN_PI5
+    // Surface alpha modifier used to hide the startup windowed frame
+    struct wp_alpha_modifier_v1* m_pAlphaModifier;
+    struct wp_alpha_modifier_surface_v1* m_pAlphaSurface;
+#endif
+
     // Track state
     bool m_configured;
     bool m_fullscreen;
     bool m_configuredFullscreen;
+#ifdef VULKAN_PI5
     bool m_pendingUnsetFullscreen;
+#else
+    bool m_waitingWindowedConfigure;
+    bool m_shown;
+    bool m_startupFullScreenPending;
+    bool m_startupFullScreenHiding;
+    int m_pollsSinceShow;
+#endif
     int m_width;
     int m_height;
 
