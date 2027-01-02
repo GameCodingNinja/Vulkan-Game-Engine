@@ -1,0 +1,36 @@
+VSync Pacing Plan - Plain-Language Summary
+
+VSync is already read from settings.json and the game does create a FIFO
+swapchain when it is on. The problem is that on Windows, NVIDIA's default
+presentation path does not make FIFO wait for the display. The game loop
+therefore runs uncapped (over a thousand fps) even though VSync is on.
+
+The engine already has the pieces needed to wait for a presented frame:
+it enables VK_KHR_present_id and VK_KHR_present_wait, and it tags every
+present with an ID. It just never waits on those IDs during normal gameplay
+(only when hiding or closing the window).
+
+Phase 1 fixes this in the Windows desktop Vulkan device (Linux FIFO already
+works and stays unchanged). After each present on Windows, when VSync is on
+and the present mode is not immediate, the game waits for that present to
+appear on screen using vkWaitForPresentKHR, with a bounded timeout so a
+minimized or stuck window cannot freeze the game. The swapchain's tracked
+present state resets when the swapchain is recreated. Documentation in
+library/AGENTS.md is updated in the same phase.
+
+Testing: build Debug and Release on Windows, confirm the window title fps sits
+at the monitor refresh (60 here) with VSync on, confirm VSync off stays
+uncapped, test resize, fullscreen, minimize/restore, and quit, and check the
+Vulkan validation layer is clean. Linux desktop and the Pi 5 path stay
+unchanged.
+
+Phase 2 is optional and only if requested: add a VSync toggle to the Settings
+menu and save file, with runtime swapchain recreation.
+
+Open questions:
+1. Wait on the just-presented frame (recommended, lowest latency) or the
+   previous frame (one extra frame of overlap)?
+2. Timeout length (suggested 250 ms, skip the wait on timeout) and whether to
+   log once or pause pacing after a timeout.
+3. Keep Pi 5 behavior unchanged or add present-wait pacing there too?
+4. Add a player-facing VSync menu option (Phase 2) or keep VSync static?

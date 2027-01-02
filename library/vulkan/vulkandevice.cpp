@@ -25,7 +25,7 @@
 
 namespace
 {
-    // How long a teardown or resize waits for the last present to be shown
+    // How long a present wait blocks before giving up
     const uint64_t PRESENT_WAIT_TIMEOUT_NS = 2000000000ULL;
 }
 
@@ -514,6 +514,9 @@ void CVulkanDevice::createSwapchain()
 
     m_swapchainDirty = false;
 
+    // Any tracked present belonged to the swapchain being replaced
+    m_lastPresentId = 0;
+
     if( (extent.width > 0) && (extent.height > 0) )
     {
         uint32_t formatCount(0);
@@ -760,6 +763,39 @@ void CVulkanDevice::destroySwapchainImages()
         m_msaaImage = VK_NULL_HANDLE;
         m_msaaAllocation = VK_NULL_HANDLE;
     }
+}
+
+
+//
+//  DESC: Wait for a present to be shown, ignoring a timeout. Mark the
+//        swapchain dirty when waiting reports it's out of date.
+//  PARAM: uint64_t presentId - the present to wait for
+//         uint64_t timeoutNs - how long to wait before giving up
+//  RET: bool - true when the present was shown
+//
+bool CVulkanDevice::waitForPresent( uint64_t presentId, uint64_t timeoutNs )
+{
+    bool shown = false;
+
+    if( m_presentWait && (m_swapchain != VK_NULL_HANDLE) && (presentId != 0) )
+    {
+        const VkResult result = m_pWaitForPresent( m_device, m_swapchain, presentId, timeoutNs );
+
+        if( result == VK_SUCCESS )
+        {
+            shown = true;
+        }
+        else if( (result == VK_ERROR_OUT_OF_DATE_KHR) || (result == VK_SUBOPTIMAL_KHR) )
+        {
+            m_swapchainDirty = true;
+        }
+        else if( result != VK_TIMEOUT )
+        {
+            check( result, "vkWaitForPresentKHR" );
+        }
+    }
+
+    return shown;
 }
 
 
@@ -1067,6 +1103,18 @@ void CVulkanDevice::endFrame()
         m_swapchainDirty = true;
     else
         check( presentResult, "vkQueuePresentKHR" );
+
+    #ifdef _WIN32
+    // The default Windows present path (layered on a DXGI swapchain) doesn't
+    // block when FIFO presents are queued, so wait for the frame to be shown
+    // to pace the game loop to the display
+    if( (presentResult == VK_SUCCESS) && (presentId != 0) &&
+        CSettings::Instance().getVSync() && (m_presentMode != VK_PRESENT_MODE_IMMEDIATE_KHR) )
+    {
+        if( waitForPresent( presentId, PRESENT_WAIT_TIMEOUT_NS ) )
+            m_lastPresentId = 0;
+    }
+    #endif
 
     m_frameIndex = (m_frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
     ++m_frameCount;

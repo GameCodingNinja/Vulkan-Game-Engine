@@ -128,6 +128,10 @@ private:
     // Does the window have area to make a swapchain for?
     bool surfaceHasArea() const;
 
+    // Wait for a present to be shown, ignoring a timeout and marking the
+    // swapchain dirty when it's out of date
+    bool waitForPresent( uint64_t presentId, uint64_t timeoutNs );
+
     // Pick a depth/stencil format the GPU can attach
     void selectDepthStencilFormat();
 

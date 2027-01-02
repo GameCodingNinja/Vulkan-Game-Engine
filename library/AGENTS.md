@@ -583,9 +583,13 @@ Reference engines for design/implementation patterns (read-only, never edit):
   (`killall xcompmgr`; `sudo raspi-config nonint do_xcompmgr 1`): it throttles
   and tears.
 - Swapchain `B8G8R8A8_UNORM`. `settings.json` `device.backbuffer.VSync` picks
-  FIFO on; immediate, FIFO relaxed, FIFO when off. Before hiding the window or
-  destroying the device, `waitForLastPresent()` uses `VK_KHR_present_wait` for
-  queued FIFO presents (immediate skips; waiting can stall quit).
+  FIFO on; immediate, FIFO relaxed, FIFO when off. On Windows, with VSync on,
+  each frame waits for its present with `VK_KHR_present_wait` (2 s timeout,
+  skipped on timeout or if unsupported) because the default layered DXGI
+  present path doesn't block FIFO presents; Linux and Pi 5 keep their existing
+  behavior. Before hiding the window or destroying the device,
+  `waitForLastPresent()` uses `VK_KHR_present_wait` for any still-queued FIFO
+  present (immediate skips; waiting can stall quit).
 - Frame: `CVulkanRender::beginFrame()` collects draws; state renders;
   `endFrame()` runs `CVulkanDevice::beginFrame()` (wait fence, acquire image,
   begin dynamic rendering cleared black), records draws, then

@@ -1,0 +1,29 @@
+Menu Mouse Highlight Fix Plan - Plain-Language Summary
+
+After going from full screen to windowed with the mouse, returning to the
+pause menu can leave the previously selected option with no highlight, and
+moving the mouse over it does nothing. Moving to another option and back, or
+closing and reopening the pause menu, makes it work again.
+
+The cause is that menu controls have two things that can disagree: the
+"logical" active state used for keyboard input and the visual state drawn by
+the sprites. When the mouse was the last device and is not over the control,
+the control is marked logically active but its sprites are never updated to
+the active display. The mouse hover code then sees the control is already
+active and does not trigger the highlight, so it stays unhighlighted.
+
+Phase 1 fixes this in the shared GUI control code. Controls will remember
+which state is actually displayed. A logically active control whose active
+display was skipped will show its inactive look until the mouse enters it,
+then start the normal active highlight once. Hovering other controls, keyboard
+navigation, and closing/reopening menus keep their current behavior. The
+library GUI documentation is updated in the same phase.
+
+Testing: build Windows Debug and Release; replay the mouse-driven fullscreen
+to windowed pause menu flow and verify the selected option highlights;
+verify menus opened with the mouse highlight their first control on hover;
+test keyboard navigation, check boxes, sliders, key bindings, select
+animations where the mouse moves off, and run Debug with validation enabled.
+
+Open question: show the inactive look while a logically active control is not
+under the mouse (recommended), or show a static active look without pulsing?
