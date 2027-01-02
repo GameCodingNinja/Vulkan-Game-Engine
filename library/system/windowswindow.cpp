@@ -19,6 +19,7 @@
 // Game lib dependencies
 #include <system/event.h>
 #include <system/eventqueue.h>
+#include <managers/actionmanager.h>
 #include <utilities/exceptionhandling.h>
 #include <utilities/genfunc.h>
 
@@ -210,7 +211,8 @@ CWindowsWindow::CWindowsWindow() :
     m_mouseHidden(false),
     m_mouseLocked(false),
     m_clipApplied(false),
-    m_savedStyle(0)
+    m_savedStyle(0),
+    m_lastMousePos{0, 0}
 {
     std::memset(&m_savedPlacement, 0, sizeof(m_savedPlacement));
     m_savedPlacement.length = sizeof(WINDOWPLACEMENT);
@@ -289,6 +291,8 @@ void CWindowsWindow::Create(int width, int height, const char* title)
 
     m_width = width;
     m_height = height;
+
+    GetCursorPos(&m_lastMousePos);
 
 }
 
@@ -454,6 +458,7 @@ void CWindowsWindow::SetFullScreen(bool fullscreen)
     if( m_hWnd == nullptr || m_fullscreen == fullscreen )
         return;
 
+    const bool leavingFullScreen = m_fullscreen && !fullscreen;
     m_fullscreen = fullscreen;
 
     if( fullscreen )
@@ -483,6 +488,15 @@ void CWindowsWindow::SetFullScreen(bool fullscreen)
         SetWindowPos(m_hWnd, nullptr, 0, 0, 0, 0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
             SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    }
+
+    if( leavingFullScreen )
+    {
+        // Windowed mode needs the mouse: show and unlock it until the player
+        // uses the mouse or gamepad again, which reapplies the menu cursor.
+        SetMouseLocked( false );
+        SetMouseVisible( true );
+        CActionMgr::Instance().resetLastUsedDevice();
     }
 
     ApplyMouseLock();
@@ -750,6 +764,16 @@ LRESULT CWindowsWindow::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM
 
         case WM_MOUSEMOVE:
         {
+            // ClipCursor and window moves can report a move while the cursor
+            // is in the same place; ignore those so they don't switch the menu
+            // back to the mouse while the gamepad is being used.
+            POINT screenPos = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
+            ClientToScreen(m_hWnd, &screenPos);
+            if( (screenPos.x == m_lastMousePos.x) && (screenPos.y == m_lastMousePos.y) )
+                return 0;
+
+            m_lastMousePos = screenPos;
+
             event.motion.type = EVENT_MOUSE_MOTION;
             event.motion.x = LOWORD(lParam);
             event.motion.y = HIWORD(lParam);

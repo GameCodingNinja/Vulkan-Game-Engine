@@ -101,6 +101,9 @@ private:
     // Saved window placement for fullscreen toggle
     WINDOWPLACEMENT m_savedPlacement;
     LONG m_savedStyle;
+
+    // Last forwarded mouse move position, to drop cursor-lock moves
+    POINT m_lastMousePos;
 };
 
 #endif

@@ -512,7 +512,14 @@ Reference engines for design/implementation patterns (read-only, never edit):
 ## Input
 
 - Windows push key, mouse button, motion, `EVENT_MOUSE_WHEEL`; one wheel notch
-  is 1.0, +y up, +x right; wheel maps to no actions.
+  is 1.0, +y up, +x right; wheel maps to no actions. `CWindowsWindow` drops
+  mouse motion events whose screen position is unchanged, since `ClipCursor`
+  emits those for cursor locking and they would otherwise switch the active
+  device back from the gamepad. Leaving full screen for windowed mode
+  (`CWindowsWindow::SetFullScreen()`, `CX11Window::SetFullScreen()`, and
+  `CWaylandWindow::SetFullScreen()`) shows and unlocks the cursor and clears
+  the last-used device so the player can use the mouse; the next mouse or
+  gamepad input reapplies the normal cursor state.
 - Cursor control: `CDevice::setMouseVisible(bool)`/`IWindow::SetMouseVisible`
   and `SetMouseLocked(bool)` are applied by `CMenuMgr::update()` (no script
   bindings). Native implementations: X11 blank `XDefineCursor` + `XGrabPointer`
