@@ -14,6 +14,10 @@ cmake_minimum_required(VERSION 3.25)
 
 project(scriptgametemplate)
 
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 # Build the separate single-texture Vulkan device/renderer and Pi 5 shaders
 # instead of the desktop bindless renderer. Off by default so normal Linux
 # and Windows builds compile only the desktop files.

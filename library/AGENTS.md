@@ -441,9 +441,11 @@ Reference engines for design/implementation patterns (read-only, never edit):
 ## Build, Language, and Performance
 
 - Use CMake 3.25+ and C++26 (MSVC builds C++23 with `/std:c++latest`).
-  Supported platforms are Linux (X11 and Wayland) and Windows. Build through a
-  game workspace: `cmake -S ../gameTemplate -B ../gameTemplate/build
-  -DCMAKE_BUILD_TYPE=Debug`, then `cmake --build ../gameTemplate/build`.
+  MSVC builds use the static runtime (`/MT`, `/MTd` for Debug) so the games
+  need no VC++ redistributable. Supported platforms are Linux (X11 and Wayland)
+  and Windows. Build through a game workspace: `cmake -S ../gameTemplate -B
+  ../gameTemplate/build -DCMAKE_BUILD_TYPE=Debug`, then `cmake --build
+  ../gameTemplate/build`.
 - Performance rules for CPU hot loops (sound mixer, `render2D()` vertex
   transforms, and other per-frame work over many items); drawing belongs to
   the GPU:
